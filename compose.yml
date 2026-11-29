@@ -46,7 +46,8 @@ services:
   # TLS on a public server: Traefik in front of the dashboard, with a
   # certificate from Let's Encrypt. It uses the TLS-ALPN challenge, so only
   # port 443 has to be reachable; port 80 only redirects to it. Point the DNS
-  # of PRAXIS_HOST at this server, set it in .env, then:
+  # of PRAXIS_HOST at this server and set it in .env (or the environment):
+  # ./launch compose then starts Traefik before each run. By hand:
   #   docker compose --profile public up -d traefik
   # ACME_EMAIL is optional. While trying it out, set
   # ACME_CA=https://acme-staging-v02.api.letsencrypt.org/directory (no rate
@@ -72,6 +73,12 @@ services:
     ports:
       - "${PUBLIC_HTTP_PORT:-80}:80"
       - "${PUBLIC_HTTPS_PORT:-443}:443"
+    # Not read by anything: compose ignores changes to a config's content, so
+    # the route's inputs are repeated here, where a change makes `up` recreate
+    # Traefik. Without it, a run that rolled to another port sat behind a
+    # Traefik still routing to the old one.
+    labels:
+      praxis.route: ${PRAXIS_HOST:-}:${PRAXIS_PORT:-2100}
     configs:
       - source: traefik
         target: /etc/traefik/dynamic.yml
@@ -80,7 +87,8 @@ services:
 
 configs:
   # Socket.IO's WebSocket upgrades pass straight through. The port is the
-  # one runs listen on in-container (PRAXIS_PORT, as of `up`).
+  # one runs listen on in-container (PRAXIS_PORT, as of `up`; ./launch compose
+  # runs `up` after choosing the run's port).
   traefik:
     content: |
       http:

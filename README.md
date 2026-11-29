@@ -145,6 +145,8 @@ To run inside Docker (auto-detects ARM vs x86_64; forwards all subsequent flags)
 ./launch compose --alpha
 ```
 
+To serve it publicly over HTTPS, point a DNS name at the server and set `PRAXIS_HOST` to it in `.env`: `./launch compose` then puts Traefik in front of the run, on ports 80 and 443, with a certificate from Let's Encrypt.
+
 To tear a running compose stack back down:
 
 ```sh

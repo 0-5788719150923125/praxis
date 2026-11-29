@@ -14,7 +14,7 @@ Handled by the `./launch` wrapper itself (before Python), so they do not appear 
 | --- | --- |
 | `./launch` | Set up / reuse the virtualenv and start a normal training run. |
 | `./launch stop` | Tear down a running Docker Compose stack. |
-| `./launch compose [args...]` | Run inside Docker Compose (auto-detects ARM vs x86_64); forwards all remaining args to a containerized `./launch`. |
+| `./launch compose [args...]` | Run inside Docker Compose (auto-detects ARM vs x86_64); forwards all remaining args to a containerized `./launch`. With `PRAXIS_HOST` set (environment or `.env`), it first starts Traefik on ports 80/443 with a Let's Encrypt certificate for that host, proxying to the run. |
 | `./launch test [pytest args...]` | Run the test suite via pytest; forwards all remaining args (e.g. `./launch test -x`). |
 
 ### hardware

@@ -4,6 +4,7 @@
 #   ./launch [args...]          train locally (venv auto-created)
 #   ./launch test [pytest...]   route args to pytest inside the venv
 #   ./launch compose [args...]  re-run this script inside Docker compose
+#                               (behind Traefik + TLS when PRAXIS_HOST is set)
 #   ./launch stop               tear down a running compose instance
 #
 
@@ -186,6 +187,23 @@ allocate_ports() {
     done
 }
 
+# Serve the run publicly when PRAXIS_HOST is set: compose.yml's Traefik (the
+# `public` profile) on 80/443, with a Let's Encrypt certificate for that host,
+# proxying to the run. PRAXIS_HOST is resolved by compose itself, so the
+# environment and .env count exactly as they do for compose.yml. Runs after
+# allocate_ports: Traefik's route takes PRAXIS_PORT as of `up`, and the
+# praxis.route label makes `up` recreate Traefik when the host or port moved.
+# Otherwise `up` leaves a running Traefik alone, so it keeps outliving runs.
+# A failure is reported, never fatal: training does not depend on the proxy.
+start_public_proxy() {
+    local cf="$1" host
+    host=$(docker compose -f "$cf" config --environment 2>/dev/null | sed -n 's/^PRAXIS_HOST=//p')
+    [ -n "$host" ] || return 0
+    echo "[DOCKER] PRAXIS_HOST is set - serving https://$host through Traefik..."
+    docker compose -f "$cf" --profile public up -d traefik ||
+        echo "[DOCKER] Warning: Traefik did not start; this run is not served at https://$host." >&2
+}
+
 # Tear down whatever this project has running. Two wrinkles:
 #   - Every run is started with `docker compose run`, which labels its
 #     container oneoff=True; `docker compose down` ignores those entirely (they
@@ -261,6 +279,7 @@ cmd_compose() {
         echo "[DOCKER] Test run - not publishing any host ports."
     else
         allocate_ports
+        start_public_proxy "$cf"
     fi
 
     local rc=0
