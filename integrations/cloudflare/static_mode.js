@@ -13,7 +13,9 @@
  *   3. Greys out the controls that can't work offline (chat, swarm, downloads,
  *      and the run pickers - a snapshot only ever carries one run).
  *   4. Pushes the "orange" accent into the frontend's offline-theme registry
- *      (js/theme.js) - a dead page should look dead, not the live green.
+ *      (js/theme.js) - a dead page should look dead, not the live green. The
+ *      same flag tethers the logo (js/prism.js): it rests upright on its
+ *      anchor and fights it only during bursts of activity, instead of flying.
  *
  * None of this touches the real frontend source - it lives entirely here.
  */

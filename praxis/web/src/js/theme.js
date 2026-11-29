@@ -8,12 +8,18 @@
  * scripts, so the write always lands first). This module is the only thing
  * that reads the registry - nothing else in the frontend hardcodes "offline"
  * or "orange"; a normal live run leaves the registry empty and nothing changes.
+ * Anything else that should behave differently on a frozen page (the logo
+ * resting instead of flying) asks isOfflineExport().
  */
 
 export function getOfflineAccent() {
     if (typeof window === 'undefined') return null;
     const registry = window.PRAXIS_THEME_REGISTRY;
     return (registry && registry.offlineAccent) || null;
+}
+
+export function isOfflineExport() {
+    return getOfflineAccent() !== null;
 }
 
 export function applyOfflineAccent() {

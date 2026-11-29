@@ -11,7 +11,12 @@
 // The spinning, flying 2x4 board is both hilarious and profound - it's a literal
 // construction tool oscillating through 3D space, just like the network oscillates
 // between expert perspectives to "build" understanding.
+//
+// On an offline export (the static snapshot) the logo is tethered instead: it
+// rests upright on an invisible floor at its anchor and fights to escape only
+// during bursts of activity - see updateTether().
 import { accentHsl } from './state.js';
+import { isOfflineExport } from './theme.js';
 
 // Hue this file's own bolt palette is authored at (matches the green accent) -
 // the baseline 'rotate' mode measures its hue delta against. This is a
@@ -186,6 +191,340 @@ const PRISM_BASE_HUE = 161;
         isActive: false,
         rampPhase: 0  // 0-1 during acceleration ramp
     };
+
+    // Tethered mode (offline exports only). The logo has landed: it sits
+    // upright on an invisible floor at its anchor, point to the sky, and only
+    // its tendrils move. Each burst of activity (the same surge window that
+    // propels the live logo) is an escape attempt: it builds thrust on the
+    // ground for a second or two, trembling, then lifts off slowly, straight
+    // up, to near the end of its chain. From there it pulls for seconds at a
+    // time - holding a heading, drifting around its anchor, or sweeping back
+    // and forth - easing gently into any direction: up, down, sideways, toward
+    // the viewer or away. The anchor is stronger than the live logo's and
+    // snaps it home the moment the burst ends, where it rights itself. Per burst, the live dark-mode logo stays more
+    // than 3px out for 6-12s and peaks around 6px, or 10-22px in strong
+    // bursts; the chain matches a strong burst's reach, so an attempt never
+    // goes further than the flying logo already does.
+    const tethered = isOfflineExport();
+    const TETHER_DT = 1 / 60;                    // the loop assumes ~60fps (time += 0.012)
+    const TETHER_LENGTH = maxRadius * 0.25;      // chain length, ~15px
+    const TETHER_SPRING = 90;                    // 1/s^2 - the anchor, always pulling it home
+    const TETHER_RETURN_SPRING = 250;            // 1/s^2 - once it gives up: stiffer, and
+                                                 // critically damped, so it never swings past
+    const TETHER_GRAVITY = 150;                  // px/s^2 - makes the landing a snap
+    const TETHER_TURN_RATE = 0.35;               // rad/s - pulling against the anchor, it turns
+    const TETHER_TURN_ACCEL = 0.25;              // rad/s^2   slowly, and eases into and out of turns
+    const TETHER_VIEW_DISTANCE = 80;             // px - a full-length pull toward the viewer
+                                                 // draws it ~1.2x larger, away ~0.85x
+    const TETHER_REST_YAW = Math.PI;             // a ridge toward the viewer
+    const TETHER_CAMERA_PITCH = 0.075;           // eye level with the floor: just enough upward tilt
+                                                 // to cancel the renderer's perspective (2/(2 - 0.3z))
+                                                 // on the base plane, so the base reads as a flat line
+    const TETHER_SWAY = 0.035;                   // rad - the resting rock, ~2 degrees
+    const TETHER_EDGE_GLOW = 0.3;                // every edge stays faintly lit, so a still logo
+                                                 // reads as a whole shape, not just its lit edges
+    // No rand() here: drawing from the seeded stream at construction would
+    // shift every ?seed= capture of the live logo too.
+    const tether = {
+        fighting: false,
+        drive: 0,                        // 0-1 thrust; eases in, cuts out when it gives up
+        charge: 0,                       // 0-1 energy built on the ground; drives the tremble
+        clock: 0,
+        mode: 'charge',
+        modeTime: 0,
+        modeDuration: 0,
+        reach: 0,                        // how far the pull holds it out, fraction of the chain,
+        reachTarget: 0,                  // eased toward this pull's reachTarget
+        heading: {x: 0, y: 1, z: 0},     // unit pull direction; y up, z toward the viewer
+        goal: {x: 0, y: 1, z: 0},        // 'hold': the heading it turns toward
+        axis: {x: 0, y: 0, z: 1},        // 'drift' / 'sweep': the heading turns about this
+        rate: 0, span: 0,
+        turn: {x: 0, y: 0, z: 0},        // angular velocity of the heading (axis * rad/s)
+        tugTimer: 0,
+        x: 0, y: 0, z: 0,                // offset from the anchor in px; y is height above the floor
+        vx: 0, vy: 0, vz: 0,
+        tilt: {x: 0, y: 0, z: 0},        // rotation vector (axis * angle) carrying the tip from
+                                         // straight up onto the chain, in renderer axes
+        twist: 0, twistVel: 0, twistTarget: 0
+    };
+
+    const dot3 = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
+    const cross3 = (a, b) => ({x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x});
+    function unit3(v) {
+        const n = Math.hypot(v.x, v.y, v.z) || 1;
+        return {x: v.x / n, y: v.y / n, z: v.z / n};
+    }
+    // Rodrigues' rotation of v about a unit axis.
+    function rotate3(v, axis, angle) {
+        const c = Math.cos(angle), s = Math.sin(angle), k = dot3(axis, v) * (1 - c);
+        const w = cross3(axis, v);
+        return unit3({
+            x: v.x * c + w.x * s + axis.x * k,
+            y: v.y * c + w.y * s + axis.y * k,
+            z: v.z * c + w.z * s + axis.z * k
+        });
+    }
+    function randomUnit3() {
+        const z = rand() * 2 - 1, a = rand() * Math.PI * 2, r = Math.sqrt(1 - z * z);
+        return {x: r * Math.cos(a), y: r * Math.sin(a), z: z};
+    }
+    // A random axis perpendicular to v: turning v about it traces a great circle.
+    function randomAxisAcross(v) {
+        const a = randomUnit3();
+        const d = dot3(a, v);
+        return unit3({x: a.x - d * v.x, y: a.y - d * v.y, z: a.z - d * v.z});
+    }
+
+    // The next sustained pull. Headings are uniform over every direction; the
+    // pull eases toward a new one (and a new reach), so the logo drifts around
+    // its anchor instead of snapping across.
+    function chooseTetherPull() {
+        const t = tether;
+        const roll = rand();
+        t.modeTime = 0;
+        t.modeDuration = 5 + rand() * 6;
+        t.reachTarget = 0.5 + rand() * 0.5;
+        if (roll < 0.4) {
+            t.mode = 'hold';
+            t.goal = randomUnit3();
+        } else if (roll < 0.75) {
+            t.mode = 'drift';
+            t.axis = randomAxisAcross(t.heading);
+            t.rate = 0.1 + rand() * 0.2;
+        } else {
+            t.mode = 'sweep';
+            t.axis = randomAxisAcross(t.heading);
+            t.span = 0.4 + rand() * 0.4;
+            t.rate = 0.25 + rand() * 0.2;
+        }
+    }
+
+    // 3x3 rotations in the renderer's axes (x right, y down, z toward the viewer).
+    function matMul3(a, b) {
+        return a.map((row) => [0, 1, 2].map((j) => row[0] * b[0][j] + row[1] * b[1][j] + row[2] * b[2][j]));
+    }
+    function rotationX(a) {
+        const c = Math.cos(a), s = Math.sin(a);
+        return [[1, 0, 0], [0, c, -s], [0, s, c]];
+    }
+    function rotationY(a) {
+        const c = Math.cos(a), s = Math.sin(a);
+        return [[c, 0, s], [0, 1, 0], [-s, 0, c]];
+    }
+    // Rodrigues: the rotation by |v| about v's direction.
+    function rotationFromVector(v) {
+        const angle = Math.hypot(v.x, v.y, v.z);
+        if (angle < 1e-9) return [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+        const x = v.x / angle, y = v.y / angle, z = v.z / angle;
+        const c = Math.cos(angle), s = Math.sin(angle), k = 1 - c;
+        return [
+            [c + x * x * k, x * y * k - z * s, x * z * k + y * s],
+            [y * x * k + z * s, c + y * y * k, y * z * k - x * s],
+            [z * x * k - y * s, z * y * k + x * s, c + z * z * k]
+        ];
+    }
+    const TETHER_CAMERA = rotationX(TETHER_CAMERA_PITCH);
+
+    // Euler angles in the renderer's order (rotate3D: X, then Y, then Z) for:
+    // yaw about the logo's own axis, then the tilt that carries its tip onto
+    // the chain, then the camera's downward look.
+    function tetherOrientation(yaw, tilt) {
+        const m = matMul3(TETHER_CAMERA, matMul3(rotationFromVector(tilt), rotationY(yaw)));
+        return {
+            rotX: Math.atan2(m[2][1], m[2][2]),
+            rotY: Math.asin(Math.max(-1, Math.min(1, -m[2][0]))),
+            rotZ: Math.atan2(m[1][0], m[0][0])
+        };
+    }
+
+    // The tilt that carries the tip (straight up, (0,-1,0) in renderer axes)
+    // exactly onto a unit direction (y up): angle acos(up . d) about up x d.
+    function tiltOnto(direction) {
+        const d = {x: direction.x, y: -direction.y, z: direction.z};
+        const angle = Math.acos(Math.max(-1, Math.min(1, -d.y)));
+        const across = Math.hypot(d.x, d.z);
+        if (across < 1e-6) return angle < 1 ? {x: 0, y: 0, z: 0} : {x: Math.PI, y: 0, z: 0};
+        return {x: -d.z / across * angle, y: 0, z: d.x / across * angle};
+    }
+
+    function updateTether(bursting) {
+        const t = tether;
+        const dt = TETHER_DT;
+
+        t.clock += dt;
+        if (bursting && !t.fighting) {
+            // The burst starts on the ground: it builds thrust, still anchored.
+            t.fighting = true;
+            t.mode = 'charge';
+            t.modeTime = 0;
+            t.modeDuration = 1 + rand();
+            t.heading = {x: 0, y: 1, z: 0};
+            t.turn = {x: 0, y: 0, z: 0};
+            t.reach = t.reachTarget = 0;
+        } else if (!bursting && t.fighting) {
+            t.fighting = false;
+            t.charge = 0;
+            t.twistTarget = 0;
+        }
+
+        if (t.fighting) {
+            t.modeTime += dt;
+            if (t.mode === 'charge') {
+                t.drive = 0;
+                t.charge = Math.min(1, t.modeTime / t.modeDuration);
+                if (t.modeTime > t.modeDuration) {
+                    // Lift-off: thrust swells slowly, straight up, to near the
+                    // end of the chain.
+                    t.mode = 'lift';
+                    t.modeTime = 0;
+                    t.modeDuration = 3 + rand() * 1.5;
+                    t.reach = t.reachTarget = 0.85 + rand() * 0.15;
+                    t.tugTimer = 1 + rand();
+                }
+            } else if (t.mode === 'lift') {
+                const u = Math.min(1, t.modeTime / t.modeDuration);
+                t.drive = u * u * (3 - 2 * u);
+                if (t.modeTime > t.modeDuration) chooseTetherPull();
+            } else {
+                t.drive = 1;
+                if (t.modeTime > t.modeDuration) chooseTetherPull();
+            }
+            t.reach += (t.reachTarget - t.reach) * 0.005;
+
+            // Each mode asks for an angular velocity; the heading only gets
+            // there within the turn-rate and turn-acceleration limits, so every
+            // turn starts, carries on, and ends gently.
+            let want = {x: 0, y: 0, z: 0};
+            if (t.mode === 'hold') {
+                // Toward the goal, slowing in time to stop on it.
+                const angle = Math.acos(Math.max(-1, Math.min(1, dot3(t.heading, t.goal))));
+                if (angle > 1e-3) {
+                    let axis = cross3(t.heading, t.goal);
+                    if (Math.hypot(axis.x, axis.y, axis.z) < 1e-6) axis = cross3(t.heading, {x: 1, y: 0, z: 0});
+                    axis = unit3(axis);
+                    const speed = Math.min(TETHER_TURN_RATE, Math.sqrt(2 * TETHER_TURN_ACCEL * angle) * 0.8);
+                    want = {x: axis.x * speed, y: axis.y * speed, z: axis.z * speed};
+                }
+            } else if (t.mode === 'drift') {
+                want = {x: t.axis.x * t.rate, y: t.axis.y * t.rate, z: t.axis.z * t.rate};
+            } else if (t.mode === 'sweep') {
+                const speed = t.span * t.rate * Math.cos(t.modeTime * t.rate);
+                want = {x: t.axis.x * speed, y: t.axis.y * speed, z: t.axis.z * speed};
+            }
+            const change = {x: want.x - t.turn.x, y: want.y - t.turn.y, z: want.z - t.turn.z};
+            const size = Math.hypot(change.x, change.y, change.z);
+            const step = Math.min(1, (TETHER_TURN_ACCEL * dt) / (size || 1));
+            t.turn = {x: t.turn.x + change.x * step, y: t.turn.y + change.y * step, z: t.turn.z + change.z * step};
+            const rate = Math.min(TETHER_TURN_RATE, Math.hypot(t.turn.x, t.turn.y, t.turn.z));
+            if (rate > 1e-6) t.heading = rotate3(t.heading, unit3(t.turn), rate * dt);
+
+            // Tugs, once airborne: yanks outward that the chain catches.
+            t.tugTimer -= dt;
+            if (t.mode !== 'charge' && t.mode !== 'lift' && t.tugTimer <= 0) {
+                const yank = (0.4 + rand() * 0.6) * TETHER_LENGTH;
+                t.vx += t.heading.x * yank;
+                t.vy += t.heading.y * yank;
+                t.vz += t.heading.z * yank;
+                t.twistTarget = (rand() - 0.5) * 0.3;
+                t.tugTimer = 0.8 + rand() * 0.8;
+            }
+        } else {
+            t.drive = Math.max(0, t.drive - dt / 0.12);  // it gives up all at once
+        }
+
+        // Thrust holds it `reach` of the way out along its heading (a
+        // full-reach pull pins it against the chain); the anchor's spring
+        // always pulls it home - loose while it fights, then stiff and
+        // critically damped once it gives up, so the snap home lands without
+        // rebounding past the anchor. Gravity only acts once the thrust fails,
+        // above the floor.
+        const thrust = t.drive * t.reach * TETHER_SPRING * TETHER_LENGTH * 1.1;
+        const gravity = t.y > 0 ? (1 - t.drive) * TETHER_GRAVITY : 0;
+        const spring = t.fighting ? TETHER_SPRING : TETHER_RETURN_SPRING;
+        t.vx += (thrust * t.heading.x - spring * t.x) * dt;
+        t.vy += (thrust * t.heading.y - spring * t.y - gravity) * dt;
+        t.vz += (thrust * t.heading.z - spring * t.z) * dt;
+        const damping = Math.exp(-(t.fighting ? 7 : 2 * Math.sqrt(TETHER_RETURN_SPRING)) * dt);
+        t.vx *= damping;
+        t.vy *= damping;
+        t.vz *= damping;
+        const wasAbove = t.y >= 0;
+        t.x += t.vx * dt;
+        t.y += t.vy * dt;
+        t.z += t.vz * dt;
+
+        // The chain is a hard limit: at full length it jerks the prism back.
+        const r = Math.hypot(t.x, t.y, t.z);
+        if (r > TETHER_LENGTH) {
+            const n = {x: t.x / r, y: t.y / r, z: t.z / r};
+            t.x = n.x * TETHER_LENGTH;
+            t.y = n.y * TETHER_LENGTH;
+            t.z = n.z * TETHER_LENGTH;
+            const outward = t.vx * n.x + t.vy * n.y + t.vz * n.z;
+            if (outward > 0) {
+                t.vx -= 1.3 * outward * n.x;
+                t.vy -= 1.3 * outward * n.y;
+                t.vz -= 1.3 * outward * n.z;
+            }
+        }
+
+        // The floor holds until it is airborne and pulling, when it may go
+        // below its anchor; once it gives up, the spring brings it back up
+        // first. It lands dead, no bounce, and friction slides it home.
+        const airborne = t.fighting && t.mode !== 'charge' && t.mode !== 'lift';
+        if (!airborne && wasAbove && t.y < 0) {
+            t.y = 0;
+            t.vy = 0;
+        }
+        if (!airborne && t.y === 0) {
+            t.vx *= 0.6;
+            t.vz *= 0.6;
+            t.x *= 0.8;
+            t.z *= 0.8;
+        }
+
+        // A dog on a chain: the anchor is the center of a sphere, and the tip
+        // points exactly along the chain, from the center out to the logo.
+        // Over the last fifth of the way home it rights itself, so it lands
+        // upright. It trembles with the charge it builds on the ground (less
+        // once airborne) and twists slowly on each tug.
+        //
+        // At rest it is anchored, not rigid: a slow, small rock on two axes,
+        // pivoting on its base - side to side, and forward and back, which
+        // lifts or dips the base's front corner off the flat line, hinting at
+        // the triangle underneath. Once airborne it fades to a trace, so the
+        // chain still sets the tip.
+        const reach = Math.hypot(t.x, t.y, t.z);
+        const onto = reach > 1e-6 ? tiltOnto({x: t.x / reach, y: t.y / reach, z: t.z / reach}) : {x: 0, y: 0, z: 0};
+        const engaged = Math.min(1, reach / (0.2 * TETHER_LENGTH));
+        const settled = 1 - 0.7 * t.drive;
+        const shiver = t.charge * settled * Math.sin(t.clock * 47) * 0.012;
+        const rock = {
+            x: TETHER_SWAY * settled * (0.6 * Math.sin(t.clock * 0.71 + 1.3) + 0.4 * Math.sin(t.clock * 1.13 + 4.1)),
+            y: 0,
+            z: TETHER_SWAY * settled * (0.6 * Math.sin(t.clock * 0.53) + 0.4 * Math.sin(t.clock * 0.97 + 2.2))
+        };
+        t.tilt = {x: onto.x * engaged + rock.x, y: onto.y * engaged, z: onto.z * engaged + shiver + rock.z};
+        // Shift the logo so the rock pivots on the base's center (0, 0.5, 0)
+        // rather than the shape's own center.
+        const rocked = rotationFromVector(rock);
+        const slip = [-rocked[0][1] * 0.5, (1 - rocked[1][1]) * 0.5, -rocked[2][1] * 0.5];
+        const pivot = TETHER_CAMERA.map((row) => row[0] * slip[0] + row[1] * slip[1] + row[2] * slip[2]);
+        t.twistVel += ((t.twistTarget - t.twist) * 6.25 - 3.5 * t.twistVel) * dt;
+        t.twist += t.twistVel * dt;
+
+        // The offset goes through the same camera as the shape, so the tip
+        // and the way it moves agree on screen.
+        const cp = TETHER_CAMERA;
+        const screenY = cp[1][1] * -t.y + cp[1][2] * t.z;
+        const depth = cp[2][1] * -t.y + cp[2][2] * t.z;
+        return {
+            ...tetherOrientation(TETHER_REST_YAW + t.twist, t.tilt),
+            offsetX: t.x + pivot[0] * maxRadius,
+            offsetY: screenY + pivot[1] * maxRadius * 0.8,
+            depthScale: TETHER_VIEW_DISTANCE / (TETHER_VIEW_DISTANCE - depth)
+        };
+    }
 
     // Rubber band anchor system - pulls prism back to center
     // The further from center, the stronger the pull (Hooke's law)
@@ -1213,7 +1552,8 @@ const PRISM_BASE_HUE = 161;
 
         for (let edge of edges) {
             // Calculate illumination for this edge
-            const illumination = calculateEdgeIllumination(edge, tendrils, frameCount);
+            let illumination = calculateEdgeIllumination(edge, tendrils, frameCount);
+            if (tethered) illumination = Math.max(illumination, TETHER_EDGE_GLOW);
 
             // Only draw if there's some illumination
             if (illumination > 0.01) {
@@ -1456,22 +1796,10 @@ const PRISM_BASE_HUE = 161;
         return current + (target - current) * factor;
     }
 
-    // Animation loop
-    function animate() {
-        if (!manualClock) requestAnimationFrame(animate);
-
-        // Yield the main thread + compositor when there's nothing to gain by
-        // drawing: during a tab slide (competes with the transition), when the
-        // page is backgrounded, or when the logo has scrolled out of view. The
-        // rAF is already re-queued above, so these are cheap idle frames.
-        if (window.__animPaused || document.hidden || prismOffscreen) return;
-
-        // Clear canvas
-        ctx.clearRect(0, 0, baseSize, baseSize);
-
-        // Update time
-        time += 0.012;
-
+    // The live logo's free flight: behavior-driven spin, turbulence jolts, and
+    // propulsion during surges. Advances the global rotation in place and
+    // returns the offset from the anchor.
+    function updateFlight(lightMode) {
         // Behavior system update
         const behaviorElapsed = time - behaviorStartTime;
 
@@ -1511,9 +1839,6 @@ const PRISM_BASE_HUE = 161;
         rotVelY = smoothInterpolate(rotVelY, targetVelY, smoothFactor);
         rotVelZ = smoothInterpolate(rotVelZ, targetVelZ, smoothFactor);
 
-        // Check mode once for all physics calculations
-        const lightMode = isLightMode();
-
         // Update turbulence (dark mode only)
         const turbulence = updateTurbulence(time);
 
@@ -1523,6 +1848,56 @@ const PRISM_BASE_HUE = 161;
         globalRotX += rotVelX + turbulence.rotX;
         globalRotY += rotVelY + turbulence.rotY;
         globalRotZ += rotVelZ + turbulence.rotZ;
+
+        // Update propulsion physics (dark mode only)
+        // Car-like acceleration: brief ramp, cruise at offset, decelerate when calm
+        const propulsion = updatePropulsion(tendrils, lightMode);
+
+        // Combine all spatial offsets:
+        // - Turbulence jolts (random bumps - dark mode only)
+        // - Propulsion displacement (sustained pull-away during hyperactivity - dark mode only)
+        return {
+            x: turbulence.offsetX + propulsion.x,
+            y: turbulence.offsetY + propulsion.y
+        };
+    }
+
+    // Animation loop
+    function animate() {
+        if (!manualClock) requestAnimationFrame(animate);
+
+        // Yield the main thread + compositor when there's nothing to gain by
+        // drawing: during a tab slide (competes with the transition), when the
+        // page is backgrounded, or when the logo has scrolled out of view. The
+        // rAF is already re-queued above, so these are cheap idle frames.
+        if (window.__animPaused || document.hidden || prismOffscreen) return;
+
+        // Clear canvas
+        ctx.clearRect(0, 0, baseSize, baseSize);
+
+        // Update time
+        time += 0.012;
+
+        // Check mode once for all physics calculations
+        const lightMode = isLightMode();
+
+        // Slow wave that times the bursts of activity (surges below); a
+        // tethered logo fights its anchor for as long as one lasts.
+        const surgeProbability = Math.sin(time * 0.15);
+
+        let totalOffsetX, totalOffsetY;
+        let depthScale = 1;
+        if (tethered) {
+            const pose = updateTether(surgeProbability > 0.7);
+            globalRotX = pose.rotX;
+            globalRotY = pose.rotY;
+            globalRotZ = pose.rotZ;
+            totalOffsetX = pose.offsetX;
+            totalOffsetY = pose.offsetY;
+            depthScale = pose.depthScale;
+        } else {
+            ({ x: totalOffsetX, y: totalOffsetY } = updateFlight(lightMode));
+        }
 
         // Update exposed geometry for hybrid mode (with morphing)
         const morph1 = Math.sin(morphPhase) * 0.15; // Same morphFactor as used in rendering
@@ -1539,16 +1914,6 @@ const PRISM_BASE_HUE = 161;
             right: {x: 0.5 + morph3 * 0.08, y: 0.5, z: 0.289 + morph1 * 0.05}
         };
 
-        // Update propulsion physics (dark mode only)
-        // Car-like acceleration: brief ramp, cruise at offset, decelerate when calm
-        const propulsion = updatePropulsion(tendrils, lightMode);
-
-        // Combine all spatial offsets:
-        // - Turbulence jolts (random bumps - dark mode only)
-        // - Propulsion displacement (sustained pull-away during hyperactivity - dark mode only)
-        const totalOffsetX = turbulence.offsetX + propulsion.x;
-        const totalOffsetY = turbulence.offsetY + propulsion.y;
-
         // Fuzzy anchoring: Apply combined offsets to center point
         // The prism can drift away (propulsion + turbulence) but is pulled back (anchor)
         // Like a ship on a chain - it can move, but there's always tension pulling it back
@@ -1558,6 +1923,7 @@ const PRISM_BASE_HUE = 161;
         // Expose turbulent center for hybrid mode
         window.prismGeometry.turbulentCenterX = turbulentCenterX;
         window.prismGeometry.turbulentCenterY = turbulentCenterY;
+        window.prismGeometry.depthScale = depthScale;
 
         // Update morphing phase
         morphPhase += morphSpeed;
@@ -1569,7 +1935,6 @@ const PRISM_BASE_HUE = 161;
 
         // HUGE surge events - rare but massive
         let surgeMultiplier = 1;
-        const surgeProbability = Math.sin(time * 0.15); // Slow wave for surge timing
 
         if (surgeProbability > 0.95 && time - lastSurgeTime > 5) {
             // MASSIVE surge event!
@@ -1669,9 +2034,19 @@ const PRISM_BASE_HUE = 161;
             ctx.restore();
         }
 
-        // Core uses turbulent center in dark mode, stable center in light mode
-        const coreCenterX = lightMode ? centerX : turbulentCenterX;
-        const coreCenterY = lightMode ? centerY : turbulentCenterY;
+        // Core uses turbulent center in dark mode, stable center in light mode.
+        // A tethered logo lifts in both; light mode's shadow stays on the floor.
+        const coreCenterX = lightMode && !tethered ? centerX : turbulentCenterX;
+        const coreCenterY = lightMode && !tethered ? centerY : turbulentCenterY;
+
+        // Depth: nearer the viewer draws larger (tethered pulls only; the
+        // live logo stays at depthScale 1). The floor shadow above stays put.
+        ctx.save();
+        if (depthScale !== 1) {
+            ctx.translate(coreCenterX, coreCenterY);
+            ctx.scale(depthScale, depthScale);
+            ctx.translate(-coreCenterX, -coreCenterY);
+        }
 
         const coreGradient = ctx.createRadialGradient(coreCenterX, coreCenterY, 0, coreCenterX, coreCenterY, coreSize * 1.5);
         coreGradient.addColorStop(0, `rgba(255, 255, 255, ${coreGlow})`);
@@ -1702,6 +2077,7 @@ const PRISM_BASE_HUE = 161;
         for (let i = 0; i < tendrils.length; i++) {
             tendrils[i].draw(false, coreCenterX, coreCenterY); // shadowPass = false
         }
+        ctx.restore();
 
         // Clean up dead tendrils - aggressive cleanup after surges
         if (surgeMultiplier <= 1 && tendrils.length > targetCount + 10) {
