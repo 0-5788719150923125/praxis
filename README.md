@@ -91,7 +91,7 @@ where present.
 - **[`research/`](research/)** - The research paper, in LaTeX.
 - **[`staging/`](staging/README.md)** - Welcome to the junkyard! This is where we dump experimental code that doesn't belong in core Praxis.
 - **[`static/`](static/)** - Images used in the README and the web dashboard.
-- **[`tests/`](tests/)** - Unit tests. Run with `pytest tests -x`.
+- **[`tests/`](tests/)** - Unit tests. Run with ``pytest tests -x``.
 - **[`tools/`](tools/README.md)** - A shared toolbox of small CLI utilities, callable directly by both the human and the assistant (and, eventually, by Praxis models at inference time) so neither side has to relay numbers off charts or read/copy/paste data between contexts. Each tool is single-purpose and runs as `python ...
 
 <!-- AUTODOC:LAYOUT:END -->

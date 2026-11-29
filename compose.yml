@@ -43,6 +43,61 @@ services:
       ARROW_DEFAULT_MEMORY_POOL: system
       MALLOC_ARENA_MAX: "2"
 
+  # TLS on a public server: Traefik in front of the dashboard, with a
+  # certificate from Let's Encrypt. It uses the TLS-ALPN challenge, so only
+  # port 443 has to be reachable; port 80 only redirects to it. Point the DNS
+  # of PRAXIS_HOST at this server, set it in .env, then:
+  #   docker compose --profile public up -d traefik
+  # ACME_EMAIL is optional. While trying it out, set
+  # ACME_CA=https://acme-staging-v02.api.letsencrypt.org/directory (no rate
+  # limits, untrusted certificates). Traefik outlives runs: it proxies to
+  # whichever run answers to "agent" (./launch compose starts runs with
+  # --use-aliases), and answers 502 while none is live. The route is the
+  # "traefik" config below, read by Traefik's file provider, so it never
+  # needs the Docker socket.
+  traefik:
+    profiles: [public]
+    image: docker.io/library/traefik:v3.7.19@sha256:a6c0194dda77bcb804824580f36fa7edc56e315b1acfe933366c8b52844a78a4
+    restart: unless-stopped
+    command:
+      - --providers.file.filename=/etc/traefik/dynamic.yml
+      - --entrypoints.web.address=:80
+      - --entrypoints.web.http.redirections.entrypoint.to=websecure
+      - --entrypoints.web.http.redirections.entrypoint.scheme=https
+      - --entrypoints.websecure.address=:443
+      - --certificatesresolvers.letsencrypt.acme.tlschallenge=true
+      - --certificatesresolvers.letsencrypt.acme.storage=/certificates/acme.json
+      - --certificatesresolvers.letsencrypt.acme.email=${ACME_EMAIL:-}
+      - --certificatesresolvers.letsencrypt.acme.caserver=${ACME_CA:-https://acme-v02.api.letsencrypt.org/directory}
+    ports:
+      - "${PUBLIC_HTTP_PORT:-80}:80"
+      - "${PUBLIC_HTTPS_PORT:-443}:443"
+    configs:
+      - source: traefik
+        target: /etc/traefik/dynamic.yml
+    volumes:
+      - certificates:/certificates
+
+configs:
+  # Socket.IO's WebSocket upgrades pass straight through. The port is the
+  # one runs listen on in-container (PRAXIS_PORT, as of `up`).
+  traefik:
+    content: |
+      http:
+        routers:
+          praxis:
+            rule: Host(`${PRAXIS_HOST:-}`)
+            entryPoints: [websecure]
+            service: praxis
+            tls:
+              certResolver: letsencrypt
+        services:
+          praxis:
+            loadBalancer:
+              servers:
+                - url: http://agent:${PRAXIS_PORT:-2100}
+
 volumes:
   venv-praxis:
   cache:
+  certificates:

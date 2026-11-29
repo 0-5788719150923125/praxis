@@ -205,15 +205,24 @@ cmd_stop() {
     fi
     [ -f "$cf" ] || { echo "[STOP] No compose file at $cf." >&2; return 1; }
 
-    local ids
-    ids=$(docker compose -f "$cf" ps -aq 2>/dev/null)
+    # A running Traefik (compose.yml's public profile) is the front door, not
+    # part of a run: it stays up, so the dashboard's address works again as
+    # soon as the next run starts. Its container is excluded from the stop,
+    # and `down` is skipped, since the network it sits on must stay.
+    local ids proxy
+    proxy=$(docker compose -f "$cf" --profile public ps -q traefik 2>/dev/null)
+    ids=$(docker compose -f "$cf" ps -aq 2>/dev/null | grep -vxF "$proxy")
     if [ -n "$ids" ]; then
         # SIGTERM first: the trainer installs a handler that flushes state.
         echo "[STOP] Signalling $(echo "$ids" | wc -l) container(s); up to ${STOP_GRACE_SECONDS}s to exit..."
         docker stop --timeout "$STOP_GRACE_SECONDS" $ids
         docker rm -f $ids >/dev/null 2>&1
     fi
-    docker compose -f "$cf" down --remove-orphans
+    if [ -n "$proxy" ]; then
+        echo "[STOP] Traefik left up; 'docker compose --profile public down' stops it."
+    else
+        docker compose -f "$cf" down --remove-orphans
+    fi
     echo "[STOP] Done."
 }
 
@@ -243,17 +252,19 @@ cmd_compose() {
 
     # A test run serves nothing, so it needs no published ports at all. Asking
     # for them anyway is what made `./launch compose test` collide with a live
-    # training run. Everything else publishes, on a port we know is free.
-    local service_ports="--service-ports"
+    # training run. Everything else publishes, on a port we know is free, and
+    # answers to the service name, which is where compose.yml's Traefik proxies
+    # (a bare `run` container is reachable only by its generated name).
+    local service_ports="--service-ports" aliases="--use-aliases"
     if [ "${RESOLVED_ARGS[0]:-}" = "test" ]; then
-        service_ports=""
+        service_ports="" aliases=""
         echo "[DOCKER] Test run - not publishing any host ports."
     else
         allocate_ports
     fi
 
     local rc=0
-    docker compose -f "$cf" run --rm --remove-orphans $service_ports $EXTRA_VOLUMES agent ./launch "${RESOLVED_ARGS[@]}" || rc=$?
+    docker compose -f "$cf" run --rm --remove-orphans $service_ports $aliases $EXTRA_VOLUMES agent ./launch "${RESOLVED_ARGS[@]}" || rc=$?
     [ "$rc" -eq 0 ] || report_stale_cdi_spec
     return "$rc"
 }
