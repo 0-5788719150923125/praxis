@@ -139,6 +139,18 @@ strategy: naive
 optimizer_wrappers: [schedule_free]
 
 
+# --- data ---------------------------------------------------------------------
+
+
+# Named dataset collections to train on.
+#
+# Options: base, chat, cot, dev, focused, git_history, joke, phi, pile, praxis,
+#     print, rl, slimpajama, tools, validation
+# Default: [base]
+
+train_datasets: [base, chat]
+
+
 # --- other --------------------------------------------------------------------
 
 
@@ -954,14 +966,6 @@ seed: 42
 # multiple times)
 
 # data_path: null
-
-
-# Named dataset collections to train on.
-#
-# Options: base, chat, cot, dev, focused, git_history, joke, phi, pile, praxis,
-#     print, rl, slimpajama, tools, validation
-
-# train_datasets: [base]
 
 
 # Named dataset collections to use for validation. Same format as
