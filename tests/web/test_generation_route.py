@@ -194,3 +194,17 @@ def test_the_discord_path_passes_them_through():
     body = body[: body.index("\n    def ")]
     assert "serving_defaults()" in body
     assert "**serving_defaults()" in body, "must spread, not pass as one kwarg"
+
+
+def test_a_failed_decode_reports_the_error_not_an_empty_turn(client):
+    """The generator hands the prompt back when the decode raises. That text
+    extracts as an empty turn, so the route has to read the failure off the
+    result and report it."""
+    from praxis.inference.request import GenerationResult
+
+    client.generator.get_result = lambda request_id: GenerationResult(
+        client.generator.prompt, error="RuntimeError: shapes cannot be multiplied"
+    )
+    body = _post(client).get_json()
+    assert body["response"] == ""
+    assert "shapes cannot be multiplied" in body["error"]

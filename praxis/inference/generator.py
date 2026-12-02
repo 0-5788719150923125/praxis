@@ -260,9 +260,10 @@ class Generator:
             try:
                 self.results[request_id] = self._process_single_request(request)
             except Exception as exc:
-                _log.error(f"Generation request {request_id} failed: {exc}")
-                self.results[request_id] = (
-                    prompt if isinstance(prompt, str) else str(prompt)
+                _log.exception(f"Generation request {request_id} failed: {exc}")
+                self.results[request_id] = GenerationResult(
+                    prompt if isinstance(prompt, str) else str(prompt),
+                    error=f"{type(exc).__name__}: {exc}",
                 )
             self._result_order.append(request_id)
             self._evict_old_results()
@@ -753,11 +754,14 @@ class Generator:
                 # up must not take the run down with it. Store the prompt back
                 # (what the synchronous path already does) so the waiting
                 # client gets a response instead of hanging to its timeout.
-                _log.error(f"Generation request {request.id} failed: {exc}")
+                _log.exception(f"Generation request {request.id} failed: {exc}")
                 result = GenerationResult(
-                    request.prompt
-                    if isinstance(request.prompt, str)
-                    else str(request.prompt)
+                    (
+                        request.prompt
+                        if isinstance(request.prompt, str)
+                        else str(request.prompt)
+                    ),
+                    error=f"{type(exc).__name__}: {exc}",
                 )
             self.results[request.id] = result
             self._result_order.append(request.id)

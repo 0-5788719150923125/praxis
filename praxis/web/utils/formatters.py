@@ -199,6 +199,11 @@ def generate_from_messages(
 
     if not result:
         return None
+    # A decode that raised hands back the prompt, which would extract as an
+    # empty turn and send the reader looking at the model.
+    error = getattr(result, "error", None)
+    if error:
+        raise RuntimeError(f"Generation failed: {error}")
 
     # Extract assistant's reply
     return extract_assistant_reply(result, tokenizer)

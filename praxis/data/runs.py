@@ -89,6 +89,11 @@ def setup_training_run(cfg) -> RunContext:
     else:
         print(f"[RUN] Starting new run: {truncated_hash}")
 
+    # Every rank re-enters main(); only one process per node may delete.
+    keep = getattr(cfg, "keep", None)
+    if keep is not None and int(os.environ.get("LOCAL_RANK", 0)) == 0:
+        run_manager.prune_runs(keep, current=truncated_hash)
+
     seed_everything(cfg.seed, workers=True)
 
     return RunContext(
@@ -351,6 +356,59 @@ class RunManager:
                     self.current_link.unlink()
 
         return True
+
+    @staticmethod
+    def _last_active(run_path: Path) -> float:
+        """Newest mtime of anything in the run. A live run writes metrics
+        constantly, so this ranks it as recent even when it was launched long
+        ago - unlike config.json's last_updated, which only moves at launch."""
+        newest = run_path.stat().st_mtime
+        for path in run_path.rglob("*"):
+            try:
+                newest = max(newest, path.lstat().st_mtime)
+            except OSError:
+                continue
+        return newest
+
+    def _is_preserved(self, run_path: Path) -> bool:
+        try:
+            with open(run_path / "config.json", "r") as f:
+                return bool(json.load(f).get("preserve", False))
+        except (OSError, ValueError):
+            return False
+
+    def prune_runs(self, keep: int, current: Optional[str] = None) -> List[str]:
+        """Delete all but the ``keep`` most recently active runs.
+
+        ``current`` is always kept and counts toward ``keep``. Preserved runs
+        are never deleted and don't count. Returns the deleted hashes.
+        """
+        if keep < 1:
+            raise ValueError(f"keep must be at least 1, got {keep}")
+        candidates = [
+            p
+            for p in self.runs_dir.iterdir()
+            if p.is_dir() and not p.is_symlink() and not self._is_preserved(p)
+        ]
+        candidates.sort(
+            key=lambda p: (p.name == current, self._last_active(p)), reverse=True
+        )
+        deleted = []
+        for run_path in candidates[keep:]:
+            name = run_path.name
+            try:
+                shutil.rmtree(run_path)
+            except OSError as e:
+                print(f"[KEEP] Could not delete run {name}: {e}")
+                continue
+            self.clear_reset_marker(name)
+            deleted.append(name)
+        if deleted:
+            print(
+                f"[KEEP] Deleted {len(deleted)} old run(s), keeping the {keep} "
+                f"most recent: {', '.join(sorted(deleted))}"
+            )
+        return deleted
 
     def get_cache_dir(self, truncated_hash: str) -> str:
         """Get the cache directory for a specific run.

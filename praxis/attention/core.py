@@ -97,17 +97,18 @@ class ScaledDotProduct(nn.Module):
                             dtype=scores.dtype,
                             device=scores.device,
                         ),
-                        diagonal=1,
+                        # Queries are the last `seq_len` of `hist_len` keys.
+                        diagonal=hist_len - seq_len + 1,
                     )
                     .unsqueeze(0)
                     .unsqueeze(0)
                 )
             else:
                 # Create block diagonal causal mask
-                same_block = block_ids.unsqueeze(-1) == block_ids[
-                    ..., :hist_len
-                ].unsqueeze(-2)
-                pos = torch.arange(seq_len, device=scores.device)
+                same_block = block_ids[..., hist_len - seq_len : hist_len].unsqueeze(
+                    -1
+                ) == block_ids[..., :hist_len].unsqueeze(-2)
+                pos = torch.arange(hist_len - seq_len, hist_len, device=scores.device)
                 causal = pos.unsqueeze(-1) >= torch.arange(
                     hist_len, device=scores.device
                 )

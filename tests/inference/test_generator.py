@@ -529,3 +529,22 @@ def test_a_raising_callback_never_reaches_the_training_loop(prose_tokenizer):
     )
 
     assert "5" in result
+
+
+def test_a_failed_synchronous_decode_carries_its_error(monkeypatch):
+    """A decode that raises returns the prompt, tagged with the error, so the
+    caller can tell a crash from a model that said nothing."""
+    from praxis.inference import Generator
+
+    class _Backend:
+        model = None
+
+    gen = Generator(tokenizer=None, backend=_Backend(), synchronous=True)
+
+    def boom(request):
+        raise RuntimeError("mat1 and mat2 shapes cannot be multiplied")
+
+    monkeypatch.setattr(gen, "_process_single_request", boom)
+    result = gen.get_result(gen.request_generation("the prompt", {}))
+    assert result == "the prompt"
+    assert "shapes cannot be multiplied" in result.error

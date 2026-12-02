@@ -233,60 +233,57 @@ class ModularAttention(nn.Module):
             k = k.repeat_interleave(self.num_queries, dim=1)
             v = v.repeat_interleave(self.num_queries, dim=1)
 
-        # Determine chunk sizes based on whether we're using cache
-        chunk_size = self.chunk_size if self.chunk_size > 0 else full_seq_len
-        num_chunks = (full_seq_len + chunk_size - 1) // chunk_size
-
-        outputs: List[Tensor] = []
-
-        for i in range(num_chunks):
-            start_idx = i * chunk_size
-            end_idx = min(start_idx + chunk_size, full_seq_len)
-
-            # During inference with cache:
-            if isinstance(past_key_values, DynamicCache):
-                chunk_q = q  # Take all of q (length 1)
-            else:
-                # Training/no-cache behavior remains the same
-                chunk_q = q[:, :, start_idx:end_idx]
-
-            chunk_k = k[:, :, start_idx:end_idx]
-            chunk_v = v[:, :, start_idx:end_idx]
-
-            chunk_mask: Optional[Tensor] = (
-                None if attention_mask is None else attention_mask[:, start_idx:end_idx]
-            )
-            chunk_block_ids: Optional[Tensor] = None
-            if block_ids is not None:
-                if isinstance(past_key_values, DynamicCache):
-                    chunk_block_ids = block_ids  # Keep full block_ids
-                else:
-                    chunk_block_ids = block_ids[:, start_idx:end_idx]
-                if chunk_block_ids.dim() == 3:
-                    chunk_block_ids = chunk_block_ids.squeeze(-1)
-
-            current_chunk_size = (
-                end_idx - start_idx
-                if not isinstance(past_key_values, DynamicCache)
-                else 1
-            )
-
-            # Process chunk with position offset
-            chunk_output = self._process_chunk(
-                chunk_q,
-                chunk_k,
-                chunk_v,
-                chunk_mask,
-                current_chunk_size,
-                start_idx,
-                chunk_block_ids,
+        if isinstance(past_key_values, DynamicCache):
+            # Every new query against the whole history, as one chunk. The new
+            # tokens are the last `seq_len` positions of `k`: one during decode,
+            # the whole prompt on the prefill that opens a cache.
+            output = self._process_chunk(
+                q,
+                k,
+                v,
+                attention_mask,
+                seq_len,
+                0,
+                (
+                    block_ids.squeeze(-1)
+                    if block_ids is not None and block_ids.dim() == 3
+                    else block_ids
+                ),
                 current_depth,
             )
+        else:
+            chunk_size = self.chunk_size if self.chunk_size > 0 else full_seq_len
+            num_chunks = (full_seq_len + chunk_size - 1) // chunk_size
 
-            outputs.append(chunk_output)
+            outputs: List[Tensor] = []
+            for i in range(num_chunks):
+                start_idx = i * chunk_size
+                end_idx = min(start_idx + chunk_size, full_seq_len)
 
-        # Concatenate all chunks
-        output = torch.cat(outputs, dim=1)
+                chunk_mask: Optional[Tensor] = (
+                    None
+                    if attention_mask is None
+                    else attention_mask[:, start_idx:end_idx]
+                )
+                chunk_block_ids: Optional[Tensor] = None
+                if block_ids is not None:
+                    chunk_block_ids = block_ids[:, start_idx:end_idx]
+                    if chunk_block_ids.dim() == 3:
+                        chunk_block_ids = chunk_block_ids.squeeze(-1)
+
+                outputs.append(
+                    self._process_chunk(
+                        q[:, :, start_idx:end_idx],
+                        k[:, :, start_idx:end_idx],
+                        v[:, :, start_idx:end_idx],
+                        chunk_mask,
+                        end_idx - start_idx,
+                        start_idx,
+                        chunk_block_ids,
+                        current_depth,
+                    )
+                )
+            output = torch.cat(outputs, dim=1)
 
         if self.memory:
             self.memory.reset_states()

@@ -1,7 +1,16 @@
 """Other/miscellaneous CLI arguments."""
 
+import argparse
 import math
 import random
+
+
+def _positive_int(value):
+    """argparse type for a count that must be at least 1."""
+    number = int(value)
+    if number < 1:
+        raise argparse.ArgumentTypeError(f"must be at least 1, got {value}")
+    return number
 
 
 class OtherGroup:
@@ -85,6 +94,18 @@ class OtherGroup:
             action="store_true",
             default=False,
             help="Mark this run as preserved (protected from --reset)",
+            exclude_hash=True,
+        )
+
+        group.add_argument(
+            "--keep",
+            type=_positive_int,
+            default=None,
+            help=(
+                "Delete all but the N most recently active runs under build/runs "
+                "at launch, this one included. Preserved runs are never deleted "
+                "and don't count toward N. Omit to keep every run."
+            ),
             exclude_hash=True,
         )
 

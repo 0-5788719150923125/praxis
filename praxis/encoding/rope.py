@@ -158,11 +158,11 @@ class RoPE(NoPE):
             positions=positions,
         )
 
-        # When using caching during inference
-        if q_seq_len == 1 and k_seq_len > 1:
-            # For queries: take the last position
-            q_cos = self._cached_cos[:, :, -1:, :]
-            q_sin = self._cached_sin[:, :, -1:, :]
+        # Under a KV cache the queries are the newest tokens: the last
+        # `q_seq_len` of the `k_seq_len` positions.
+        if q_seq_len < k_seq_len:
+            q_cos = self._cached_cos[:, :, k_seq_len - q_seq_len : k_seq_len, :]
+            q_sin = self._cached_sin[:, :, k_seq_len - q_seq_len : k_seq_len, :]
         else:
             # During training: normal behavior
             q_cos = self._cached_cos[:, :, :q_seq_len, :]
@@ -322,9 +322,7 @@ def segment_positions(block_ids: torch.Tensor) -> torch.Tensor:
     # Reset cumsum at boundaries
     restarted = (
         positions
-        - positions.masked_fill(~mask, 0)
-        .masked_fill(~boundaries, 0)
-        .cummax(dim=-1)[0]
+        - positions.masked_fill(~mask, 0).masked_fill(~boundaries, 0).cummax(dim=-1)[0]
     )
 
     # Zero out special token positions

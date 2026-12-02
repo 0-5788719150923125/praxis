@@ -49,6 +49,9 @@ def greedy(model, ids, use_cache):
     [
         # gpt2-1.yml stack: vanilla MHA + learned absolute positions
         dict(attention_type="vanilla", embeddings="positional", encoding="nope"),
+        # The default stack (alpha.yml): its prefill is a cached forward of
+        # the whole prompt, not of one token.
+        dict(attention_type="modular", encoding="rope"),
         dict(attention_type="infini", encoding="rope", window_size=8),
         dict(attention_type="arc", encoding="arc", window_size=8),
         # Memory-free Arc: a plain growing KV cache, no memory fold.
@@ -60,6 +63,7 @@ def greedy(model, ids, use_cache):
     ],
     ids=[
         "vanilla",
+        "modular",
         "infini",
         "arc",
         "arc_nomem",

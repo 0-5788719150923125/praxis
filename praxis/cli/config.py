@@ -104,6 +104,7 @@ class RunConfig:
     reset: bool = False
     reset_after: int = 0
     preserve: bool = False
+    keep: Optional[int] = None  # runs to keep at launch; None = all
     no_checkpoints: bool = False
     save_every: int = 256
     no_compile: bool = False
@@ -210,6 +211,7 @@ class RunConfig:
             reset=get("reset", False),
             reset_after=int(get("reset_after", 0) or 0),
             preserve=get("preserve", False),
+            keep=get("keep"),
             no_checkpoints=get("no_checkpoints", False),
             save_every=int(get("save_every", 256)),
             no_compile=get("no_compile", False),

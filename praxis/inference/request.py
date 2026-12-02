@@ -70,11 +70,21 @@ class GenerationResult(str):
     ``reply_start`` is a character index into this string, or ``None`` when the
     producer could not establish one (a tokenizer whose piece-wise decode does
     not concatenate, say), which tells the reader to fall back to scanning.
+
+    ``error`` is set when the decode raised. The text is then the prompt,
+    which would otherwise read as an empty turn.
     """
 
     reply_start: Optional[int]
+    error: Optional[str]
 
-    def __new__(cls, text: str, reply_start: Optional[int] = None):
+    def __new__(
+        cls,
+        text: str,
+        reply_start: Optional[int] = None,
+        error: Optional[str] = None,
+    ):
         obj = super().__new__(cls, text)
         obj.reply_start = None if reply_start is None else int(reply_start)
+        obj.error = error
         return obj
