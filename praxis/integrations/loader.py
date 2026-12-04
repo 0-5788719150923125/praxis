@@ -437,6 +437,16 @@ class IntegrationLoader:
                 print(f"provide_callbacks failed for {integration.name}: {e}")
         return callbacks
 
+    def get_metric_charts(self) -> List[Dict]:
+        """Research-tab cards from every loaded integration, in load order."""
+        charts: List[Dict] = []
+        for integration in self.loaded_integrations.values():
+            try:
+                charts.extend(integration.provide_metric_charts() or [])
+            except Exception as e:
+                print(f"provide_metric_charts failed for {integration.name}: {e}")
+        return charts
+
     def get_loss_functions(self) -> Dict:
         """Get all loss functions provided by integrations."""
         return self.integration_registry["loss_functions"]

@@ -113,6 +113,11 @@ class Integration(BaseIntegration):
             self.session = Session(s["mode"], s["seed"], tokenizer, s["block_size"])
         return None if self.settings["mode"] == "probe" else OdtrtaDataset(self.session)
 
+    def provide_metric_charts(self) -> List[Dict[str, Any]]:
+        from .charts import CHARTS
+
+        return CHARTS
+
     def provide_callbacks(self, args: Any, run_dir: str) -> List[Any]:
         if not self._initialized:
             return []

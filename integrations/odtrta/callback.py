@@ -44,6 +44,7 @@ class OdtrtaCallback(Callback):
         self._reports = None
         self._metrics = None
         self._last_logged = -1
+        self._tokens = [0, 0]  # odtrta tokens, all tokens, since the last log
 
     # -- setup ---------------------------------------------------------------
 
@@ -80,6 +81,10 @@ class OdtrtaCallback(Callback):
             return
         scored = getattr(pl_module, "scored_tokens", None)
         step = int(trainer.global_step)
+        if isinstance(batch, dict) and batch.get("input_ids") is not None:
+            keys = batch.get("doc_keys")
+            self._tokens[0] += 0 if keys is None else int((keys != 0).sum())
+            self._tokens[1] += batch["input_ids"].numel()
         if scored is not None and isinstance(batch, dict) and batch.get("doc_keys") is not None:
             reports = session.reports_from_batch(batch["input_ids"], batch["doc_keys"], scored)
             session.report(reports)
@@ -87,6 +92,10 @@ class OdtrtaCallback(Callback):
         if step % LOG_EVERY == 0 and step != self._last_logged:
             self._last_logged = step
             metrics = {f"odtrta/{k}": float(v) for k, v in session.metrics().items()}
+            if self._tokens[1]:
+                # Keyed documents only: an unaligned one trains but isn't counted.
+                metrics["odtrta/praxis/token_share"] = self._tokens[0] / self._tokens[1]
+            self._tokens = [0, 0]
             pl_module.log_dict(metrics, on_step=True, on_epoch=False, logger=True)
             self._write(self._metrics, [{"step": step, **metrics}], flush=True)
             if self._reports is not None:
@@ -107,12 +116,7 @@ class OdtrtaCallback(Callback):
         session.stream.report(reports)
         step = int(trainer.global_step)
         self._write(self._reports, [{"step": step, "split": "eval", **r} for r in reports], flush=True)
-        metrics = {}
-        for (gap, side), results in sides.items():
-            metrics[f"val_odtrta/probe/{gap}/{side}"] = sum(results) / len(results)
-        for k, v in session.stream.metrics().items():
-            if k.startswith(("eval/", "gap/")):
-                metrics[f"val_odtrta/{k}"] = float(v)
+        metrics = probe_metrics(sides)
         pl_module.log_dict(metrics, on_step=False, on_epoch=True, logger=True)
         self._write(self._metrics, [{"step": step, **metrics}], flush=True)
 
@@ -220,6 +224,19 @@ def probe(session: Session, pl_module, rows: int):
         reports.append(report)
         _tally(sides, doc, report)
     return reports, sides
+
+
+def probe_metrics(sides) -> Dict[str, float]:
+    """Exact match per (gap, side) from this validation's probes alone, and
+    each gap as seen minus held-out."""
+    out = {}
+    for (gap, side), results in sides.items():
+        out[f"val_odtrta/probe/{gap}/{side}"] = sum(results) / len(results)
+    for gap in ("framing", "difficulty"):
+        seen, held = out.get(f"val_odtrta/probe/{gap}/seen"), out.get(f"val_odtrta/probe/{gap}/heldout")
+        if seen is not None and held is not None:
+            out[f"val_odtrta/gap/{gap}"] = seen - held
+    return out
 
 
 def _tally(sides, doc, report):

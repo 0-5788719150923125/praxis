@@ -95,6 +95,13 @@ def _projection_for(conn: sqlite3.Connection, cache_key: tuple) -> tuple:
     return base, val
 
 
+def _composite_registry() -> list:
+    """The core composite cards plus any the loaded integrations declare."""
+    loader = current_app.config.get("integration_loader")
+    extra = loader.get_metric_charts() if loader is not None else []
+    return COMPOSITE_METRIC_REGISTRY + extra
+
+
 def _sanitize_for_json(obj):
     """Recursively sanitize data structure for JSON serialization.
 
@@ -253,7 +260,7 @@ def get_metrics():
             "source": "metrics_logger",
             "runs": all_runs_data,
             "registry": TRAINING_METRIC_REGISTRY,
-            "composite_registry": COMPOSITE_METRIC_REGISTRY,
+            "composite_registry": _composite_registry(),
             "x_axis_registry": X_AXIS_REGISTRY,
             "metadata": {
                 "total_params": current_app.config.get("total_params", "N/A"),

@@ -148,12 +148,24 @@ class Session:
 
     # -- reading it ----------------------------------------------------------
 
+    # Ways a document drawn for training can fail to come back as a report.
+    # Each should stay near zero; ``praxis/rate/*`` is its share of drawn.
+    FAILURES = ("unaligned", "too_long", "split", "mismatch", "unknown", "expired", "no_answer")
+
     def metrics(self) -> Dict[str, float]:
-        out = dict(self.stream.metrics())
+        """The stream's training-side metrics (held-out results are logged
+        per validation by the callback, not here), calibration, and counts."""
+        out = {
+            k: v for k, v in self.stream.metrics().items() if not k.startswith(("eval/", "gap/"))
+        }
         out.update(self.calibration.metrics())
         for k, v in self.counts.items():
             out[f"praxis/{k}"] = float(v)
         out["praxis/pending"] = float(len(self.pending))
+        drawn = sum(self.counts[k] for k in ("keyed", "unaligned", "too_long"))
+        if drawn:
+            for k in self.FAILURES:
+                out[f"praxis/rate/{k}"] = self.counts[k] / drawn
         return out
 
     def record(self) -> Dict:

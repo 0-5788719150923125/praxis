@@ -370,3 +370,60 @@ def test_validation_probes_by_generating_when_logits_cant_score(
     assert session.metrics()["count/reports/eval"] >= callback.GENERATED_DOCS
     probes = {k: v for k, v in logged.items() if k.startswith("val_odtrta/probe/")}
     assert probes and all(v == 1.0 for v in probes.values())
+
+
+def test_every_card_matches_what_a_run_logs(integration, default_tokenizer, monkeypatch, tmp_path):
+    """Train-step and validation logs from the callback, against each card's
+    key pattern: a card whose pattern matches nothing never draws."""
+    import re
+
+    import staging_odtrta.callback as callback
+    from staging_odtrta.charts import CHARTS
+
+    session = _session(default_tokenizer, block_size=256)
+    holder = SimpleNamespace(session=session)
+    cb = callback.OdtrtaCallback({"batch_size": 2}, holder, str(tmp_path))
+    logged = {}
+    log = lambda metrics, **k: logged.update(metrics)  # noqa: E731
+
+    docs = [session.next_document() for _ in range(40)] + _filler(10)
+    for i, (x, keys) in enumerate(_pack_all(default_tokenizer, docs, 256)):
+        mask = keys[:, 1:] != 0
+        n = int(mask.sum())
+        scored = {"mask": mask, "loss": torch.zeros(n), "hit": torch.ones(n, dtype=torch.bool)}
+        pl_module = SimpleNamespace(scored_tokens=scored, log_dict=log)
+        trainer = SimpleNamespace(global_step=10 * (i + 1))
+        cb.on_train_batch_end(trainer, pl_module, None, {"input_ids": x, "doc_keys": keys}, i)
+
+    encodings = []
+    real_encode = callback.encode
+
+    def recording(*args):
+        enc = real_encode(*args)
+        encodings.append(enc)
+        return enc
+
+    monkeypatch.setattr(callback, "encode", recording)
+    pl_module = SimpleNamespace(scores_next_token=False, model=_Continues(encodings), log_dict=log)
+    cb.on_validation_epoch_end(SimpleNamespace(sanity_checking=False, global_step=99), pl_module)
+
+    assert not any(k.startswith(("odtrta/eval/", "odtrta/gap/", "val_odtrta/eval/")) for k in logged)
+    assert 0 < logged["odtrta/praxis/token_share"] <= 1
+    for chart in CHARTS:
+        if chart.get("key_pattern"):
+            pattern = re.compile(chart["key_pattern"])
+            assert any(pattern.search(k) for k in logged), f"{chart['title']} matches nothing"
+        else:
+            assert chart["key"] in logged, f"{chart['title']} has no series"
+
+
+def test_integration_cards_reach_the_research_registry(integration):
+    from praxis.integrations.loader import IntegrationLoader
+    from staging_odtrta.charts import CHARTS
+    from staging_odtrta.main import Integration
+    from praxis.integrations.base import IntegrationSpec
+
+    loader = IntegrationLoader.__new__(IntegrationLoader)
+    spec = IntegrationSpec.from_file(REPO_ROOT / "integrations/odtrta/spec.yaml")
+    loader.loaded_integrations = {"odtrta": Integration(spec)}
+    assert loader.get_metric_charts() == CHARTS

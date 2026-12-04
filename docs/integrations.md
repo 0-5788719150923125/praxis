@@ -69,8 +69,8 @@ Ngrok tunnel integration for exposing API server
 Generated arithmetic with computed answers, steered by the learner's per-document results (One dataset to rule them all)
 
 - Activation: `--odtrta`
-- Provides: `callbacks`, `cli_args`, `datasets`, `lifecycle`
-- Source: [`integrations/odtrta/`](../integrations/odtrta)
+- Provides: `callbacks`, `cli_args`, `datasets`, `lifecycle`, `metric_charts`
+- Source: [`integrations/odtrta/`](../integrations/odtrta/README.md)
 
 ## `quantum` (v0.1.0)
 

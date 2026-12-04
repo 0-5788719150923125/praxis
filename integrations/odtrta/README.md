@@ -34,8 +34,21 @@ Praxis's own dataset weighting (`--sampler-mode`, `loss` by default) still sets 
 
 Training results come from the forward pass of the step that trains on each document, before the update. So every result measures the model on a document it hasn't seen.
 
-- `odtrta/...`, every 10 steps: the teacher's state, per-task shares, `calibration/*`, and counts. `praxis/split`, `praxis/mismatch` and `praxis/unaligned` should stay near zero.
-- `val_odtrta/probe/{framing,difficulty}/{seen,heldout}`, at each validation: exact match on held-out pairs. One side of each pair is in a framing or at a difficulty level the stream never trains on; the other is the same scene in a trained one. `val_odtrta/gap/*` is seen minus held-out. A large framing gap means the model is memorizing phrasing. A large difficulty gap means it learned the trained range rather than the computation.
+Nine cards on the Research tab (`charts.py`), shown on any run that logged them:
+
+| card | what it answers |
+|---|---|
+| Exact Match by Task | Is the model learning arithmetic? Training documents answered exactly, per task. |
+| Held-out Probes | Does it generalize? Exact match at each validation on held-out pairs: one side in a framing or at a difficulty level the stream never trains on, the other the same scene in a trained one. |
+| Generalization Gaps | Seen minus held-out, per validation. A widening framing gap means memorized phrasing; a widening difficulty gap means it learned the trained range rather than the procedure. |
+| Curriculum by Task | What the teacher generates: each task's share. |
+| Sampled Difficulty by Task | The curriculum's climb: mean level generated per task. |
+| Learner Frontier | Per task, the hardest level the factored teacher predicts the model answers half the time (factored only). |
+| Calibration | Can the teacher steer at all? Its model's prediction loss against a running average per task; advantage above zero says yes. |
+| Token Share | What it costs: odtrta's fraction of training tokens. Read gamma's `val_loss` against alpha's with this in mind. |
+| Plumbing | Documents that failed to come back as reports, by reason. All near zero. |
+
+Everything else the stream and session know is logged too, under `odtrta/...` every 10 steps and `val_odtrta/...` at each validation.
 
 An answer is correct when the argmax matches every answer token, plus the token after the answer: the answer has to stop where it should. That is exactly what greedy decoding would produce, so it is read off the logits wherever they are the model's own next-token prediction.
 
@@ -49,11 +62,12 @@ Files in `build/runs/<hash>/odtrta/`:
 
 ## how it plugs in
 
-Four Praxis interfaces, all usable by any dataset:
+Five Praxis interfaces, all usable by any dataset or integration:
 
 - **`doc_key`** in a document's metadata: the packer carries it on every token as the `doc_keys` channel, and never splits a keyed document across rows.
 - **`BackpropagationTrainer.scored_tokens`**: per-token loss and argmax hits on keyed documents' targets, computed in the training step whenever a batch carries `doc_keys` and the model's logits are next-token predictions (`scores_next_token`).
 - **`provide_callbacks`** on an integration: Lightning callbacks, added before the metrics logger.
+- **`provide_metric_charts`** on an integration: Research-tab cards in the shape of `COMPOSITE_METRIC_REGISTRY` entries, served alongside the core ones.
 - **`MessageQueueManager.encode`**: a document's tokens exactly as packing emits them, so a dataset can map results back onto its own spans.
 
 ## limits

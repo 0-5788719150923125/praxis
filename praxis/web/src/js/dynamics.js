@@ -691,12 +691,61 @@ async function mountSnapshotCharts(descriptions) {
         if (!payload) continue;
         const canvas = document.getElementById(canvasIdForMetric(key));
         if (!canvas) continue;
-        try {
-            renderer(canvas, payload, snap);
-        } catch (e) {
-            console.error(`[Dynamics] Snapshot "${key}" render failed:`, e);
-        }
+        canvas._snapshot = { key, renderer, payload, snap };
+        drawSnapshot(canvas);
+        watchSnapshotSize(canvas);
     }
+}
+
+/**
+ * Draw a snapshot card at its wrapper's current size, or not at all.
+ *
+ * A wrapper with no layout (the Dynamics tab hidden, or the card not yet laid
+ * out when an update lands) measures 0x0. Drawing then used to fall back to a
+ * made-up 800x400, and CSS max-width squeezed only the width back to the
+ * card: on a phone the drawing came out stretched tall, text included, until
+ * an update happened to land while the card was visible. Undrawn cards are
+ * drawn by watchSnapshotSize once they get a size.
+ */
+function drawSnapshot(canvas) {
+    const job = canvas._snapshot;
+    const wrapper = canvas.parentElement;
+    if (!job || !wrapper) return;
+    const w = wrapper.clientWidth, h = wrapper.clientHeight;
+    if (w < 2 || h < 2) {
+        canvas._snapshotSize = null;
+        return;
+    }
+    canvas._snapshotSize = `${w}x${h}`;
+    try {
+        job.renderer(canvas, job.payload, job.snap);
+    } catch (e) {
+        console.error(`[Dynamics] Snapshot "${job.key}" render failed:`, e);
+    }
+}
+
+// One observer for every snapshot wrapper: redraws a card when its wrapper
+// first gets a size, or changes size (rotation, a deck resizing its cards).
+let _snapshotResizeObserver = null;
+
+function watchSnapshotSize(canvas) {
+    const wrapper = canvas.parentElement;
+    if (!wrapper || typeof ResizeObserver === 'undefined') return;
+    if (!_snapshotResizeObserver) {
+        _snapshotResizeObserver = new ResizeObserver((entries) => {
+            for (const entry of entries) {
+                const target = entry.target;
+                if (!target.isConnected) {
+                    _snapshotResizeObserver.unobserve(target);
+                    continue;
+                }
+                const c = target.querySelector('canvas');
+                if (!c || !c._snapshot) continue;
+                if (`${target.clientWidth}x${target.clientHeight}` !== c._snapshotSize) drawSnapshot(c);
+            }
+        });
+    }
+    _snapshotResizeObserver.observe(wrapper);
 }
 
 function latestValue(series) {
@@ -1103,8 +1152,8 @@ function renderHeatmap2D(canvas, data, options = {}) {
     const peakScaled = Math.max(scaleFn(peak), 1e-12);
 
     const wrapper = canvas.parentElement;
-    const w = wrapper.clientWidth || 800;
-    const h = wrapper.clientHeight || 400;
+    const w = wrapper.clientWidth;
+    const h = wrapper.clientHeight;
     canvas.width = w;
     canvas.height = h;
 
@@ -1249,7 +1298,7 @@ function renderHarmonicSpiral(canvas, data) {
         if (cachedTheme !== state.theme) { cachedTheme = state.theme; accent = readAccentColor(); }
 
         const wrapper = canvas.parentElement;
-        const w = wrapper.clientWidth || 800, h = wrapper.clientHeight || 400;
+        const w = wrapper.clientWidth, h = wrapper.clientHeight;
         if (w < 2 || h < 2) { canvas._harmonicRAF = requestAnimationFrame(draw); return; }
         if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
 
@@ -1377,8 +1426,8 @@ function renderHarmonicCurve(canvas, data) {
         }
 
         const wrapper = canvas.parentElement;
-        const w = wrapper.clientWidth || 800;
-        const h = wrapper.clientHeight || 400;
+        const w = wrapper.clientWidth;
+        const h = wrapper.clientHeight;
         if (w < 2 || h < 2) { canvas._harmonicRAF = requestAnimationFrame(draw); return; }
         if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
 
@@ -1517,7 +1566,7 @@ function renderFieldTraces(canvas, data) {
         if (!canvas.isConnected) { canvas._harmonicRAF = null; return; }
         if (deckCardParked(canvas)) { canvas._harmonicRAF = requestAnimationFrame(tick); return; }
         const wrapper = canvas.parentElement;
-        const w = wrapper.clientWidth || 800, h = wrapper.clientHeight || 400;
+        const w = wrapper.clientWidth, h = wrapper.clientHeight;
         if (w >= 2 && h >= 2 && (w !== lastW || h !== lastH || state.theme !== lastTheme)) {
             lastW = w; lastH = h; lastTheme = state.theme;
             if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
@@ -1589,7 +1638,7 @@ function renderCorrMatrix(canvas, data) {
         if (!canvas.isConnected) { canvas._harmonicRAF = null; return; }
         if (deckCardParked(canvas)) { canvas._harmonicRAF = requestAnimationFrame(tick); return; }
         const wrapper = canvas.parentElement;
-        const w = wrapper.clientWidth || 800, h = wrapper.clientHeight || 400;
+        const w = wrapper.clientWidth, h = wrapper.clientHeight;
         if (w >= 2 && h >= 2 && (w !== lastW || h !== lastH || state.theme !== lastTheme)) {
             lastW = w; lastH = h; lastTheme = state.theme;
             if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
@@ -1645,7 +1694,7 @@ function renderHarmonicStaircase(canvas, data) {
         if (cachedTheme !== state.theme) { cachedTheme = state.theme; accent = parseRGB(readAccentColor()); }
 
         const wrapper = canvas.parentElement;
-        const w = wrapper.clientWidth || 800, h = wrapper.clientHeight || 400;
+        const w = wrapper.clientWidth, h = wrapper.clientHeight;
         if (w < 2 || h < 2) { canvas._harmonicRAF = requestAnimationFrame(draw); return; }
         if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
 
@@ -1834,7 +1883,7 @@ function renderHarmonicStrands(canvas, data) {
         if (!canvas.isConnected) { canvas._strandsRAF = null; return; }
         if (deckCardParked(canvas)) { canvas._strandsRAF = requestAnimationFrame(draw); return; }
         const wrapper = canvas.parentElement;
-        const w = wrapper.clientWidth || 800, h = wrapper.clientHeight || 400;
+        const w = wrapper.clientWidth, h = wrapper.clientHeight;
         if (w < 2 || h < 2) { canvas._strandsRAF = requestAnimationFrame(draw); return; }
         if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
 
@@ -1938,7 +1987,7 @@ function renderHaloRing(canvas, data) {
         if (!canvas.isConnected) { canvas._haloRAF = null; return; }
         if (deckCardParked(canvas)) { canvas._haloRAF = requestAnimationFrame(draw); return; }
         const wrapper = canvas.parentElement;
-        const w = wrapper.clientWidth || 800, h = wrapper.clientHeight || 400;
+        const w = wrapper.clientWidth, h = wrapper.clientHeight;
         if (w < 2 || h < 2) { canvas._haloRAF = requestAnimationFrame(draw); return; }
         if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
 
@@ -2099,7 +2148,7 @@ function renderRLCTMesh(canvas, data) {
         if (deckCardParked(canvas)) { canvas._rlctRAF = requestAnimationFrame(draw); return; }
 
         const wrapper = canvas.parentElement;
-        const w = wrapper.clientWidth || 800, h = wrapper.clientHeight || 400;
+        const w = wrapper.clientWidth, h = wrapper.clientHeight;
         if (w < 2 || h < 2) { canvas._rlctRAF = requestAnimationFrame(draw); return; }
         if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
 
@@ -2226,7 +2275,7 @@ function terrainMesh(canvas, spec) {
         lastT = t || 0;
 
         const wrapper = canvas.parentElement;
-        const w = wrapper.clientWidth || 800, h = wrapper.clientHeight || 400;
+        const w = wrapper.clientWidth, h = wrapper.clientHeight;
         if (w < 2 || h < 2) { canvas[rafKey] = requestAnimationFrame(draw); return; }
         if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
 
@@ -2338,7 +2387,7 @@ function renderRegimeRiver(canvas, data, options) {
     const river = (data && data.river) || [];
     if (!river.length) return;
     const wrap = canvas.parentElement;
-    const w = wrap.clientWidth || 800, h = wrap.clientHeight || 400;
+    const w = wrap.clientWidth, h = wrap.clientHeight;
     canvas.width = w; canvas.height = h;
     const ctx = canvas.getContext('2d');
     const { gridColor, textColor } = getThemeColors();
@@ -2529,8 +2578,8 @@ function renderComputeTreemap(canvas, data, options = {}) {
     if (!groups.length) return;
 
     const wrapper = canvas.parentElement;
-    const cssW = wrapper.clientWidth || 800;
-    const cssH = wrapper.clientHeight || 400;
+    const cssW = wrapper.clientWidth;
+    const cssH = wrapper.clientHeight;
     const dpr = window.devicePixelRatio || 1;
     canvas.width = Math.round(cssW * dpr);
     canvas.height = Math.round(cssH * dpr);

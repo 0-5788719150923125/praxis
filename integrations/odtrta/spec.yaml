@@ -10,3 +10,4 @@ provides:
   - lifecycle
   - datasets
   - callbacks
+  - metric_charts

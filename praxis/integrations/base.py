@@ -209,6 +209,12 @@ class BaseIntegration(ABC):
         """
         return []
 
+    def provide_metric_charts(self) -> List[Dict[str, Any]]:
+        """Research-tab cards for the metrics this integration logs, in the
+        shape of ``COMPOSITE_METRIC_REGISTRY`` entries. A card draws only
+        when a run has keys matching it, so these need no gate."""
+        return []
+
     def provide_logger(
         self,
         cache_dir: str,
