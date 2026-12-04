@@ -191,6 +191,15 @@ def build_training_callbacks(
     if hasattr(dataintegration, "active_task_ids"):
         model.active_task_ids = dataintegration.active_task_ids() or None
 
+    # Integration callbacks go before the metrics logger, so what they log in
+    # a batch or validation hook is in callback_metrics when it drains.
+    try:
+        from praxis.cli import integration_loader
+
+        callbacks.extend(integration_loader.get_callbacks(cfg, cache_dir))
+    except ImportError:
+        pass
+
     callbacks.append(MetricsLoggerCallback(run_dir=cache_dir))
 
     # Per-layer gradient dynamics are universal; expert dynamics need a router.

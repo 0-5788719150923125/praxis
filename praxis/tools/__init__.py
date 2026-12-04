@@ -165,8 +165,60 @@ def calc(values: List[float], op: str = "add") -> float:
         raise ValueError(f"Unknown operation: {op}")
 
 
+_CALCULATOR_FUNCTIONS = {"max": max, "min": min}
+
+
+def _evaluate(node):
+    """One node of a parsed arithmetic expression; anything else is refused."""
+    import ast
+    import operator
+
+    binary = {
+        ast.Add: operator.add,
+        ast.Sub: operator.sub,
+        ast.Mult: operator.mul,
+        ast.Div: operator.truediv,
+    }
+    if isinstance(node, ast.Expression):
+        return _evaluate(node.body)
+    if isinstance(node, ast.Constant) and type(node.value) in (int, float):
+        return node.value
+    if isinstance(node, ast.BinOp) and type(node.op) in binary:
+        return binary[type(node.op)](_evaluate(node.left), _evaluate(node.right))
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.USub, ast.UAdd)):
+        value = _evaluate(node.operand)
+        return -value if isinstance(node.op, ast.USub) else value
+    if (
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id in _CALCULATOR_FUNCTIONS
+        and node.args
+        and not node.keywords
+    ):
+        return _CALCULATOR_FUNCTIONS[node.func.id](_evaluate(a) for a in node.args)
+    raise ValueError(f"unsupported expression: {ast.dump(node)[:80]}")
+
+
+@tool
+def calculator(expression: str) -> float:
+    """Evaluate an arithmetic expression: numbers, + - * /, parentheses,
+    unary minus, max(...) and min(...). Integer arithmetic stays exact.
+
+    Args:
+        expression: The expression, e.g. "48213 + 9907" or "max(12, 7)"
+
+    Returns:
+        The value of the expression
+    """
+    import ast
+
+    if not isinstance(expression, str) or len(expression) > 1000:
+        raise ValueError("expression must be a string of at most 1000 characters")
+    return _evaluate(ast.parse(expression, mode="eval"))
+
+
 # Registry of available tools
-AVAILABLE_TOOLS = [get_tools, read_file, calc]
+AVAILABLE_TOOLS = [get_tools, read_file, calc, calculator]
 
 # Registry for dynamically loaded tools (from JSON)
 DYNAMIC_TOOLS: Dict[str, Any] = {}

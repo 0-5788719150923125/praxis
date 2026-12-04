@@ -64,6 +64,14 @@ Ngrok tunnel integration for exposing API server
 - Provides: `api_server_hooks`, `cli`, `lifecycle`, `request_middleware`
 - Source: [`integrations/ngrok/`](../integrations/ngrok/README.md)
 
+## `odtrta` (v0.1.0)
+
+Generated arithmetic with computed answers, steered by the learner's per-document results (One dataset to rule them all)
+
+- Activation: `--odtrta`
+- Provides: `callbacks`, `cli_args`, `datasets`, `lifecycle`
+- Source: [`integrations/odtrta/`](../integrations/odtrta)
+
 ## `quantum` (v0.1.0)
 
 Quantum computing code dataset from qoblib

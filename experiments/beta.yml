@@ -163,7 +163,7 @@ halting_type: kl
 # one of the learned mixtures), ``values`` lists activation names and may nest
 # further specs, and ``linear`` fills the linear half of a GLU or PEER gate.
 #
-# Options: 35 of them, described in docs/activations.md
+# Options: 33 of them, described in docs/activations.md
 # Default: mish
 #
 # serpent: Praxis' extended Snake activation with a second oscillation term:
@@ -1155,6 +1155,13 @@ encoding: arc
 # Options: fixed, probe
 
 # seq_curriculum: fixed
+
+
+# Generated arithmetic from odtrta, steered by the model's results: probe,
+# fixed, loss, progress or factored. 'probe' only measures; the others add it to
+# training under that odtrta teacher.
+
+# odtrta: null
 
 
 # --- tokenizer ----------------------------------------------------------------

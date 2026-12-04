@@ -105,6 +105,7 @@ class WeightedIterableDataset(IterableDataset):
             assistant_mask = result.get("assistant_mask")
             block_ids = result.get("block_ids")
             pair_ids = result.get("pair_ids")
+            doc_keys = result.get("doc_keys")
             row_continues = result.get("row_continues")
 
             # Stack batch tensors
@@ -139,6 +140,12 @@ class WeightedIterableDataset(IterableDataset):
                 extras["pair_ids"] = pair_ids_tensor
             if row_continues_tensor is not None:
                 extras["row_continues"] = row_continues_tensor
+            # Only when some document asked to be scored: the trainer computes
+            # per-token outcomes whenever the channel is present.
+            if doc_keys:
+                doc_keys_tensor = torch.stack(doc_keys)
+                if doc_keys_tensor.any():
+                    extras["doc_keys"] = doc_keys_tensor
 
             # Handle rewards if RL is enabled. rewards is None or a 1-D tensor,
             # so test it explicitly - bool() on a multi-element tensor raises.

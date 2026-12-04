@@ -192,6 +192,23 @@ class BaseIntegration(ABC):
         """
         return None
 
+    def provide_callbacks(self, args: Any, run_dir: str) -> List[Any]:
+        """Lightning callbacks this integration adds to the training run.
+
+        They run before the metrics logger, so anything they ``log`` in a
+        batch or validation hook is in ``callback_metrics`` when it drains.
+
+        Args:
+            args: Parsed command-line arguments
+            run_dir: The run's directory (``build/runs/<hash>``)
+
+        Returns:
+            A list of callbacks (empty if none)
+
+        Note: Override this method if your integration needs training hooks.
+        """
+        return []
+
     def provide_logger(
         self,
         cache_dir: str,

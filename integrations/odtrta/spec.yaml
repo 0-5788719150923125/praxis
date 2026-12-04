@@ -1,0 +1,12 @@
+name: odtrta
+version: 0.1.0
+description: Generated arithmetic with computed answers, steered by the learner's per-document results (One dataset to rule them all)
+
+conditions:
+  - "args.odtrta" # --odtrta MODE turns it on
+
+provides:
+  - cli_args
+  - lifecycle
+  - datasets
+  - callbacks

@@ -167,7 +167,7 @@ residual_type: standard
 # one of the learned mixtures), ``values`` lists activation names and may nest
 # further specs, and ``linear`` fills the linear half of a GLU or PEER gate.
 #
-# Options: 35 of them, described in docs/activations.md
+# Options: 33 of them, described in docs/activations.md
 # Default: mish
 #
 # gelu: Original Implementation of the GELU activation function in Google BERT
@@ -1141,6 +1141,13 @@ embeddings: positional
 # Options: fixed, probe
 
 # seq_curriculum: fixed
+
+
+# Generated arithmetic from odtrta, steered by the model's results: probe,
+# fixed, loss, progress or factored. 'probe' only measures; the others add it to
+# training under that odtrta teacher.
+
+# odtrta: null
 
 
 # --- logging ------------------------------------------------------------------

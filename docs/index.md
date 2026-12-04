@@ -6,7 +6,7 @@ Praxis is built around 55 registry namespaces. The feature categories below link
 ## Feature registries
 
 - [Activation combination types](activation-types.md) (5) - How the ``values`` of an activation combine at the gate. Declared as ``{type: <one of these>, values: [<activations>]}``. ``single`` is not a mixture at all - it is the ordinary one-activation case, written in the same shape so that every config has one shape.
-- [Activation functions](activations.md) (35) - Pointwise nonlinearities used inside blocks and classifiers. Concrete nonlinearities only: how several combine at a gate is a separate axis (``activation_types``), so every entry here is something you can put in ``values``. In a config file the value is a bare name or a mapping, ``{type, values, linear}``: ``type`` says how the ``values`` combine (``single``, or one of the learned mixtures), ``values`` lists activation names and may nest further specs, and ``linear`` fills the linear half of a GLU or PEER gate.
+- [Activation functions](activations.md) (33) - Pointwise nonlinearities used inside blocks and classifiers. Concrete nonlinearities only: how several combine at a gate is a separate axis (``activation_types``), so every entry here is something you can put in ``values``. In a config file the value is a bare name or a mapping, ``{type, values, linear}``: ``type`` says how the ``values`` combine (``single``, or one of the learned mixtures), ``values`` lists activation names and may nest further specs, and ``linear`` fills the linear half of a GLU or PEER gate.
 - [Attention mechanisms](attention.md) (39) - Self-attention variants, from vanilla causal MHA to compressive-memory and per-depth-biased variants, plus the Q/K-free kaleidoscope and SSOG fields. Entries may be ``functools.partial`` profiles of one class; a profile is the variant, not a flag.
 - [Block-stacking decoders](decoders.md) (4) - How the stack of blocks is composed (sequential, parallel, weighted, ...).
 - [Chat formats](chat-formats.md) (3) - A chat format is more than a Jinja string: each entry pairs a chat template with the turn boundaries, assistant mask, halting contract and tool-call layout that have to agree with it, so they move together.
@@ -123,6 +123,7 @@ of the framework. Optional and off by default - see [integrations](integrations.
 - `hivemind` - Decentralized deep learning integration for distributed training across the Hivemind swarm
 - `neurallambda` - Differentiable stack-based memory and neural reasoning tools for advanced routing
 - `ngrok` - Ngrok tunnel integration for exposing API server
+- `odtrta` - Generated arithmetic with computed answers, steered by the learner's per-document results (One dataset to rule them all)
 - `quantum` - Quantum computing code dataset from qoblib
 - `tokenmonster` - TokenMonster pretrained vocabularies as a Praxis tokenizer
 - `wandb` - Weights & Biases integration for Praxis

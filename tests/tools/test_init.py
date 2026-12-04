@@ -98,3 +98,22 @@ def test_the_reported_name_is_the_one_the_executor_resolved():
         assert tool_call_name(call) == "calc"
     assert tool_call_name({"arguments": {}}) is None
     assert tool_call_name("not a dict") is None
+
+
+def test_calculator_evaluates_arithmetic_exactly():
+    from praxis.tools import calculator
+
+    assert calculator.forward(expression="99060 - 70929") == 28131
+    assert calculator.forward(expression="max(12, 7)") == 12
+    assert calculator.forward(expression="-(3 * (2 + 1)) / 3") == -3.0
+    assert calculator.forward(expression="123456789 * 987654321") == 121932631112635269
+
+
+@pytest.mark.parametrize(
+    "expression", ["__import__('os')", "2 ** 1000000", "x + 1", "max()", "True + 1"]
+)
+def test_calculator_refuses_anything_else(expression):
+    from praxis.tools import calculator
+
+    with pytest.raises(ValueError):
+        calculator.forward(expression=expression)

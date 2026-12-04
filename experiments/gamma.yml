@@ -1,0 +1,10 @@
+# gamma - alpha with odtrta, steered by the factored teacher
+#
+#     ./launch --gamma
+#
+# One key differs from alpha, so alpha is the comparison: what odtrta costs
+# on val_loss and chat, and what it teaches (odtrta/*, val_odtrta/*).
+
+extends: alpha
+
+odtrta: factored

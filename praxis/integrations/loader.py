@@ -427,6 +427,16 @@ class IntegrationLoader:
                 print(f"csp_sources failed for {integration.name}: {e}")
         return merged
 
+    def get_callbacks(self, args: Any, run_dir: str) -> List:
+        """Lightning callbacks from every loaded integration, in load order."""
+        callbacks: List = []
+        for integration in self.loaded_integrations.values():
+            try:
+                callbacks.extend(integration.provide_callbacks(args, run_dir) or [])
+            except Exception as e:
+                print(f"provide_callbacks failed for {integration.name}: {e}")
+        return callbacks
+
     def get_loss_functions(self) -> Dict:
         """Get all loss functions provided by integrations."""
         return self.integration_registry["loss_functions"]

@@ -10,6 +10,11 @@ from praxis.data.validators import ChatTemplateValidator
 from praxis.tokenizers.chat_templates import chat_format_of
 from praxis.tasks import DEFAULT_TASK
 
+# Keyed documents a row may set aside before it stops looking for one that
+# fits and pads its tail instead (only a queue of nothing but keyed documents
+# gets that far).
+MAX_HELD_PER_ROW = 8
+
 # Sentinel for "separator id not looked up yet", so that a legitimate None
 # (format declares no separator) is cached instead of re-resolved per document.
 _UNRESOLVED = object()
@@ -68,6 +73,16 @@ class MessageQueueManager:
                         sides of a pair share a prompt, and contrasting that
                         prompt against its own copy is not a preference.
                         Consumed by praxis/policies/preference.py.
+        doc_keys:       the ``doc_key`` a dataset set on a document's
+                        metadata, on every token of it, 0 elsewhere. A
+                        dataset that wants per-token results for its own
+                        documents (exact match, loss per span) keys them;
+                        the trainer scores keyed tokens and hands them to
+                        callbacks (``BackpropagationTrainer.scored_tokens``).
+                        A keyed document that fits in a row is never split
+                        across two: it waits for the next row and later
+                        documents fill the gap, because a document cut in
+                        half can't be scored.
     """
 
     def __init__(
@@ -105,7 +120,10 @@ class MessageQueueManager:
         # role for the run rather than one per document.
         self._reported_role_substitutions: set = set()
         self._carry_pair_ids: Optional[torch.Tensor] = None
+        self._carry_doc_keys: Optional[torch.Tensor] = None
         self._carry_metadata: List[Dict] = []
+        # Keyed documents waiting for a row with room for all of them.
+        self._held_whole: deque = deque()
 
         self.chat_validator = None
         if self.enable_chat_validation:
@@ -134,6 +152,24 @@ class MessageQueueManager:
             return
 
         self.message_queue.append({"messages": messages, "metadata": metadata})
+
+    def encode(
+        self, document_data: Dict[str, Any], omit_leading_bos: bool = False
+    ) -> Optional[Tuple[torch.Tensor, torch.Tensor]]:
+        """``(tokens, assistant_mask)`` for one document exactly as packing
+        emits it (roles coerced, separator appended), or None if it fails.
+
+        For datasets that need to know their documents' tokens - to align
+        per-token results back to spans of their own. A document packed
+        mid-row loses only its leading BOS, so aligning from the end holds
+        either way.
+        """
+        doc = {
+            "messages": document_data.get("messages", []),
+            "metadata": document_data.get("metadata", {}),
+        }
+        out = self._tokenize_doc(doc, omit_leading_bos=omit_leading_bos)
+        return None if out is None else (out[0], out[1])
 
     def _tokenize_doc(
         self, doc: Dict[str, Any], omit_leading_bos: bool
@@ -375,7 +411,7 @@ class MessageQueueManager:
         Returns:
             Dictionary with 'batch' (list of tensors) and 'metadata' (list of
             dicts), plus the per-token side channels 'task_type_ids',
-            'assistant_mask', 'block_ids' and 'pair_ids'.
+            'assistant_mask', 'block_ids', 'pair_ids' and 'doc_keys'.
 
             ``block_ids`` labels which packed document each position belongs
             to, and is what gates attention so one document cannot read
@@ -396,6 +432,7 @@ class MessageQueueManager:
         assistant_mask_seqs: List[torch.Tensor] = []
         block_id_seqs: List[torch.Tensor] = []
         pair_id_seqs: List[torch.Tensor] = []
+        doc_key_seqs: List[torch.Tensor] = []
         batch_metadata: List[Dict] = []
         # Per-row flag: this row opens by draining the previous row's carryover,
         # i.e. it CONTINUES the document the previous row was cut off in the
@@ -412,6 +449,7 @@ class MessageQueueManager:
             seq_mask_parts: List[torch.Tensor] = []
             seq_block_parts: List[torch.Tensor] = []
             seq_pair_parts: List[torch.Tensor] = []
+            seq_key_parts: List[torch.Tensor] = []
             seq_meta: List[Dict] = []
             seq_len = 0
             # Block ids are per-SEQUENCE and 1-based, matching
@@ -427,6 +465,7 @@ class MessageQueueManager:
                 seq_task_parts.append(self._carry_task_ids)
                 seq_mask_parts.append(self._carry_assistant_mask)
                 seq_pair_parts.append(self._carry_pair_ids)
+                seq_key_parts.append(self._carry_doc_keys)
                 # The carryover is the tail of a document that was split across
                 # sequences. It is a document in its own right here: attention
                 # cannot reach back to the half that landed in the previous row.
@@ -440,6 +479,7 @@ class MessageQueueManager:
                 self._carry_task_ids = None
                 self._carry_assistant_mask = None
                 self._carry_pair_ids = None
+                self._carry_doc_keys = None
                 self._carry_metadata = []
                 first_doc_in_seq = False
             else:
@@ -449,18 +489,24 @@ class MessageQueueManager:
             # bail so we don't spin forever.
             failed_attempts = 0
             max_failed_attempts = 100
+            held_this_row: List[Dict] = []
 
             while seq_len < effective_block_size:
-                if not self.message_queue:
+                if self._held_whole:
+                    doc = self._held_whole.popleft()
+                elif self.message_queue:
+                    doc = self.message_queue.popleft()
+                else:
                     # Queue drained. The parent InterleaveDataManager only
                     # refills once per get_batch, so we fall through to
                     # zero-padding below. (This matches prior behavior.)
                     break
-
-                doc = self.message_queue.popleft()
-                tokenized = self._tokenize_doc(
-                    doc, omit_leading_bos=not first_doc_in_seq
-                )
+                omit = not first_doc_in_seq
+                cached = doc.get("_held_tokens")
+                if cached is not None and cached[0] == omit:
+                    tokenized = cached[1]
+                else:
+                    tokenized = self._tokenize_doc(doc, omit_leading_bos=omit)
                 if tokenized is None:
                     failed_attempts += 1
                     if failed_attempts > max_failed_attempts:
@@ -472,6 +518,18 @@ class MessageQueueManager:
                     continue
 
                 doc_tokens, doc_mask, pair_span = tokenized
+                if (
+                    doc["metadata"].get("doc_key")
+                    and seq_len > 0
+                    and len(doc_tokens) > effective_block_size - seq_len
+                    and len(doc_tokens) < effective_block_size
+                ):
+                    # Scored whole or not at all: start it in the next row.
+                    doc["_held_tokens"] = (omit, tokenized)
+                    held_this_row.append(doc)
+                    if len(held_this_row) >= MAX_HELD_PER_ROW:
+                        break  # a queue of nothing but keyed documents
+                    continue
                 # A new document opens a new attention block. The packer is the
                 # only place that KNOWS where documents meet, so it says so
                 # directly instead of leaving the model to infer it from a
@@ -495,6 +553,11 @@ class MessageQueueManager:
                 pair_id = doc["metadata"].get("pair_id")
                 if pair_id and pair_span is not None:
                     doc_pair[pair_span] = int(pair_id)
+                doc_key = torch.full(
+                    doc_tokens.shape,
+                    int(doc["metadata"].get("doc_key", 0) or 0),
+                    dtype=torch.long,
+                )
 
                 remaining = effective_block_size - seq_len
                 if len(doc_tokens) <= remaining:
@@ -503,6 +566,7 @@ class MessageQueueManager:
                     seq_mask_parts.append(doc_mask)
                     seq_block_parts.append(doc_block)
                     seq_pair_parts.append(doc_pair)
+                    seq_key_parts.append(doc_key)
                     seq_meta.extend([doc["metadata"]] * len(doc_tokens))
                     seq_len += len(doc_tokens)
                     first_doc_in_seq = False
@@ -518,6 +582,7 @@ class MessageQueueManager:
                     seq_mask_parts.append(fitting_mask)
                     seq_block_parts.append(doc_block[:remaining])
                     seq_pair_parts.append(doc_pair[:remaining])
+                    seq_key_parts.append(doc_key[:remaining])
                     seq_meta.extend([doc["metadata"]] * len(fitting_tokens))
                     seq_len += len(fitting_tokens)
                     # Preserve the tail for the next sequence rather than
@@ -526,8 +591,11 @@ class MessageQueueManager:
                     self._carry_task_ids = overflow_task
                     self._carry_assistant_mask = overflow_mask
                     self._carry_pair_ids = doc_pair[remaining:]
+                    self._carry_doc_keys = doc_key[remaining:]
                     self._carry_metadata = [doc["metadata"]] * len(overflow_tokens)
                     break
+
+            self._held_whole.extendleft(reversed(held_this_row))
 
             # Pad with zeros if starvation leaves us short. Matches prior
             # behavior; the underlying refill path is the place to fix this
@@ -540,6 +608,7 @@ class MessageQueueManager:
                 )
                 seq_mask_parts.append(torch.zeros(pad, dtype=torch.uint8))
                 seq_pair_parts.append(torch.zeros(pad, dtype=torch.long))
+                seq_key_parts.append(torch.zeros(pad, dtype=torch.long))
                 # Padding is its own block, so it cannot attend into the last
                 # real document (nor that document into it).
                 seq_block_parts.append(
@@ -552,11 +621,13 @@ class MessageQueueManager:
             mask_seq = torch.cat(seq_mask_parts)[:effective_block_size]
             block_seq = torch.cat(seq_block_parts)[:effective_block_size]
             pair_seq = torch.cat(seq_pair_parts)[:effective_block_size]
+            key_seq = torch.cat(seq_key_parts)[:effective_block_size]
             sequences.append(sequence)
             task_id_seqs.append(task_seq)
             assistant_mask_seqs.append(mask_seq)
             block_id_seqs.append(block_seq)
             pair_id_seqs.append(pair_seq)
+            doc_key_seqs.append(key_seq)
             batch_metadata.append(seq_meta[0] if seq_meta else {})
 
         return {
@@ -565,6 +636,7 @@ class MessageQueueManager:
             "assistant_mask": assistant_mask_seqs,
             "block_ids": block_id_seqs,
             "pair_ids": pair_id_seqs,
+            "doc_keys": doc_key_seqs,
             "row_continues": row_continues,
             "metadata": batch_metadata,
         }

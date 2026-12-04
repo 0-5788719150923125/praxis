@@ -1,0 +1,63 @@
+# odtrta
+
+[odtrta](https://github.com/0-5788719150923125/odtrta) (One dataset to rule them all) is a dataset that is a program: it samples a small scene, asks a question about it, computes the answer by running a program, and decides what to generate next from what the model got right. This integration puts it in a Praxis run and sends the model's results back to it.
+
+It replaces `synthetic-tool-calling`: odtrta's arithmetic domain covers those problems in many more phrasings, with tool calls among them. The calls go to the `calculator` tool (`praxis/tools`), so a call the model learns here runs at inference. The old dataset stays in its collections until a run shows odtrta does the job.
+
+## modes
+
+`--odtrta MODE` turns it on. Every mode measures held-out documents at each validation. Every mode but `probe` also adds odtrta to the training mix (at the weight `synthetic-tool-calling` had), and the mode names the odtrta teacher that picks what gets generated:
+
+| mode | what it does |
+|---|---|
+| `probe` | measures only; nothing enters training. A control that gets the same held-out measurements as the trained modes. |
+| `fixed` | every training cell equally often: no steering |
+| `loss` | tasks weighted by their answer loss |
+| `progress` | tasks weighted by learning progress |
+| `factored` | a low-rank model of the learner over every cell coordinate, sampling where it predicts progress |
+
+The teachers are odtrta's own (`odtrta/teacher/`).
+
+Until odtrta is published, it loads from a local checkout: the installed package if there is one, else `--odtrta-path` (default `../odtrta` beside this repo).
+
+## the comparison
+
+`--gamma` is `--alpha` plus `odtrta: factored` and nothing else, so the two runs differ in one key:
+
+- **What it costs:** `val_loss` and the chat metrics, gamma against alpha. odtrta takes a share of the documents (a smaller share of the tokens, since its documents are short).
+- **What it teaches:** gamma's `odtrta/...` and `val_odtrta/...` metrics. For a baseline on the same probes, add `odtrta: probe` to an alpha run: it measures without training.
+- **Whether steering helps** (odtrta roadmap step 4): runs that change only `odtrta`'s value. The in-run substitute is `odtrta/calibration/advantage`: a factored model of the learner runs in every mode and predicts each result before it learns from it. Above zero means it predicts the learner better than a running average per task, which is odtrta's step 3 test. If it never gets above zero, the factored teacher has nothing to steer by.
+
+Praxis's own dataset weighting (`--sampler-mode`, `loss` by default) still sets odtrta's share of the mix. odtrta only decides what goes inside that share.
+
+## what it measures
+
+Training results come from the forward pass of the step that trains on each document, before the update. So every result measures the model on a document it hasn't seen.
+
+- `odtrta/...`, every 10 steps: the teacher's state, per-task shares, `calibration/*`, and counts. `praxis/split`, `praxis/mismatch` and `praxis/unaligned` should stay near zero.
+- `val_odtrta/probe/{framing,difficulty}/{seen,heldout}`, at each validation: exact match on held-out pairs. One side of each pair is in a framing or at a difficulty level the stream never trains on; the other is the same scene in a trained one. `val_odtrta/gap/*` is seen minus held-out. A large framing gap means the model is memorizing phrasing. A large difficulty gap means it learned the trained range rather than the computation.
+
+An answer is correct when the argmax matches every answer token, plus the token after the answer: the answer has to stop where it should. That is exactly what greedy decoding would produce, so it is read off the logits wherever they are the model's own next-token prediction.
+
+Where they aren't (CALM, diffusion, coarse-to-fine byte-latent: the trainer's `scores_next_token` is False), there are no training reports, and each validation instead generates greedy answers for 64 held-out documents and compares them to the same tokens. Those reports carry no loss, so the `loss` teacher has nothing to read and `factored` sees only the probes.
+
+Files in `build/runs/<hash>/odtrta/`:
+
+- `record.json` - odtrta's versions, seed, mode and held-out sets: enough to rebuild every document from its id.
+- `reports.jsonl` - every result, with step and split, for fitting learner models offline.
+- `metrics.jsonl` - the metrics above, by step.
+
+## how it plugs in
+
+Four Praxis interfaces, all usable by any dataset:
+
+- **`doc_key`** in a document's metadata: the packer carries it on every token as the `doc_keys` channel, and never splits a keyed document across rows.
+- **`BackpropagationTrainer.scored_tokens`**: per-token loss and argmax hits on keyed documents' targets, computed in the training step whenever a batch carries `doc_keys` and the model's logits are next-token predictions (`scores_next_token`).
+- **`provide_callbacks`** on an integration: Lightning callbacks, added before the metrics logger.
+- **`MessageQueueManager.encode`**: a document's tokens exactly as packing emits them, so a dataset can map results back onto its own spans.
+
+## limits
+
+- Probes run at validation, so a run needs validation data to get them.
+- Steering needs training reports, which need next-token logits. Plain byte-latent encoders (`byte_latent_conv`, the windowed transformer, the abstractinator) have them. CALM, diffusion and coarse-to-fine byte-latent get probes by generation only (above).
+- The session lives in the trainer's process. Praxis's spawn default (`num_workers=0`) keeps it there. The dataset warns once if it finds itself in a worker.

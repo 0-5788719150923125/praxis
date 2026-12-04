@@ -43,11 +43,20 @@ class BackpropagationTrainer(LightningModule):
                 and getattr(model.encoder, "outputs_are_aligned", False),
             )
         )
+        # Whether the logit at t is the model's own prediction of token t+1:
+        # not when outputs are aligned (CALM, diffusion), nor when the decoder
+        # reads its target's own code (coarse-to-fine).
+        self.scores_next_token = not self.outputs_are_aligned and bool(
+            getattr(getattr(model, "encoder", None), "emits_next_token_likelihood", True)
+        )
         self.byte_level = byte_level  # Track byte-level for metrics (bits_per_byte)
         self.last_logged_step = -1  # Track last step we logged a document
         # Per-eval batch counts, reset in on_validation_start.
         self.val_scored_batches = 0
         self.val_padding_batches = 0
+        # Per-token results on keyed documents' targets, for callbacks; see
+        # _score_keyed_tokens. Replaced every training step.
+        self.scored_tokens = None
         self.save_hyperparameters(
             ignore=["model", "optimizer", "scheduler", "tokenizer"]
         )
@@ -169,6 +178,10 @@ class BackpropagationTrainer(LightningModule):
                 # label[t] comes from the task at input position t+1.
                 shifted_task = task_type_ids[:, -per_token.size(-1) :].contiguous()
                 weighter.observe(shifted_task, per_token)
+
+        # Documents that asked to be scored (a ``doc_key`` in their metadata)
+        # get per-token results, which callbacks report back to their dataset.
+        self.scored_tokens = self._score_keyed_tokens(batch, outputs, input_ids)
 
         # Close the loop to tasker-based sampling: hand the model's learned
         # per-task weights to the data manager. No-ops unless a sampler is in
@@ -412,6 +425,32 @@ class BackpropagationTrainer(LightningModule):
 
         except Exception as e:
             print(f"[DOCUMENT LOG] Error logging document at step {batch_idx}: {e}")
+
+    def _score_keyed_tokens(self, batch, outputs, input_ids):
+        """Per-token results on the target tokens of keyed documents, or None.
+
+        Returns ``{"mask", "loss", "hit"}``. ``mask`` is ``[B, T-1]``, True where
+        target token t+1 belongs to a document with a ``doc_key``; ``loss`` and
+        ``hit`` hold one entry per True position, in row-major order. ``hit``
+        is whether the argmax at that position is the target, so an answer
+        whose every token hits is what greedy decoding would produce. Needs
+        next-token logits (``scores_next_token``); otherwise None.
+        """
+        doc_keys = batch.get("doc_keys") if isinstance(batch, dict) else None
+        logits = getattr(outputs, "logits", None)
+        if doc_keys is None or logits is None or not self.scores_next_token:
+            return None
+        if logits.dim() != 3 or logits.size(1) != input_ids.size(1):
+            return None
+        with torch.no_grad():
+            mask = doc_keys[:, 1:] != 0
+            if not mask.any():
+                return None
+            picked = logits[:, :-1][mask].float()
+            targets = input_ids[:, 1:][mask]
+            loss = F.cross_entropy(picked, targets, reduction="none")
+            hit = picked.argmax(dim=-1) == targets
+        return {"mask": mask, "loss": loss, "hit": hit}
 
     def _handle_batch_format(self, batch, batch_idx, is_training=True):
         """
