@@ -26,7 +26,8 @@ Until odtrta is published, it loads from a local checkout: the installed package
 
 - **What it costs:** `val_loss` and the chat metrics, gamma against alpha. odtrta takes a share of the documents (a smaller share of the tokens, since its documents are short).
 - **What it teaches:** gamma's `odtrta/...` and `val_odtrta/...` metrics. For a baseline on the same probes, add `odtrta: probe` to an alpha run: it measures without training.
-- **Whether steering helps** (odtrta roadmap step 4): runs that change only `odtrta`'s value. The in-run substitute is `odtrta/calibration/advantage`: a factored model of the learner runs in every mode and predicts each result before it learns from it. Above zero means it predicts the learner better than a running average per task, which is odtrta's step 3 test. If it never gets above zero, the factored teacher has nothing to steer by.
+- **Whether steering helps** (odtrta roadmap step 4): runs that change only `odtrta`'s value.
+- **Whether the teacher can steer at all** (step 3): in every mode, odtrta's factored teacher (a shadow one in the other modes) predicts each result before it learns from it, against running averages per task and per cell (`odtrta.calibrate`). It should match the per-cell average (`advantage` near zero or above), and its low-rank part alone (`prior`) should beat the per-task one. `odtrta calibrate build/runs/<hash>/odtrta/reports.jsonl` reruns the test offline.
 
 Praxis's own dataset weighting (`--sampler-mode`, `loss` by default) still sets odtrta's share of the mix. odtrta only decides what goes inside that share.
 
@@ -34,25 +35,27 @@ Praxis's own dataset weighting (`--sampler-mode`, `loss` by default) still sets 
 
 Training results come from the forward pass of the step that trains on each document, before the update. So every result measures the model on a document it hasn't seen.
 
-Nine cards on the Research tab (`charts.py`), shown on any run that logged them:
+Eleven cards on the Research tab (`charts.py`), shown on any run that logged them:
 
 | card | what it answers |
 |---|---|
 | Exact Match by Task | Is the model learning arithmetic? Training documents answered exactly, per task. |
+| Exact Match by Framing | The same by framing. A calculator makes a different task of the same question: tool far above the rest means the model can call it but can't compute. |
 | Held-out Probes | Does it generalize? Exact match at each validation on held-out pairs: one side in a framing or at a difficulty level the stream never trains on, the other the same scene in a trained one. |
 | Generalization Gaps | Seen minus held-out, per validation. A widening framing gap means memorized phrasing; a widening difficulty gap means it learned the trained range rather than the procedure. |
-| Curriculum by Task | What the teacher generates: each task's share. |
+| Curriculum by Task | What the teacher generates: each task's share of recent documents. |
+| Curriculum by Framing | The same by framing. |
 | Sampled Difficulty by Task | The curriculum's climb: mean level generated per task. |
 | Learner Frontier | Per task, the hardest level the factored teacher predicts the model answers half the time (factored only). |
-| Calibration | Can the teacher steer at all? Its model's prediction loss against a running average per task; advantage above zero says yes. |
+| Calibration | Can the teacher steer at all? Its prediction loss against running averages per task and per cell, and its low-rank part alone (`prior`). |
 | Token Share | What it costs: odtrta's fraction of training tokens. Read gamma's `val_loss` against alpha's with this in mind. |
 | Plumbing | Documents that failed to come back as reports, by reason. All near zero. |
 
 Everything else the stream and session know is logged too, under `odtrta/...` every 10 steps and `val_odtrta/...` at each validation.
 
-An answer is correct when the argmax matches every answer token, plus the token after the answer: the answer has to stop where it should. That is exactly what greedy decoding would produce, so it is read off the logits wherever they are the model's own next-token prediction.
+An answer is correct when the argmax matches every answer token, plus the token after the answer (the answer has to stop where it should), plus every token of the calculator expression when the document calls the tool: a wrong call would get a wrong result back. That is exactly what greedy decoding would produce, so it is read off the logits wherever they are the model's own next-token prediction.
 
-Where they aren't (CALM, diffusion, coarse-to-fine byte-latent: the trainer's `scores_next_token` is False), there are no training reports, and each validation instead generates greedy answers for 64 held-out documents and compares them to the same tokens. Those reports carry no loss, so the `loss` teacher has nothing to read and `factored` sees only the probes.
+Where they aren't (CALM, diffusion, coarse-to-fine byte-latent: the trainer's `scores_next_token` is False), there are no training reports, and each validation instead generates greedy answers for 64 held-out documents and compares them to the same tokens. Those reports carry no loss, so the `loss` teacher has nothing to read and `factored` sees only the probes. Generation starts at the answer, after the reference tool call and its result, so these probes don't test the call.
 
 Files in `build/runs/<hash>/odtrta/`:
 

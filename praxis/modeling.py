@@ -417,7 +417,7 @@ class PraxisForCausalLM(PraxisModel, CausalObjectiveMixin, GenerationMixin):
         # `input_ids` is bytes, so the suffix slice below would cut the wrong
         # amount. Caching an encoder stack means caching at patch granularity and
         # dropping the open patch each step, not slicing tokens here.
-        if not use_cache or self.encoder:
+        if not use_cache or self.encoder or self.cache_refusal() is not None:
             return {
                 "input_ids": input_ids,
                 "attention_mask": attention_mask,
@@ -440,6 +440,59 @@ class PraxisForCausalLM(PraxisModel, CausalObjectiveMixin, GenerationMixin):
             "past_key_values": past_key_values,
             "current_state": current_state,
         }
+
+    def cache_refusal(self) -> Optional[str]:
+        """Why cached decode would not reproduce a full recompute, or None.
+
+        Once anything is cached, generation hands the model only the new tokens,
+        which is right only if EVERY layer caches and every forward runs the
+        same depths in the same order (the cache's slots are keyed by depth).
+        A refused model recomputes the whole sequence each step: slower, never
+        wrong. Said once per model, so a slow decode has a visible reason.
+        next/generation_cache.md lists what each refusal would take to lift.
+        """
+        if not hasattr(self, "_cache_refusal"):
+            self._cache_refusal = self._find_cache_refusal()
+            if self._cache_refusal is not None:
+                print(f"[CACHE] decoding without a cache: {self._cache_refusal}")
+        return self._cache_refusal
+
+    def _find_cache_refusal(self) -> Optional[str]:
+        config = self.config
+        if self.encoder:
+            return "an encoder's trunk counts patches, not tokens"
+        if getattr(config, "halting_type", None) not in (None, "none"):
+            return (
+                f"--halting-type {config.halting_type} can stop a pass early, so a "
+                "one-token step may run different depths than the prompt did"
+            )
+        if getattr(config, "controller_type", "base") != "base":
+            return (
+                f"--controller-type {config.controller_type} picks the layer "
+                "order per forward"
+            )
+        if getattr(config, "router_type", None):
+            return f"--router-type {config.router_type} has no tested cache path"
+        if getattr(config, "memory_type", "none") != "none":
+            return "the long-term memory's state is not carried between steps"
+        if getattr(config, "decoder_type", "sequential") != "sequential" or getattr(
+            config, "mono_type", None
+        ):
+            return "only the sequential decoder numbers its depths as the cache expects"
+        if getattr(config, "block_type", "transformer") != "transformer":
+            return f"--block-type {config.block_type} has no tested cache path"
+        if "use_reason" in (getattr(config, "meta", None) or []):
+            return "reasoning cycles reuse depth numbers"
+        attention = tuple(
+            {getattr(v, "func", v) for v in registry.namespace("attention").values()}
+        )
+        attention = tuple(c for c in attention if isinstance(c, type))
+        for module in self.modules():
+            if isinstance(module, attention) and not getattr(
+                module, "supports_cache", False
+            ):
+                return f"{type(module).__name__} keeps no cache"
+        return None
 
     def _has_uninitialized_params(self) -> bool:
         """True if any parameter is still a lazy UninitializedParameter.

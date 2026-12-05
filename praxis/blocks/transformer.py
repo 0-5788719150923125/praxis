@@ -35,7 +35,13 @@ class TransformerBlock(nn.Module):
     A standard transformer block, with adjustable feedforward "experts".
     """
 
-    def __init__(self, config: ConfigType, *args: Any, **kwargs: Any) -> None:
+    def __init__(
+        self,
+        config: ConfigType,
+        *args: Any,
+        layer_index: Optional[int] = None,
+        **kwargs: Any,
+    ) -> None:
         super().__init__()
 
         self.attn_res = registry.namespace("residuals").get(config.residual_type)(
@@ -44,7 +50,13 @@ class TransformerBlock(nn.Module):
         self.attn_norm = registry.lookup("normalization", config.norm_type)(
             config.hidden_size, eps=config.epsilon
         )
-        self.attn = registry.lookup("attention", config.attention_type)(config)
+        # An entry that places modules by layer (gated_delta_hybrid) is told which
+        # layer this is; ``layer_index`` is None outside the decoder's stack.
+        attention = registry.lookup("attention", config.attention_type)
+        if getattr(getattr(attention, "func", attention), "places_by_layer", False):
+            self.attn = attention(config, layer_index=layer_index)
+        else:
+            self.attn = attention(config)
         # Titans long-term memory (a no-op when --memory-type none)
         self.memory = build_memory(config)
 

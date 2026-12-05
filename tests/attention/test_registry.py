@@ -44,7 +44,10 @@ def _build(key, **fields):
     for name, value in fields.items():
         setattr(config, name, value)
     torch.manual_seed(0)
-    return registry.lookup("attention", key)(config)
+    entry = registry.lookup("attention", key)
+    if getattr(_class(key), "places_by_layer", False):
+        return entry(config, layer_index=0)  # an entry that places by layer
+    return entry(config)
 
 
 def _run(module, batch=2, seq_len=16):
@@ -253,6 +256,7 @@ def test_metrics_reach_the_dashboard(key):
         collect_arc_metrics,
         collect_attention_metrics,
         collect_attention_snapshots,
+        layer_key,
     )
     from praxis.web.snapshots import _recipe_classifier_snapshots
 
@@ -265,6 +269,9 @@ def test_metrics_reach_the_dashboard(key):
     )
 
     assert all(math.isfinite(v) for v in metrics.values())
+    # A per-layer key is logged under its layer's name; this is layer 0.
+    per_layer = getattr(module, "per_layer_metrics", ())
+    metrics = {layer_key(k, 0) if k in per_layer else k: v for k, v in metrics.items()}
     collected = {**collect_attention_metrics(model), **collect_arc_metrics(model)}
     assert collected.keys() == metrics.keys()
     assert collect_attention_snapshots(model).keys() == snapshots.keys()

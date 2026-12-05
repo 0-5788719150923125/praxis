@@ -8,7 +8,6 @@ would generate from a stream no report ever reaches, so that case is
 detected and said once.
 """
 
-import math
 import os
 from collections import Counter, OrderedDict, deque
 from dataclasses import dataclass
@@ -30,6 +29,7 @@ class Pending:
 class Session:
     def __init__(self, mode: str, seed: int, tokenizer, block_size: int):
         from odtrta import Accepts, Stream
+        from odtrta.calibrate import Calibration
 
         from praxis.data.datasets.message_queue import MessageQueueManager
 
@@ -45,7 +45,9 @@ class Session:
             accepts=Accepts(max_chars=2 * block_size),
         )
         self.encoder = MessageQueueManager(tokenizer, block_size, enable_chat_validation=False)
-        self.calibration = Calibration(self.stream, seed)
+        # odtrta's step 3 test, run live: the factored model (a shadow one in
+        # the other modes) predicts each result before anything learns from it.
+        self.calibration = Calibration(self.stream.space, self.stream.teacher, seed)
         self.pending: "OrderedDict[int, Pending]" = OrderedDict()
         self.buffer: deque = deque()
         self.next_key = 1
@@ -143,7 +145,7 @@ class Session:
         before anything learns from it."""
         if not reports:
             return
-        self.calibration.observe(reports)
+        self.calibration.observe_reports(reports)
         self.stream.report(reports)
 
     # -- reading it ----------------------------------------------------------
@@ -202,82 +204,3 @@ def after_answer(roles: List[str], hits: List[bool]) -> Optional[bool]:
     if last is None or last + 1 >= len(hits):
         return None
     return hits[last + 1]
-
-
-class Calibration:
-    """Predict, then observe: how well the factored learner model predicts
-    each exact-match result before it learns from it, against a running
-    average per task. It runs whatever teacher steers the stream (a shadow
-    model when that teacher isn't the factored one), so a single run answers
-    odtrta's first question - whether the model predicts the learner at all
-    (odtrta ``next/roadmap.md``, step 3)."""
-
-    DECAY = 0.999  # per result, for the running log losses
-    TASK_DECAY = 0.99  # per result on a task, for the task average
-
-    def __init__(self, stream, seed: int):
-        from odtrta.teacher import make
-
-        if stream.teacher.name == "factored":
-            self.model, self.shadow = stream.teacher, False
-        else:
-            self.model, self.shadow = make("factored", stream.space, seed), True
-        self.stream = stream
-        self.task: Dict[str, List[float]] = {}  # task -> [decayed hits, decayed count]
-        self.loss = {"factored": 0.0, "task_average": 0.0, "count": 0.0}
-
-    def observe(self, reports: List[Dict]) -> None:
-        from odtrta.document import DocId
-        from odtrta.space import task_key
-        from odtrta.teacher import Outcome
-
-        space = self.stream.space
-        for r in reports:
-            if "correct" not in r:
-                continue
-            try:
-                parsed = DocId.parse(r["id"])
-            except ValueError:
-                continue
-            cell = parsed.cell
-            if space.versions.get(cell.domain) != parsed.version or not space.is_train(cell):
-                continue
-            y = 1.0 if r["correct"] else 0.0
-            k = task_key(cell)
-            hits, count = self.task.get(k, (0.0, 0.0))
-            predictions = {
-                "factored": self.model.predict(cell),
-                "task_average": (hits + 0.5) / (count + 1.0),
-            }
-            for name, p in predictions.items():
-                p = min(max(p, 1e-4), 1 - 1e-4)
-                ll = -(y * math.log(p) + (1 - y) * math.log(1 - p))
-                self.loss[name] = self.loss[name] * self.DECAY + ll
-            self.loss["count"] = self.loss["count"] * self.DECAY + 1.0
-            self.task[k] = [hits * self.TASK_DECAY + y, count * self.TASK_DECAY + 1.0]
-            if self.shadow:
-                self.model.observe(cell, Outcome.from_report(r))
-
-    def metrics(self) -> Dict[str, float]:
-        n = self.loss["count"]
-        if n <= 0:
-            return {}
-        f = self.loss["factored"] / n
-        a = self.loss["task_average"] / n
-        return {
-            "calibration/factored": f,
-            "calibration/task_average": a,
-            "calibration/advantage": a - f,
-        }
-
-    def state_dict(self) -> Dict:
-        out = {"task": self.task, "loss": self.loss}
-        if self.shadow:
-            out["model"] = self.model.state_dict()
-        return out
-
-    def load_state_dict(self, state: Dict) -> None:
-        self.task = {k: list(v) for k, v in (state.get("task") or {}).items()}
-        self.loss = dict(state.get("loss") or self.loss)
-        if self.shadow and state.get("model"):
-            self.model.load_state_dict(state["model"])

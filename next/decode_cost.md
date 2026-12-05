@@ -4,7 +4,8 @@
 > `b7e21ca5b` at batch 5439. RTX 5060 Ti, fp32, eager, batch 1, greedy,
 > `mtp_type: per_depth`. Written because the obvious answer to "generation is
 > slow" - wire up a KV cache - is the wrong one here, and the reason is a
-> number rather than an argument.
+> number rather than an argument. What caches today, what is refused and the
+> byte-latent cache design: [generation_cache.md](generation_cache.md).
 
 ## The one measurement that decides everything
 

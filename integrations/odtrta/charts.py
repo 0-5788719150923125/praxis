@@ -12,10 +12,24 @@ CHARTS = [
         "y_label": "exact match",
         "description": (
             "Share of training documents answered exactly, per task, scored in the forward "
-            "pass before the model trains on them. The learner's own curve: it rises as the "
-            "model learns arithmetic, and dips when the curriculum moves to harder levels."
+            "pass before the model trains on them: every answer token, the token after it, "
+            "and any tool call on the way. Mixes framings; read it with Exact Match by "
+            "Framing, since a calculator makes a different task of the same question."
         ),
         "key_pattern": r"^odtrta/train/correct/[^/]+$",
+        "order": ORDER,
+    },
+    {
+        "key": "odtrta_train_correct_framing",
+        "type": "multi_expert_line",
+        "title": "odtrta: Exact Match by Framing",
+        "y_label": "exact match",
+        "description": (
+            "Exact match on training documents by framing: chat, tool (the model writes the "
+            "calculator call, then the answer from its result), exercise and statement. Tool "
+            "far above the rest means the model can call a calculator but can't yet compute."
+        ),
+        "key_pattern": r"^odtrta/train/correct_by_framing/[^/]+$",
         "order": ORDER,
     },
     {
@@ -51,11 +65,24 @@ CHARTS = [
         "title": "odtrta: Curriculum by Task",
         "y_label": "share of documents",
         "description": (
-            "What the teacher is generating: each task's share of the latest draw. Flat under "
-            "the fixed teacher; under a steering teacher it moves toward where the model is "
-            "learning fastest."
+            "What the teacher is generating: each task's share of recent documents. Flat "
+            "under the fixed teacher; under a steering teacher it moves toward where the model "
+            "is learning fastest."
         ),
-        "key_pattern": r"^odtrta/teacher/share/[^/]+$",
+        "key_pattern": r"^odtrta/sampled/share/task/[^/]+$",
+        "order": ORDER + 3,
+    },
+    {
+        "key": "odtrta_share_framing",
+        "type": "multi_expert_line",
+        "title": "odtrta: Curriculum by Framing",
+        "y_label": "share of documents",
+        "description": (
+            "Each framing's share of recent documents. A steering teacher drifts toward the "
+            "framings where the model is improving; a large tool share means most of the "
+            "progress it finds is in calling the calculator."
+        ),
+        "key_pattern": r"^odtrta/sampled/share/framing/[^/]+$",
         "order": ORDER + 3,
     },
     {
@@ -91,12 +118,13 @@ CHARTS = [
         "title": "odtrta: Calibration",
         "y_label": "log loss (nats)",
         "description": (
-            "How well the factored model predicts each training result before learning from "
-            "it (factored), against a running average per task (task average). Advantage is "
-            "their difference: above zero, the model knows something about the learner that "
-            "steering can use. Logged in every mode."
+            "How well the factored teacher predicts each training result before learning "
+            "from it (factored), against running averages per task and per cell; prior is its "
+            "low-rank model alone, what a cell with no results relies on. Advantage is cell "
+            "average minus factored: near zero when every cell has plenty of results, above "
+            "zero when the model adds to counting. Logged in every mode."
         ),
-        "key_pattern": r"^odtrta/calibration/(factored|task_average|advantage)$",
+        "key_pattern": r"^odtrta/calibration/(factored|prior|task_average|cell_average|advantage)$",
         "order": ORDER + 6,
     },
     {

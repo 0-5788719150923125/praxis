@@ -9,6 +9,7 @@ from praxis.attention.arc import ArcAttention, ArcNoMemAttention
 from praxis.attention.arc_ssog import ArcSSOGAttention
 from praxis.attention.self_attention import SelfAttention
 from praxis.attention.components import VanillaMHA
+from praxis.attention.gated_delta import GatedDeltaHybrid, GatedDeltaNet
 from praxis.attention.infini import InfiniAttention
 from praxis.attention.kaleidoscope import KaleidoscopeAttention
 from praxis.attention.modular import ModularAttention
@@ -416,6 +417,26 @@ registry.declare(
                 "alone - so without it a query near the start has an atom's truncated "
                 "tail renormalized onto the oldest token, a sink that looks exactly "
                 "like a real long-range read. See ArcSSOGAttention._apply_null."
+            ),
+        ),
+        "gated_delta": Entry(
+            GatedDeltaNet,
+            (
+                "Gated DeltaNet (arXiv:2412.06464) in every layer, laid out as "
+                "AllenAI's olmicro: a matrix state per head that fades by a learned "
+                "decay and is overwritten along each key by the delta rule. Short "
+                "causal convolutions, L2-normalized q and k, write strength up to 2, "
+                "values twice the key width, a gated RMSNorm on the output. Linear "
+                "in sequence length; packed documents never share a state."
+            ),
+        ),
+        "gated_delta_hybrid": Entry(
+            GatedDeltaHybrid,
+            (
+                "olmicro's hybrid: gated_delta in most layers and self_attention in "
+                "one of every five, spread evenly and always including the last "
+                "(4 layers: 0-2 gated_delta, 3 self_attention). Placement is by "
+                "layer index, so shared-block routers are refused."
             ),
         ),
     },

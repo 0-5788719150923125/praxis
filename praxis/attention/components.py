@@ -399,6 +399,8 @@ class VanillaMHA(nn.MultiheadAttention):
     Standard multi-head attention implementation using PyTorch's nn.MultiheadAttention.
     """
 
+    supports_cache = True  # ``_cached_forward``
+
     def __init__(self, config) -> None:
         """
         Initialize vanilla multi-head attention module.

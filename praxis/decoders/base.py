@@ -227,7 +227,9 @@ class BaseDecoder(nn.Module):
                 if self.manager:
                     block = self.manager.register_expert(config)
                 else:
-                    block = registry.lookup("blocks", config.block_type)(config)
+                    block = registry.lookup("blocks", config.block_type)(
+                        config, layer_index=i
+                    )
                 expert = LocalLayer(config, block=block)
                 self.locals.append(expert)
         self.norm = (

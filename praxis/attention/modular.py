@@ -141,6 +141,17 @@ class ModularAttention(nn.Module):
         )
 
         self.memory: Union[CompressiveMemory, bool] = config.memory
+        # Cached decode reproduces a full recompute only without the modes that
+        # read the sequence some other way: mega's EMA and THC's convolutions see
+        # only the new tokens, stick-breaking's weights need every key's break,
+        # and the differential and linear paths have no cached form (both raise).
+        self.supports_cache = not (
+            config.mega
+            or config.stickbreaking
+            or config.differential
+            or config.linear
+            or "use_thc" in config.meta
+        )
         self.chunk_size: int = 0
         if self.memory:
             self.chunk_size = 256

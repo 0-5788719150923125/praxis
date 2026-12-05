@@ -96,6 +96,9 @@ class InfiniAttention(SelfAttention):
     # read backwards. An objective that needs bidirectional attention is refused
     # at assembly rather than silently given a left-to-right model.
     supports_bidirectional = False
+    # (memory, z, live-segment K/V tail, pos) per depth slot. Dropoff is
+    # training-only, so the dropoff profiles cache exactly too.
+    supports_cache = True
 
     metric_descriptions = {
         "attn_span": {
