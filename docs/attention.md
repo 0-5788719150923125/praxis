@@ -3,7 +3,7 @@
 
 Self-attention variants, from vanilla causal MHA to compressive-memory and per-depth-biased variants, plus the Q/K-free kaleidoscope and SSOG fields. Entries may be ``functools.partial`` profiles of one class; a profile is the variant, not a flag.
 
-Namespace: ``registry.namespace("attention")``, declared in ``praxis.attention`` (39 entries)
+Namespace: ``registry.namespace("attention")``, declared in ``praxis.attention`` (41 entries)
 
 Selected with ``--attention-type`` (default: ``modular``).
 
@@ -74,6 +74,24 @@ Presets:
 - `arc_ssog` - The SSOG field with a per-depth axis, a warm steering gate and a small populated atom bank - the reference's own per-layer geometry, which a depth-shared field cannot express. ``ssog`` is the faithful port; this is the variant to modify. See praxis/attention/arc_ssog.py for the reason behind each deviation.
 - `arc_ssog_null` (`null_atom=True`) - arc_ssog plus a per-depth null atom: one learned logit per pass whose value is zero, so a query can decline to contribute. Nothing below the head knows absolute position - the logit is a function of lag alone - so without it a query near the start has an atom's truncated tail renormalized onto the oldest token, a sink that looks exactly like a real long-range read. See ArcSSOGAttention._apply_null.
 - `arc_ssog_wide` (`mu_init_max=128.0, num_atoms=12`) - arc_ssog with twelve atoms over lag 0.5 to 128 instead of four over 0.5 to 32. Attention weights are the mixture normalized over causal keys, so twelve atoms dilute each other to about 0.083 per atom against 0.25, and atoms centred beyond the live window are truncated and renormalized onto the oldest tokens. It keeps the bank-size and ladder-span question measurable against the small bank.
+
+## `gated_delta` - GatedDeltaNet
+
+Gated DeltaNet (arXiv:2412.06464) in every layer, laid out as AllenAI's olmicro: a
+matrix state per head that fades by a learned decay and is overwritten along each key by
+the delta rule. Short causal convolutions, L2-normalized q and k, write strength up to
+2, values twice the key width, a gated RMSNorm on the output. Linear in sequence length;
+packed documents never share a state.
+
+Source: [praxis/attention/gated_delta.py:168](../praxis/attention/gated_delta.py#L168)
+
+## `gated_delta_hybrid` - GatedDeltaHybrid
+
+olmicro's hybrid: gated_delta in most layers and self_attention in one of every five,
+spread evenly and always including the last (4 layers: 0-2 gated_delta, 3
+self_attention). Placement is by layer index, so shared-block routers are refused.
+
+Source: [praxis/attention/gated_delta.py:370](../praxis/attention/gated_delta.py#L370)
 
 ## `infini` - InfiniAttention
 
