@@ -956,6 +956,7 @@ function buildCompositeConfigsFromRegistry(registry) {
             type: entry.type || 'line',
             description: entry.description || '',
             source: entry.source || 'metrics',
+            endpoint: entry.endpoint || null,
             stepped: entry.stepped || false,
             smooth: entry.smooth === true,
             keyPattern: entry.key_pattern ? new RegExp(entry.key_pattern) : null,
@@ -989,34 +990,48 @@ const METRIC_RENDERERS = {
         createExpertRoutingChart(config.canvasId, runs, config),
     line: (config, { runs }) =>
         createRunComparisonChart(config.canvasId, config.label, runs, config.key, config),
-    evolution: (config) => createEvolutionChart(config.canvasId),
-    spider_citations: (config) => createSpiderCitationsChart(config.canvasId),
+    evolution: (config, { standalone }) =>
+        createEvolutionChart(config.canvasId, standalone[config.key]),
+    spider_citations: (config, { standalone }) =>
+        createSpiderCitationsChart(config.canvasId, standalone[config.key]),
 };
 
+// Standalone cards fetch their own payload from the registry's `endpoint`. The
+// visibility check and the renderer share one fetch per endpoint per TTL (the
+// server caches these for 30s too), so a metrics poll does not refetch them.
+// Resolves to the payload, or null when the endpoint has nothing to show.
+const STANDALONE_TTL_MS = 30000;
+const standaloneCache = {};
+
+function fetchStandalone(endpoint) {
+    const hit = standaloneCache[endpoint];
+    if (hit && Date.now() - hit.at < STANDALONE_TTL_MS) return hit.promise;
+    const promise = fetch(endpoint)
+        .then(r => r.json())
+        .then(j => (j.status === 'ok' && j.data) ? j.data : null)
+        .catch(() => null);
+    standaloneCache[endpoint] = { at: Date.now(), promise };
+    return promise;
+}
+
+/** Payloads of every standalone card that has data, keyed by card key. */
+async function loadStandalone(configs) {
+    const out = {};
+    await Promise.all(configs
+        .filter(c => c.source === 'standalone' && c.endpoint)
+        .map(async c => {
+            const data = await fetchStandalone(c.endpoint);
+            if (data) out[c.key] = data;
+        }));
+    return out;
+}
+
 // Spider link graph: top cited URLs as horizontal bars, ranked by the same
-// citation counts that order the crawl frontier. Fetches /api/spider; the
-// payload also carries top referrers, surfaced in each bar's tooltip footer.
-async function createSpiderCitationsChart(canvasId) {
+// citation counts that order the crawl frontier. `data` is the /api/spider
+// payload; it also carries top referrers, surfaced in each bar's tooltip footer.
+function createSpiderCitationsChart(canvasId, data) {
     const ctx = document.getElementById(canvasId);
-    if (!ctx) return;
-
-    const fail = (msg) => {
-        const c = ctx.getContext('2d');
-        const w = ctx.parentElement.clientWidth || 600, h = ctx.parentElement.clientHeight || 280;
-        ctx.width = w; ctx.height = h;
-        c.fillStyle = '#888'; c.font = '12px monospace'; c.textAlign = 'center';
-        c.fillText(msg, w / 2, h / 2);
-    };
-
-    let data;
-    try {
-        const r = await fetch('/api/spider');
-        const j = await r.json();
-        if (j.status !== 'ok' || !j.data) return fail('No crawl data yet (enable with --spider)');
-        data = j.data;
-    } catch (e) {
-        return fail('Spider data unavailable');
-    }
+    if (!ctx || !data) return;
 
     const theme = getContextTheme(ctx);
     const { textColor, gridColor, tooltipBg } = getThemeColors(theme);
@@ -1101,32 +1116,13 @@ const isoHexRgb = (hex) => {
 const isoShadeRgb = (rgb, f) =>
     `rgb(${Math.min(255, rgb[0] * f) | 0},${Math.min(255, rgb[1] * f) | 0},${Math.min(255, rgb[2] * f) | 0})`;
 
-// Repo-level git-churn evolution card. Fetches /api/evolution - the SAME
-// computation the LaTeX figure renders (praxis.pillars.evolution.evolution_data)
-// - and draws it as the same isometric block field. The data is unified; this is
-// just the web output format.
-async function createEvolutionChart(canvasId) {
+// Repo-level git-churn evolution card. `data` is the /api/evolution payload -
+// the SAME computation the LaTeX figure renders
+// (praxis.pillars.evolution.evolution_data) - drawn as the same isometric block
+// field. The data is unified; this is just the web output format.
+function createEvolutionChart(canvasId, data) {
     const canvas = document.getElementById(canvasId);
-    if (!canvas) return;
-
-    const fail = (msg) => {
-        const ctx = canvas.getContext('2d');
-        const w = canvas.parentElement.clientWidth || 600, h = canvas.parentElement.clientHeight || 280;
-        canvas.width = w; canvas.height = h;
-        ctx.fillStyle = '#0f1117'; ctx.fillRect(0, 0, w, h);
-        ctx.fillStyle = '#888'; ctx.font = '12px monospace'; ctx.textAlign = 'center';
-        ctx.fillText(msg, w / 2, h / 2);
-    };
-
-    let data;
-    try {
-        const r = await fetch('/api/evolution');
-        const j = await r.json();
-        if (j.status !== 'ok' || !j.data) return fail('No git history');
-        data = j.data;
-    } catch (e) {
-        return fail('Evolution data unavailable');
-    }
+    if (!canvas || !data) return;
 
     const { subsystems: subs, series, totals, colors, bins: B } = data;
     const S = subs.length;
@@ -1239,7 +1235,7 @@ async function createEvolutionChart(canvasId) {
     canvas._evoRO.observe(canvas.parentElement);
 }
 
-function renderMetricsCharts(data, container) {
+async function renderMetricsCharts(data, container) {
     const runs = data.runs || [];
     const dataMetrics = data.dataMetrics || [];
     const registry = data.registry || {};
@@ -1277,11 +1273,12 @@ function renderMetricsCharts(data, container) {
         ...buildCompositeConfigsFromRegistry(compositeRegistry),
     ];
 
-    // Data-driven metric detection
+    // Data-driven metric detection: a card with nothing to draw is not shown.
+    // Standalone cards (the repo-level evolution chart, spider citations) are
+    // gated on their own endpoint's payload rather than on per-run metrics.
+    const standalone = await loadStandalone(allConfigs);
     const availableMetrics = allConfigs.filter(config => {
-        // Standalone cards (e.g. the repo-level evolution chart) fetch their own
-        // data and are not gated on per-run metrics.
-        if (config.source === 'standalone') return true;
+        if (config.source === 'standalone') return config.key in standalone;
         if (config.source === 'data_metrics') {
             return dataMetrics.some(a =>
                 a.data_metrics?.[config.key] &&
@@ -1290,7 +1287,8 @@ function renderMetricsCharts(data, container) {
         }
         if (config.keyPattern) {
             return runs.some(r =>
-                Object.keys(r.metrics).some(k => config.keyPattern.test(k))
+                Object.entries(r.metrics).some(([k, vals]) =>
+                    config.keyPattern.test(k) && Array.isArray(vals) && vals.some(v => v !== null))
             );
         }
         return runs.some(r => r.metrics[config.key]?.some(v => v !== null));
@@ -1353,7 +1351,7 @@ function renderMetricsCharts(data, container) {
     // initChartDeck runs and the first visit re-lays the deck out visibly.
     return new Promise(resolve => setTimeout(async () => {
         try {
-            const ctx = { runs, dataMetrics };
+            const ctx = { runs, dataMetrics, standalone };
             // Yield between charts: building the whole deck in one chunk
             // blocks input for hundreds of ms (page-load prewarm hits this).
             for (const config of availableMetrics) {

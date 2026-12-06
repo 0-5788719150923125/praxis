@@ -834,8 +834,10 @@ TRAINING_METRIC_REGISTRY: Dict[str, Dict[str, Any]] = {
 # * ``type``: renderer the frontend dispatches on - ``line``, ``bar``,
 #   ``sampling``, ``multi_expert_line``, or ``expert_routing_heatmap``.
 # * ``title`` / ``y_label``: chart title and y-axis label.
-# * ``source``: ``"metrics"`` (default) or ``"data_metrics"`` - which
-#   endpoint the series come from.
+# * ``source``: ``"metrics"`` (default), ``"data_metrics"`` - which
+#   endpoint the series come from - or ``"standalone"``, a card that fetches
+#   its own payload from ``endpoint`` and is shown only when that endpoint
+#   answers ``status: "ok"`` with data.
 # * ``key_pattern``: regex (string) matching a family of metric names.
 # * ``stepped``: draw as a step plot (cumulative counts).
 # * ``order``: ordering within the Research tab, after the scalars above.
@@ -893,9 +895,8 @@ COMPOSITE_METRIC_REGISTRY: list = [
         "order": 193,
     },
     {
-        # Repo-level, not per-run: the framework's own git-churn evolution.
-        # source "standalone" -> the card fetches its own data (/api/evolution),
-        # the SAME computation the LaTeX figure renders. Always shown.
+        # Repo-level, not per-run: the framework's own git-churn evolution,
+        # the SAME computation the LaTeX figure renders. Hidden without git.
         "key": "evolution",
         "type": "evolution",
         "title": "Praxis Evolution (self-history)",
@@ -904,12 +905,13 @@ COMPOSITE_METRIC_REGISTRY: list = [
             "from HEAD."
         ),
         "source": "standalone",
+        "endpoint": "/api/evolution",
         "order": 90,
     },
     {
         # Spider link graph: the most-cited URLs and busiest referrer pages
         # from spider.db's refs table - the same counts that rank the crawl
-        # frontier. source "standalone" -> the card fetches /api/spider.
+        # frontier. Hidden until the spider has recorded a link.
         "key": "spider_citations",
         "type": "spider_citations",
         "title": "Spider Citations",
@@ -918,6 +920,7 @@ COMPOSITE_METRIC_REGISTRY: list = [
             "ranks the fetch frontier."
         ),
         "source": "standalone",
+        "endpoint": "/api/spider",
         "order": 95,
     },
     {
