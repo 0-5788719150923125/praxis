@@ -35,7 +35,7 @@ Presets:
 
 Hold the field's roughness at or above its input's, by a dual.
 
-Source: [praxis/losses/dissonance.py:148](../praxis/losses/dissonance.py#L148)
+Source: [praxis/losses/dissonance.py:170](../praxis/losses/dissonance.py#L170)
 
 Presets:
 - `dissonance` - Holds the harmonic field's Plomp-Levelt roughness at or above that of the signal it multiplies, by a dual variable. Needs a harmonic field under the classifier; a no-op otherwise.

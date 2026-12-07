@@ -1270,10 +1270,19 @@ seed: 42
 
 
 # Generated arithmetic from odtrta, steered by the model's results: probe,
-# fixed, loss, progress or factored. 'probe' only measures; the others add it to
-# training under that odtrta teacher.
+# fixed, loss, progress or factored (bare: factored). 'probe' only measures; the
+# others add it to training under that odtrta teacher.
 
 # odtrta: null
+
+
+# At each validation, nudge every Snake-family activation's frequencies and keep
+# a step only if odtrta's held-out answers improve twice
+# (integrations/odtrta/search.py). Also logs best-of-N sampling against greedy.
+# Modes: dissonance (bare: dissonance). Turns on --odtrta factored when --odtrta
+# is not given.
+
+# odtrta_search: null
 
 
 # --- logging ------------------------------------------------------------------
