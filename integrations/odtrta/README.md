@@ -6,7 +6,7 @@ It replaces `synthetic-tool-calling`: odtrta's arithmetic domain covers those pr
 
 ## modes
 
-`--odtrta MODE` turns it on. Every mode measures held-out documents at each validation. Every mode but `probe` also adds odtrta to the training mix (at the weight `synthetic-tool-calling` had), and the mode names the odtrta teacher that picks what gets generated:
+`--odtrta MODE` turns it on (bare `--odtrta` means `factored`). Every mode measures held-out documents at each validation. Every mode but `probe` also adds odtrta to the training mix (at the weight `synthetic-tool-calling` had), and the mode names the odtrta teacher that picks what gets generated:
 
 | mode | what it does |
 |---|---|
@@ -65,7 +65,7 @@ Files in `build/runs/<hash>/odtrta/`:
 
 ## frequency search
 
-`--odtrta-search dissonance` (`search.py`, needs `--odtrta`) uses odtrta's held-out stream as an exact judge for a selection step on top of gradient training. At every validation, after the probes:
+`--odtrta-search dissonance` (`search.py`; bare `--odtrta-search` means `dissonance`, and turns on `--odtrta factored` if `--odtrta` is not given) uses odtrta's held-out stream as an exact judge for a selection step on top of gradient training. At every validation, after the probes:
 
 1. Four candidate masks, each a random quarter of every Snake-family activation's per-feature frequencies (`alpha`).
 2. Per mask, three steps of the same size (2% of the alpha RMS): `rough` climbs chord roughness (`praxis.losses.dissonance.chord_roughness`), `smooth` descends it, `random` is the control.

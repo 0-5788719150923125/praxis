@@ -528,13 +528,24 @@ def test_frequency_search_keeps_or_withdraws_exactly(integration, default_tokeni
     assert moved == bool(metrics["val_odtrta/search/accepted"])
 
 
-def test_frequency_search_needs_odtrta(integration):
+def test_bare_flags_parse_and_search_turns_on_odtrta(integration):
+    from praxis.cli.core.parser import PraxisArgumentParser
     from praxis.integrations.base import IntegrationSpec
-    from staging_odtrta.main import Integration
+    from staging_odtrta.main import DEFAULT_MODE, Integration
 
     spec = IntegrationSpec.from_file(REPO_ROOT / "integrations/odtrta/spec.yaml")
-    with pytest.raises(ValueError, match="needs --odtrta"):
-        Integration(spec).initialize(Namespace(odtrta=None, odtrta_search="dissonance"), "")
+    plugin = Integration(spec)
+    parser = PraxisArgumentParser()
+    plugin.add_cli_args(parser)
+    args = parser.parse_args(["--odtrta", "--odtrta-search"])
+    assert (args.odtrta, args.odtrta_search) == (DEFAULT_MODE, "dissonance")
+    args = parser.parse_args(["--odtrta-search"])
+    assert (args.odtrta, args.odtrta_search) == (None, "dissonance")
+
+    args = Namespace(odtrta=None, odtrta_search="dissonance", seed=1, block_size=256, batch_size=4)
+    plugin.initialize(args, "")
+    assert plugin.settings["mode"] == DEFAULT_MODE
+    assert plugin.settings["search"] == "dissonance"
 
 
 def test_best_of_n_reads_greedy_and_samples(integration, default_tokenizer):

@@ -24,6 +24,7 @@ from typing import Any, Dict, List, Optional
 from praxis.integrations.base import BaseIntegration, IntegrationSpec
 
 MODES_HELP = "probe, fixed, loss, progress or factored"
+DEFAULT_MODE = "factored"
 
 
 def _ensure_odtrta(path: Optional[str]) -> str:
@@ -62,20 +63,26 @@ class Integration(BaseIntegration):
         group.add_argument(
             "--odtrta",
             type=str,
+            nargs="?",
+            const=DEFAULT_MODE,
             default=None,
             help=(
-                f"Generated arithmetic from odtrta, steered by the model's results: {MODES_HELP}. "
-                "'probe' only measures; the others add it to training under that odtrta teacher."
+                f"Generated arithmetic from odtrta, steered by the model's results: {MODES_HELP} "
+                f"(bare: {DEFAULT_MODE}). 'probe' only measures; the others add it to training "
+                "under that odtrta teacher."
             ),
         )
         group.add_argument(
             "--odtrta-search",
             type=str,
+            nargs="?",
+            const="dissonance",
             default=None,
             help=(
                 "At each validation, nudge every Snake-family activation's frequencies and keep a "
                 "step only if odtrta's held-out answers improve twice (integrations/odtrta/search.py). "
-                "Also logs best-of-N sampling against greedy. Modes: dissonance. Needs --odtrta."
+                "Also logs best-of-N sampling against greedy. Modes: dissonance (bare: dissonance). "
+                f"Turns on --odtrta {DEFAULT_MODE} when --odtrta is not given."
             ),
         )
         group.add_argument(
@@ -94,9 +101,10 @@ class Integration(BaseIntegration):
         truncated_hash: Optional[str] = None,
     ) -> Dict[str, Any]:
         mode = getattr(args, "odtrta", None)
+        if not mode and getattr(args, "odtrta_search", None):
+            # The search's judge is odtrta's held-out stream.
+            mode = DEFAULT_MODE
         if not mode:
-            if getattr(args, "odtrta_search", None):
-                raise ValueError("--odtrta-search needs --odtrta: its judge is odtrta's held-out stream")
             return {}
         where = _ensure_odtrta(getattr(args, "odtrta_path", None))
         from odtrta.teacher import TEACHERS
