@@ -45,6 +45,12 @@ class OdtrtaCallback(Callback):
         self._metrics = None
         self._last_logged = -1
         self._tokens = [0, 0]  # odtrta tokens, all tokens, since the last log
+        self._search = None
+        self._text_batch = None  # the first validation batch, the search's text judge
+        if settings.get("search"):
+            from .search import FrequencySearch
+
+            self._search = FrequencySearch(settings["search"], settings["seed"])
 
     # -- setup ---------------------------------------------------------------
 
@@ -117,8 +123,23 @@ class OdtrtaCallback(Callback):
         step = int(trainer.global_step)
         self._write(self._reports, [{"step": step, "split": "eval", **r} for r in reports], flush=True)
         metrics = probe_metrics(sides)
+        if self._search is not None:
+            from .search import BEST_OF_DOCS, best_of_n
+
+            metrics.update(self._search.step(session, pl_module, self._text_batch, step, self.settings["batch_size"]))
+            docs = []
+            while len(docs) < BEST_OF_DOCS:
+                docs += session.stream.sample(16, split="eval")
+            metrics.update(best_of_n(session, pl_module.model, docs[:BEST_OF_DOCS]))
+            self._text_batch = None
         pl_module.log_dict(metrics, on_step=False, on_epoch=True, logger=True)
         self._write(self._metrics, [{"step": step, **metrics}], flush=True)
+
+    def on_validation_batch_end(self, trainer, pl_module, outputs, batch, batch_idx, dataloader_idx=0):
+        if self._search is None or self._text_batch is not None or trainer.sanity_checking:
+            return
+        if isinstance(batch, dict) and batch.get("input_ids") is not None:
+            self._text_batch = {k: v.clone() if hasattr(v, "clone") else v for k, v in batch.items()}
 
     def _probe_logits(self, session, pl_module):
         reports, sides = [], {}
@@ -146,15 +167,42 @@ class OdtrtaCallback(Callback):
 def probe(session: Session, pl_module, rows: int):
     """Score one validation-shaped batch of held-out pairs.
 
+    Returns the reports and, per (gap, side), the exact-match results.
+    """
+    from odtrta.adapters import make_report
+
+    packed = pack_probe(session, rows, pl_module.device)
+    if packed is None:
+        return [], {}
+    batch, placed = packed
+    scored = score_probe(pl_module, batch, rows, session.block_size)
+    if scored is None:
+        return [], {}
+    ce, hit = scored
+
+    reports, sides = [], {}
+    for doc, enc, row, start in placed:
+        n = len(enc.ids)
+        # Target positions start+1 .. start+n-1, scored by logits one earlier.
+        losses = ce[row, start : start + n - 1].tolist()
+        hits = hit[row, start : start + n - 1].tolist()
+        roles = enc.roles[1:]
+        report = make_report(doc.id, roles, losses, hits, end_hit=after_answer(roles, hits))
+        reports.append(report)
+        _tally(sides, doc, report)
+    return reports, sides
+
+
+def pack_probe(session: Session, rows: int, device):
+    """``(batch, placed)`` for one validation-shaped batch of held-out
+    documents, or None if none fit.
+
     Documents are packed whole into ``rows`` rows of one block each, every
     document its own attention block, so the batch has exactly the shape
-    validation batches have (no recompilation under torch.compile). Returns
-    the reports and, per (gap, side), the exact-match results.
+    validation batches have (no recompilation under torch.compile).
+    ``placed`` holds ``(doc, encoded, row, start)`` per document.
     """
     import torch
-    import torch.nn.functional as F
-
-    from odtrta.adapters import make_report
 
     T = session.block_size
     x = torch.zeros(rows, T, dtype=torch.long)
@@ -188,9 +236,7 @@ def probe(session: Session, pl_module, rows: int):
         blocks[r, col:] = block + 1
         blocks[r + 1 :] = 1
     if not placed:
-        return [], {}
-
-    device = pl_module.device
+        return None
     batch = {
         "input_ids": x.to(device),
         "task_type_ids": tasks.to(device),
@@ -199,31 +245,30 @@ def probe(session: Session, pl_module, rows: int):
         "pair_ids": torch.zeros(rows, T, dtype=torch.long, device=device),
         "row_continues": torch.zeros(rows, dtype=torch.bool, device=device),
     }
+    return batch, placed
+
+
+def score_probe(pl_module, batch, rows: int, T: int):
+    """Per-target ``(loss, argmax hit)``, each ``[rows, T - 1]`` on the CPU,
+    from one no-grad forward of a ``pack_probe`` batch; None if the model's
+    logits can't be read that way."""
+    import torch
+    import torch.nn.functional as F
+
     fields, skip = pl_module._handle_batch_format(batch, 0, is_training=False)
     if skip:
-        return [], {}
+        return None
     with torch.no_grad():
         out = pl_module.model(labels=fields["input_ids"][..., 1:].contiguous(), **fields)
         logits = getattr(out, "logits", None)
         if logits is None or logits.dim() != 3 or logits.size(1) != T:
-            return [], {}
+            return None
         logits = logits[:, :-1].float()
         targets = fields["input_ids"][:, 1:]
         ce = F.cross_entropy(logits.reshape(-1, logits.size(-1)), targets.reshape(-1), reduction="none")
         ce = ce.view(rows, T - 1).cpu()
         hit = (logits.argmax(dim=-1) == targets).cpu()
-
-    reports, sides = [], {}
-    for doc, enc, row, start in placed:
-        n = len(enc.ids)
-        # Target positions start+1 .. start+n-1, scored by logits one earlier.
-        losses = ce[row, start : start + n - 1].tolist()
-        hits = hit[row, start : start + n - 1].tolist()
-        roles = enc.roles[1:]
-        report = make_report(doc.id, roles, losses, hits, end_hit=after_answer(roles, hits))
-        reports.append(report)
-        _tally(sides, doc, report)
-    return reports, sides
+    return ce, hit
 
 
 def probe_metrics(sides) -> Dict[str, float]:
@@ -278,17 +323,10 @@ def generated_reports(session: Session, model, docs):
     out = []
     device = next(model.parameters()).device
     for doc in docs:
-        enc = encode(doc, praxis_messages(doc, session.tokenizer), session.tokenizer, session.encoder)
-        if enc is None or len(enc.ids) > session.block_size:
-            session.counts["probe_skipped"] += 1
+        asked = answer_prompt(session, doc, device)
+        if asked is None:
             continue
-        answer = [i for i, r in enumerate(enc.roles) if r == "answer"]
-        if not answer or answer[0] == 0:
-            session.counts["probe_skipped"] += 1
-            continue
-        start = answer[0]
-        gold = enc.ids[start : answer[-1] + 2]
-        prompt = torch.tensor([enc.ids[:start]], dtype=torch.long, device=device)
+        prompt, gold, answer = asked
         config = GenerationConfig(
             max_new_tokens=len(gold),
             do_sample=False,
@@ -305,3 +343,26 @@ def generated_reports(session: Session, model, docs):
         report = {"id": doc.id, "tokens": {"answer": len(answer)}, "correct": got == gold}
         out.append((doc, report))
     return out
+
+
+def answer_prompt(session: Session, doc, device):
+    """``(prompt [1, n], gold ids, answer positions)`` for generating ``doc``'s
+    answer, or None (counted as skipped) if it has none or doesn't fit a row.
+
+    ``gold`` is the answer plus the token after it, so a learner that gets
+    the digits right and keeps talking is wrong.
+    """
+    import torch
+
+    enc = encode(doc, praxis_messages(doc, session.tokenizer), session.tokenizer, session.encoder)
+    if enc is None or len(enc.ids) > session.block_size:
+        session.counts["probe_skipped"] += 1
+        return None
+    answer = [i for i, r in enumerate(enc.roles) if r == "answer"]
+    if not answer or answer[0] == 0:
+        session.counts["probe_skipped"] += 1
+        return None
+    start = answer[0]
+    gold = enc.ids[start : answer[-1] + 2]
+    prompt = torch.tensor([enc.ids[:start]], dtype=torch.long, device=device)
+    return prompt, gold, answer

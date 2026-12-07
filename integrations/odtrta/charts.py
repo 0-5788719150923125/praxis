@@ -153,4 +153,81 @@ CHARTS = [
         "key_pattern": r"^odtrta/praxis/rate/[^/]+$",
         "order": ORDER + 8,
     },
+    {
+        "key": "odtrta_search_gain",
+        "type": "multi_expert_line",
+        "title": "odtrta: Frequency Search Gain by Arm",
+        "y_label": "answer loss saved (nats)",
+        "description": (
+            "Mean drop in held-out answer loss from one small nudge to the activation "
+            "frequencies, per arm, every candidate counted (kept or not). rough climbs chord "
+            "roughness, smooth descends it, random is the control: selection on a noisy batch "
+            "favors some random steps too, so rough or smooth only mean something above random."
+        ),
+        "key_pattern": r"^val_odtrta/search/gain/(rough|smooth|random)$",
+        "order": ORDER + 9,
+    },
+    {
+        "key": "odtrta_search_wins",
+        "type": "multi_expert_line",
+        "title": "odtrta: Frequency Search Win Rate by Arm",
+        "y_label": "share of candidates that helped",
+        "description": (
+            "Share of each arm's nudges that lowered held-out answer loss on the search batch. "
+            "Near 0.5 for every arm: the step is inside the batch noise. Read beside Gain."
+        ),
+        "key_pattern": r"^val_odtrta/search/wins/(rough|smooth|random)$",
+        "order": ORDER + 10,
+    },
+    {
+        "key": "odtrta_search_kept",
+        "type": "multi_expert_line",
+        "title": "odtrta: Kept Nudges by Arm",
+        "y_label": "kept per validation",
+        "description": (
+            "Nudges kept so far per validation, by arm. A step is kept only if it is the best "
+            "candidate, does not raise the held-out text loss, and improves a second, fresh "
+            "batch of held-out documents. Restarts on resume."
+        ),
+        "key_pattern": r"^val_odtrta/search/kept/(rough|smooth|random)$",
+        "order": ORDER + 11,
+    },
+    {
+        "key": "odtrta_search_text",
+        "type": "multi_expert_line",
+        "title": "odtrta: Frequency Search Text Effect by Arm",
+        "y_label": "text loss saved (nats)",
+        "description": (
+            "The same nudges read on one held-out batch of the ordinary text mix. Positive: the "
+            "frequency step helped text too. This is the transfer question in miniature."
+        ),
+        "key_pattern": r"^val_odtrta/search/text_gain/(rough|smooth|random)$",
+        "order": ORDER + 12,
+    },
+    {
+        "key": "odtrta_search_roughness",
+        "type": "multi_expert_line",
+        "title": "odtrta: Frequency Roughness and Spread",
+        "y_label": "roughness / std of log alpha",
+        "description": (
+            "Mean pairwise Plomp-Levelt roughness of each activation's frequencies, and the "
+            "spread of their logs. Roughness climbing while spread collapses is the failure "
+            "abstractinator-v's dissonance objective found: every frequency in one rough band."
+        ),
+        "key_pattern": r"^val_odtrta/search/(roughness|spread)$",
+        "order": ORDER + 13,
+    },
+    {
+        "key": "odtrta_best_of",
+        "type": "multi_expert_line",
+        "title": "odtrta: Best of N",
+        "y_label": "exact match",
+        "description": (
+            "Held-out answers by greedy decoding, the mean of N samples at temperature 1, and "
+            "whether any of the N was right. any far above greedy: sampling finds answers the "
+            "model ranks second, so selection has something to keep. any near greedy: it does not."
+        ),
+        "key_pattern": r"^val_odtrta/best_of/(greedy|sample|any)$",
+        "order": ORDER + 14,
+    },
 ]

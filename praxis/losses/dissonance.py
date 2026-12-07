@@ -94,6 +94,28 @@ def roughness_kernel(n_modes: int, device=None) -> Tensor:
     return kernel
 
 
+def chord_roughness(freqs: Tensor, eps: float = 1e-6) -> Tensor:
+    """Mean pairwise roughness of a set of frequencies, each pair in [0, 1].
+
+    The same Sethares kernel as ``roughness_kernel``, on arbitrary positive
+    frequencies (a periodic activation's per-feature ``alpha``) rather than an
+    integer mode grid, unweighted, over every unordered pair along the last
+    axis. Differentiable, so its gradient is a direction toward (or, negated,
+    away from) dissonance.
+    """
+    f = freqs.abs().clamp_min(eps)
+    n = f.size(-1)
+    if n < 2:
+        return f.new_zeros(f.shape[:-1])
+    lo = torch.minimum(f.unsqueeze(-1), f.unsqueeze(-2))
+    x = (f.unsqueeze(-1) - f.unsqueeze(-2)).abs() / (CRITICAL_BAND * lo)
+    peak_x = math.log(PL_B2 / PL_B1) / (PL_B2 - PL_B1)
+    peak = math.exp(-PL_B1 * peak_x) - math.exp(-PL_B2 * peak_x)
+    kernel = (torch.exp(-PL_B1 * x) - torch.exp(-PL_B2 * x)) / peak
+    # The diagonal is exactly zero (x = 0), so the full sum counts each pair twice.
+    return kernel.sum(dim=(-1, -2)) / (n * (n - 1))
+
+
 @lru_cache(maxsize=None)
 def roughness_ceiling(n_modes: int) -> float:
     """Largest ``2 p'Kp`` over the probability simplex on ``n_modes`` modes.

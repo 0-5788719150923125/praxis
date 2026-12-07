@@ -69,6 +69,16 @@ class Integration(BaseIntegration):
             ),
         )
         group.add_argument(
+            "--odtrta-search",
+            type=str,
+            default=None,
+            help=(
+                "At each validation, nudge every Snake-family activation's frequencies and keep a "
+                "step only if odtrta's held-out answers improve twice (integrations/odtrta/search.py). "
+                "Also logs best-of-N sampling against greedy. Modes: dissonance. Needs --odtrta."
+            ),
+        )
+        group.add_argument(
             "--odtrta-path",
             type=str,
             default=None,
@@ -85,6 +95,8 @@ class Integration(BaseIntegration):
     ) -> Dict[str, Any]:
         mode = getattr(args, "odtrta", None)
         if not mode:
+            if getattr(args, "odtrta_search", None):
+                raise ValueError("--odtrta-search needs --odtrta: its judge is odtrta's held-out stream")
             return {}
         where = _ensure_odtrta(getattr(args, "odtrta_path", None))
         from odtrta.teacher import TEACHERS
@@ -97,9 +109,18 @@ class Integration(BaseIntegration):
             "seed": int(getattr(args, "seed", None) or 0),
             "block_size": int(args.block_size),
             "batch_size": int(args.batch_size),
+            "search": getattr(args, "odtrta_search", None),
         }
+        if self.settings["search"]:
+            from .search import SEARCH_MODES
+
+            if self.settings["search"] not in SEARCH_MODES:
+                raise ValueError(
+                    f"--odtrta-search {self.settings['search']!r}: expected one of {', '.join(SEARCH_MODES)}"
+                )
         self._initialized = True
-        print(f"[ODTRTA] mode={mode}, from {Path(where).parent}")
+        search = f", search={self.settings['search']}" if self.settings["search"] else ""
+        print(f"[ODTRTA] mode={mode}{search}, from {Path(where).parent}")
         return {}
 
     def provide_dataset(self, tokenizer: Any, seed: int, config: Optional[Any] = None, *args) -> Optional[Any]:

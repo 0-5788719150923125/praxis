@@ -63,6 +63,17 @@ Files in `build/runs/<hash>/odtrta/`:
 - `reports.jsonl` - every result, with step and split, for fitting learner models offline.
 - `metrics.jsonl` - the metrics above, by step.
 
+## frequency search
+
+`--odtrta-search dissonance` (`search.py`, needs `--odtrta`) uses odtrta's held-out stream as an exact judge for a selection step on top of gradient training. At every validation, after the probes:
+
+1. Four candidate masks, each a random quarter of every Snake-family activation's per-feature frequencies (`alpha`).
+2. Per mask, three steps of the same size (2% of the alpha RMS): `rough` climbs chord roughness (`praxis.losses.dissonance.chord_roughness`), `smooth` descends it, `random` is the control.
+3. Every step is scored on one packed batch of held-out documents (answer loss) and on the first validation batch of the text mix.
+4. The best step that saves answer loss without adding more than 0.002 nats of text loss is kept only if it also saves answer loss on a second, fresh batch by more than two standard errors of the per-document differences. Otherwise everything is withdrawn. A kept step also moves schedule-free's `z`, so it survives the swap back to training weights.
+
+It also runs the best-of-N probe: 8 sampled answers per held-out document against greedy, on 16 documents. Metrics are `val_odtrta/search/*` and `val_odtrta/best_of/*`, each with a Research card. Kept-step counts restart on resume. Rationale and tests: `next/error_maximization.md`.
+
 ## how it plugs in
 
 Five Praxis interfaces, all usable by any dataset or integration:

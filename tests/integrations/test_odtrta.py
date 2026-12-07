@@ -2,6 +2,7 @@
 align back to odtrta's answer spans, and the trainer scores keyed tokens."""
 
 import importlib.util
+import re
 import sys
 from argparse import Namespace
 from pathlib import Path
@@ -410,6 +411,8 @@ def test_every_card_matches_what_a_run_logs(integration, default_tokenizer, monk
     assert not any(k.startswith(("odtrta/eval/", "odtrta/gap/", "val_odtrta/eval/")) for k in logged)
     assert 0 < logged["odtrta/praxis/token_share"] <= 1
     for chart in CHARTS:
+        if chart["key"].startswith(SEARCH_CARDS):
+            continue  # only --odtrta-search logs these; see the search tests
         if chart.get("key_pattern"):
             pattern = re.compile(chart["key_pattern"])
             assert any(pattern.search(k) for k in logged), f"{chart['title']} matches nothing"
@@ -427,3 +430,119 @@ def test_integration_cards_reach_the_research_registry(integration):
     spec = IntegrationSpec.from_file(REPO_ROOT / "integrations/odtrta/spec.yaml")
     loader.loaded_integrations = {"odtrta": Integration(spec)}
     assert loader.get_metric_charts() == CHARTS
+
+
+SEARCH_CARDS = ("odtrta_search", "odtrta_best_of")
+
+
+def _cards_match(metrics, prefix):
+    from staging_odtrta.charts import CHARTS
+
+    for chart in CHARTS:
+        if chart["key"].startswith(prefix):
+            pattern = re.compile(chart["key_pattern"])
+            assert any(pattern.search(k) for k in metrics), f"{chart['title']} matches nothing"
+
+
+def _serpent_trainer(block_size=512):
+    from praxis import PraxisConfig, PraxisForCausalLM
+    from praxis.optimization.indexed_state import IndexedScheduleFree
+    from praxis.trainers.backpropagation import BackpropagationTrainer
+
+    torch.manual_seed(0)
+    model = PraxisForCausalLM(
+        PraxisConfig(
+            vocab_size=1024,
+            hidden_size=64,
+            embed_size=64,
+            num_heads=2,
+            depth=2,
+            max_length=block_size,
+            decoder_type="sequential",
+            classifier_type="forward",
+            tokenizer_type="byte_level",
+            encoder_type=None,
+            activation="serpent",
+        )
+    )
+    optimizer = IndexedScheduleFree(torch.optim.SGD(model.parameters(), lr=1e-3), momentum=0.9, r=0)
+    trainer = BackpropagationTrainer(
+        model, optimizer, torch.optim.lr_scheduler.ConstantLR(optimizer), {"batch_size": 2}
+    )
+    return model, optimizer, trainer
+
+
+def test_a_kept_frequency_step_survives_the_schedule_free_swap(integration):
+    from staging_odtrta.search import shift_optimizer_state
+
+    p = torch.nn.Parameter(torch.randn(8))
+    twin = torch.nn.Parameter(p.detach().clone())
+    opts = []
+    for q in (p, twin):
+        from praxis.optimization.indexed_state import IndexedScheduleFree
+
+        opt = IndexedScheduleFree(torch.optim.SGD([q], lr=0.1), momentum=0.9, r=0)
+        opt.train()
+        q.grad = torch.ones_like(q)
+        opt.step()
+        opt.eval()
+        opts.append(opt)
+    delta = torch.full((8,), 0.25)
+    with torch.no_grad():
+        p.add_(delta)
+    shift_optimizer_state(opts[0], p, delta)
+    for opt in opts:
+        opt.train()
+    assert torch.allclose(p.detach(), twin.detach() + delta, atol=1e-6)
+
+
+def test_frequency_search_keeps_or_withdraws_exactly(integration, default_tokenizer):
+    from staging_odtrta.search import ARMS, FrequencySearch, frequency_params
+
+    model, optimizer, trainer = _serpent_trainer()
+    session = _session(default_tokenizer, block_size=512)
+    x = torch.randint(0, 256, (2, 64))
+    model(input_ids=x)  # materializes the lazy frequencies
+    params = frequency_params(model)
+    assert params, "a serpent model has frequencies to search"
+    optimizer.train()
+    loss = model(input_ids=x, labels=x[..., 1:].contiguous()).loss
+    loss.backward()
+    optimizer.step()
+    optimizer.zero_grad()
+    optimizer.eval()
+    model.eval()
+    before = [p.detach().clone() for p in params]
+    search = FrequencySearch("dissonance", seed=3)
+    with torch.inference_mode():  # where Lightning runs validation hooks
+        from staging_odtrta.callback import pack_probe
+
+        text_batch, _ = pack_probe(session, 2, torch.device("cpu"))  # any validation-shaped batch
+        metrics = search.step(session, trainer, text_batch, step=10, rows=2)
+    for arm in ARMS:
+        assert f"val_odtrta/search/gain/{arm}" in metrics
+        assert f"val_odtrta/search/kept/{arm}" in metrics
+    assert 0.0 <= metrics["val_odtrta/search/roughness"] <= 1.0
+    _cards_match(metrics, "odtrta_search")
+    moved = any(not torch.equal(b, p.detach()) for b, p in zip(before, params))
+    assert moved == bool(metrics["val_odtrta/search/accepted"])
+
+
+def test_frequency_search_needs_odtrta(integration):
+    from praxis.integrations.base import IntegrationSpec
+    from staging_odtrta.main import Integration
+
+    spec = IntegrationSpec.from_file(REPO_ROOT / "integrations/odtrta/spec.yaml")
+    with pytest.raises(ValueError, match="needs --odtrta"):
+        Integration(spec).initialize(Namespace(odtrta=None, odtrta_search="dissonance"), "")
+
+
+def test_best_of_n_reads_greedy_and_samples(integration, default_tokenizer):
+    from staging_odtrta.search import best_of_n
+
+    model, _, _ = _serpent_trainer()
+    session = _session(default_tokenizer, block_size=512)
+    out = best_of_n(session, model.eval(), _held_out(session, n=3))
+    assert set(out) == {"val_odtrta/best_of/greedy", "val_odtrta/best_of/sample", "val_odtrta/best_of/any"}
+    assert out["val_odtrta/best_of/any"] >= out["val_odtrta/best_of/sample"]
+    _cards_match(out, "odtrta_best_of")

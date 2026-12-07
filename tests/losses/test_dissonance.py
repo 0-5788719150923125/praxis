@@ -291,3 +291,25 @@ def test_the_term_is_inert_without_a_harmonic_field(tiny_model, train_step, caps
     assert torch.isfinite(out.loss)
     assert m.criterion.dissonance.training_metrics() == {}
     assert "no harmonic field" in capsys.readouterr().out
+
+
+def test_chord_roughness_peaks_between_unison_and_wide_intervals():
+    from praxis.losses.dissonance import CRITICAL_BAND, PL_B1, PL_B2, chord_roughness
+
+    peak_x = math.log(PL_B2 / PL_B1) / (PL_B2 - PL_B1)
+    at_peak = torch.tensor([1.0, 1.0 + CRITICAL_BAND * peak_x])
+    assert float(chord_roughness(at_peak)) == pytest.approx(1.0, abs=1e-5)
+    assert float(chord_roughness(torch.tensor([2.0, 2.0]))) == pytest.approx(0.0, abs=1e-6)
+    assert float(chord_roughness(torch.tensor([1.0, 3.0]))) < 0.01
+    # Sign-blind (a frequency's sign doesn't change its period) and scale-free.
+    chord = torch.tensor([0.7, 1.0, 1.05, 2.3])
+    assert torch.allclose(chord_roughness(chord), chord_roughness(-chord * 5))
+
+
+def test_chord_roughness_gradient_points_toward_dissonance():
+    from praxis.losses.dissonance import chord_roughness
+
+    f = torch.tensor([1.0, 1.01], requires_grad=True)  # near unison: smooth
+    (g,) = torch.autograd.grad(chord_roughness(f), f)
+    stepped = (f + 0.01 * g / g.norm()).detach()
+    assert float(chord_roughness(stepped)) > float(chord_roughness(f.detach()))
