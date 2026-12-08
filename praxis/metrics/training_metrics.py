@@ -1304,6 +1304,151 @@ COMPOSITE_METRIC_REGISTRY: list = [
         "smooth": True,
         "order": 254,
     },
+    # ── Deep equilibrium loop (praxis/halting/equilibrium.py) ────────────────
+    {
+        "key": "equilibrium_residual",
+        "type": "multi_expert_line",
+        "title": "Equilibrium Residual",
+        "y_label": "||z_k - z_k-1|| / ||z_k||",
+        "description": (
+            "Relative move of the whole state per loop, at the first refinement and "
+            "at exit, in training and inference. The solve stops below 0.01. Exit "
+            "pinned above it = the budget ran out before a fixed point."
+        ),
+        "key_pattern": r"^halting/(train|eval)_(first_)?residual$",
+        "legend": True,
+        "order": 256,
+    },
+    {
+        "key": "equilibrium_settled",
+        "type": "multi_expert_line",
+        "title": "Equilibrium: Settled Positions",
+        "y_label": "share of positions",
+        "description": (
+            "Share of positions whose own residual at exit is under 1e-1 (e1), 1e-2 "
+            "(e2) and 1e-3 (e3). Whatever is left unsettled is what a jump to another "
+            "function would have to work on (next/switching_equilibria.md)."
+        ),
+        "key_pattern": r"^halting/(train|eval)_settled_e\d$",
+        "legend": True,
+        "order": 257,
+    },
+    {
+        "key": "equilibrium_solve",
+        "type": "multi_expert_line",
+        "title": "Equilibrium: Convergence and Contraction",
+        "y_label": "share / rate",
+        "description": (
+            "converged: share of passes whose residual fell under 0.01 before the "
+            "loop budget. contraction: how much the residual shrinks per loop. Near "
+            "0 = the loop barely reads its own state (a feedforward net in a loop); "
+            "near 1 = it barely contracts."
+        ),
+        "key_pattern": r"^halting/(train|eval)_(converged|contraction)$",
+        "legend": True,
+        "order": 258,
+    },
+    {
+        "key": "equilibrium_loops",
+        "type": "multi_expert_line",
+        "title": "Equilibrium: Loops per Solve",
+        "y_label": "loops",
+        "description": (
+            "Loops the solve took, smoothed over passes. Falling while the residual "
+            "holds = the block is becoming a stronger contraction."
+        ),
+        "key_pattern": r"^halting/(train|eval)_loops$",
+        "legend": True,
+        "order": 259,
+    },
+    {
+        "key": "equilibrium_position",
+        "type": "multi_expert_line",
+        "title": "Equilibrium: Settling by Position",
+        "y_label": "||z_k - z_k-1|| / ||z_k||",
+        "description": (
+            "Exit residual per quarter of the sequence, head to tip. The paper's "
+            "hum-and-chirp picture predicts a still head and a live tip, but a causal "
+            "solve settles head-first on its own, so the shape alone is not evidence."
+        ),
+        "key_pattern": r"^halting/(train|eval)_residual_(head|q2|q3|tip)$",
+        "legend": True,
+        "order": 266,
+    },
+    {
+        "key": "equilibrium_tilt",
+        "type": "multi_expert_line",
+        "title": "Equilibrium: Tip over Head",
+        "y_label": "log10 tip / head",
+        "description": (
+            "How much more the tip quarter still moves than the head quarter, at the "
+            "first refinement and at exit; relative (against each position's norm) "
+            "and absolute. The paper's density falsifier: a tilt that rises across "
+            "the solve is the tip staying live. Causal error propagation raises it "
+            "too, and the run's first steps are the untrained null."
+        ),
+        "key_pattern": r"^halting/(train|eval)_(abs_)?tilt_(first|exit)$",
+        "legend": True,
+        "order": 271,
+    },
+    {
+        "key": "equilibrium_time",
+        "type": "multi_expert_line",
+        "title": "Equilibrium: Token-to-Token Change",
+        "y_label": "||z_t - z_t-1|| / ||z_t||",
+        "description": (
+            "How far each token's fixed point sits from the previous token's, against "
+            "the same ratio on the loop's input and between random pairs of tokens "
+            "(pair). Below input = the solve makes neighbors more alike than it found "
+            "them; below pair = that closeness is about adjacency."
+        ),
+        "key_pattern": r"^halting/(train|eval)_((input_)?time|pair)_residual$",
+        "legend": True,
+        "order": 267,
+    },
+    {
+        "key": "equilibrium_time_position",
+        "type": "multi_expert_line",
+        "title": "Equilibrium: Token-to-Token Change by Position",
+        "y_label": "||z_t - z_t-1|| / ||z_t||",
+        "description": (
+            "Token-to-token change per quarter of the sequence, head to tip. A quiet "
+            "head and a moving tip is the paper's chirp read along time."
+        ),
+        "key_pattern": r"^halting/(train|eval)_time_residual_(head|q2|q3|tip)$",
+        "legend": True,
+        "order": 268,
+    },
+    {
+        "key": "equilibrium_warm_start",
+        "type": "multi_expert_line",
+        "title": "Equilibrium: Warm, Random and Cold Starts",
+        "y_label": "loops",
+        "description": (
+            "Loops each position takes to settle when the solve starts from the "
+            "previous token's answer (warm), from a random other token's (random) and "
+            "from noise (cold), over positions that settled in all three; and each "
+            "whole solve's length. Warm under random = neighbors are close in the "
+            "function's own terms. Sampled training forwards, no gradient."
+        ),
+        "key_pattern": r"^halting/train_((warm|random|cold)_position_loops|((warm|random)_)?loops)$",
+        "legend": True,
+        "order": 269,
+    },
+    {
+        "key": "equilibrium_start_gap",
+        "type": "multi_expert_line",
+        "title": "Equilibrium: Start Independence",
+        "y_label": "||z_warm - z_cold|| / ||z_cold||",
+        "description": (
+            "Distance between the warm and cold solves' end states. Near the 0.01 "
+            "tolerance = one fixed point whatever the start; well above it = the "
+            "answer depends on where the loop began."
+        ),
+        "key_pattern": r"^halting/train_start_gap$",
+        "legend": True,
+        "order": 270,
+    },
     {
         "key": "rezero_alpha",
         "type": "multi_expert_line",

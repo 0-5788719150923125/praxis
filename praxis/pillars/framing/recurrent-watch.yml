@@ -6,10 +6,14 @@
 # (paperPhysicalLayers x paperRecurrentSteps) rather than literals: this used to
 # say "in calm-d, two physical layers", which was wrong on every other recurrent
 # run and put a CALM run name in front of readers of a byte-latent paper.
+# Off for a loop solved to a fixed point (folds_depth): every turn there is one
+# function, not a re-forming under per-depth modulation, and halting-equilibrium
+# takes this place.
 section: scaling
 order: 30
 requires:
   recurrent_steps: [">1"]
+  folds_depth: ["False"]
 proofs: [lemma-xor-circle]
 body: >
   The watch has a second axis of motion, and it is the one the architecture

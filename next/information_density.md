@@ -178,3 +178,62 @@ affordable by factorizing the envelope across the two grid axes (product of
 two bounded factors instead of one tanh of their sum), tests in
 `tests/test_harmonic_modulation.py`. The readout probes decoder
 states, upstream of the head, so it was never contaminated by this.
+
+
+## 2026-12-07: the equilibrium loop as an instrument
+
+`--halting-type equilibrium` (byte-latent-m) solves the trunk to a fixed point.
+That gives the abandoned "states that stop moving" version a well-posed form,
+and adds a second axis. Readings in `praxis/halting/equilibrium.py`, written
+up in [switching_equilibria.md](switching_equilibria.md) section 8.1.
+
+- **Depth:** exit residual per quarter of the sequence. A causal solve settles
+  head-first on its own, so this cannot support the chirp.
+- **Time:** distance between neighboring fixed points against random pairs.
+  Also turns to settle from the previous token's answer against a random
+  token's. A margin over random pairs is the only part about order.
+
+A 240-step smoke shows no margin. Fixed points are ~4x more alike than the
+loop's input, but random pairs are as alike as neighbors. Paper: fragment
+`halting-equilibrium` states this test and its confound. Inline
+`paperEquilibriumReading` splices in the run's numbers. The conjecture
+(`conjectures/information-density.yml`, body.tex ~333) still states the
+deviation falsifier.
+
+## 2026-12-07: what the August flat reading did and did not show
+
+Correcting the record, including my own "the falsifier can't fail":
+
+- **Flat means the falsifier fired.** If the deviation profile read flat for
+  every residual stack, the conjecture would always fail. That is the opposite
+  of a falsifier that can't fail. The paper's own words ("measured flat ...
+  kills the reading outright") say the one reading refuted it on that run.
+- **"Flat is the null for any residual stack" was an argument, not a proof.**
+  It is contradicted by trained transformers' position-dependent magnitudes:
+  first-token massive activations, which the paper cites. The DEQ smoke also
+  read exit residuals by position that are not flat (eval head 0.006, middle
+  0.001, tip 0.015). The measure can read non-flat.
+- **The test was thin.** One run, unrecorded which. Standardized states, with
+  each profile divided by its mean. And very likely a loop that never settled:
+  that era's KL halting exited at r=2 everywhere, and the trunk barely reached
+  the logits. A loop that settles nowhere moves uniformly, so flat is
+  expected there.
+- **The reframe came after the evidence.** "Movement is not content" is a fair
+  objection to the definition, but it is not a falsifiability argument.
+  body.tex ~333 still says the metric "was deferred", which is no longer true.
+
+A real test needs a loop that settles (the equilibrium loop). It needs the
+per-position, per-step profile both raw and standardized, an untrained-model
+null, and a control for causal error propagation (the tip settles last for
+causal reasons alone).
+
+Paper updated the same day. body.tex now records the flat August reading as
+the falsifier firing, explains why it does not close the question, and
+restates the falsifier for a loop that settles, with the untrained null and
+causal propagation as the rival. `conjectures/information-density.yml` matches.
+Instrument: `halting/{mode}_{tilt,abs_tilt}_{first,exit}` (log10 tip over head,
+first refinement vs exit; card "Equilibrium: Tip over Head"; inline
+`paperDensityProfile`). 240-step smoke: the tilt at the first refinement is
+~0.00 throughout (flat, as a loop that has settled nowhere should be). The
+tilt at exit swings between -0.14 and +0.42 over training, ending near +0.4
+(the tip moves ~2.6x the head). Too short to call, and with no causal control.

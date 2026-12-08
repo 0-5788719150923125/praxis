@@ -6,7 +6,11 @@ import torch
 from praxis import registry
 
 
-@pytest.mark.parametrize("key", sorted(registry.namespace("halting").keys() - {"none"}))
+# Profiles that sample a training loop count. equilibrium solves instead.
+SAMPLING = sorted(registry.namespace("halting").keys() - {"none", "equilibrium"})
+
+
+@pytest.mark.parametrize("key", SAMPLING)
 @pytest.mark.parametrize("depth", [6, 18])
 def test_the_ramp_toward_multiple_steps_survives(pmf, key, depth):
     """The property that keeps the model from exiting at one loop constantly:
@@ -17,9 +21,9 @@ def test_the_ramp_toward_multiple_steps_survives(pmf, key, depth):
 
 
 def test_other_profiles_leave_the_loop_untouched(halting):
-    """The three loop hooks are identities everywhere but kl_log_reinject."""
+    """The three loop hooks are identities everywhere but the re-reading loops."""
     x = torch.randn(2, 5, 16)
-    for key in registry.namespace("halting").keys() - {"kl_log_reinject"}:
+    for key in registry.namespace("halting").keys() - {"kl_log_reinject", "equilibrium"}:
         h = halting(key, 6)
         assert h.initial_state(x) is x
         assert h.inject(x, 0) is x

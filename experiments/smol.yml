@@ -646,7 +646,7 @@ seed: 42
 # num_layers. Unset always runs full depth. Only the sequential decoder consults
 # it.
 #
-# Options: none, kl, kl_log, kl_log_reinject
+# Options: none, kl, kl_log, equilibrium, kl_log_reinject
 
 # halting_type: null
 

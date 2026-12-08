@@ -3,9 +3,17 @@
 
 Per-token mechanisms for early exit from recurrent depth loops. A loop is one trip through all ``--num-layers`` blocks and a run has ``depth // num_layers`` of them, so halting only has something to cut when depth is at least twice num_layers. Unset always runs full depth. Only the sequential decoder consults it.
 
-Namespace: ``registry.namespace("halting")``, declared in ``praxis.halting`` (4 entries)
+Namespace: ``registry.namespace("halting")``, declared in ``praxis.halting`` (5 entries)
 
 Selected with ``--halting-type`` (default: unset).
+
+## `equilibrium` - EquilibriumHalting
+
+A deep equilibrium loop: ``kl_log_reinject``'s noise start and input re-read, iterated
+in training and inference until the state's relative residual falls below 1e-2 or the
+budget runs out, with the Jacobian-free gradient through the last loop only.
+
+Source: [praxis/halting/equilibrium.py:150](../praxis/halting/equilibrium.py#L150)
 
 ## `kl`, `kl_log` - KLDivergenceHalting
 

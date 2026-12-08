@@ -228,6 +228,86 @@ def _field_instance() -> Optional[str]:
     return None
 
 
+# Rotary profiles on the fixed geometric lattice, and those that learn their
+# frequencies or warp their phase (praxis/encoding).
+_LATTICE_ROTARY = {"rope": "rotary position encoding", "hope": "high-frequency rotary encoding"}
+_LEARNED_ROTARY = {"rope_learned_rates": "learned rates", "arc": "a learned phase warp"}
+# Activation profiles that oscillate in their input (praxis/activations).
+_PERIODIC_ACTIVATIONS = {
+    "serpent": "Serpent",
+    "servant": "Servant",
+    "snake": "Snake",
+    "sin": "a sine",
+    "sin_cos": "a sine-cosine pair",
+    "sinlu": "SinLU",
+    "jagged_sin": "a jagged sine",
+    "periodic_relu": "a periodic ReLU",
+}
+
+
+@provider("harmonic_carriers")
+def _harmonic_carriers() -> Optional[str]:
+    """Which parts of the current run are harmonic in the Definitions' strict
+    sense, and which are only periodic, as sentences for the paragraph that
+    follows the definitions. Rotary encoding has the fixed lattice and a frozen
+    positional clock, but each query and key brings its own phase to a band;
+    a periodic activation learns its frequencies. Neither makes the
+    representation harmonic, and the paper says so rather than letting
+    "harmonic" stand for "oscillating"."""
+    from praxis.pillars.framing import newest_experiment, resolve_config
+
+    experiment = newest_experiment()
+    if not experiment:
+        return None
+    config = resolve_config(experiment)
+    sentences = []
+    if config.get("has_harmonic_field"):
+        sentences.append(
+            "This run builds the harmonic head's field, the instance "
+            "Section~\\ref{sec:manifold} measures."
+        )
+    encoder = str(config.get("encoder_type", ""))
+    if encoder.startswith("calm") or config.get("uses_harmonic_bottleneck"):
+        sentences.append(
+            "Its encoder carries a harmonic latent (Section~\\ref{sec:harmonic})."
+        )
+    if not config.get("harmonic_representation"):
+        sentences.append(
+            "This run builds neither the harmonic head's field nor a harmonic codec. "
+            "Where the text speaks of the field, its frozen phases or its "
+            "diagnostics, it describes the mechanism the framework provides, not "
+            "this run, and no number reported for this run measures them."
+        )
+    encoding = str(config.get("encoding_type", ""))
+    if encoding in _LATTICE_ROTARY:
+        sentences.append(
+            f"Its attention uses {_LATTICE_ROTARY[encoding]}~\\cite{{su2024roformer}}, "
+            "which meets half of the definition: a fixed geometric lattice of "
+            "frequencies, turned by position on a clock nobody trains. The other "
+            "half fails, because the phase each query and key brings to a band is "
+            "set by its content; rotary encoding carries position harmonically "
+            "without making the representation harmonic."
+        )
+    elif encoding in _LEARNED_ROTARY:
+        sentences.append(
+            f"Its rotary position encoding, with {_LEARNED_ROTARY[encoding]}, is "
+            "periodic on no fixed lattice, so it is not harmonic in this sense."
+        )
+    activation = config.get("activation_type")
+    if isinstance(activation, str) and activation in _PERIODIC_ACTIVATIONS:
+        where = (
+            " (Section~\\ref{sec:harmonic} describes it)"
+            if activation == "serpent"
+            else ""
+        )
+        sentences.append(
+            f"Its feedforward nonlinearity, {_PERIODIC_ACTIVATIONS[activation]}, "
+            "oscillates, but learns its frequencies per feature: periodic, not "
+            f"harmonic in the sense above{where}."
+        )
+    return " " + " ".join(sentences) if sentences else None
+
+
 @provider("copy_gain")
 def _copy_gain() -> Optional[float]:
     """Latest in-context copy gain for the current run - bits per token saved on
@@ -251,6 +331,71 @@ def _depth_tilt_slope() -> Optional[float]:
     step to the last. The density conjecture's own instrument; ``None`` for a run
     that logs no depth trajectory."""
     return _latest_metric("depth/tilt_slope")
+
+
+@provider("equilibrium_reading")
+def _equilibrium_reading() -> Optional[str]:
+    """The equilibrium loop's neighbor readings for the current run, as one
+    sentence: token-to-token distance of the fixed points against random pairs
+    and the loop's input, and turns to settle from the previous token's answer
+    against a random token's. Inference readings where logged, else training;
+    the warm-start probe runs in training only. ``None`` (the paragraph ends
+    on its prediction) for a run that logs none of them."""
+    def latest(key: str) -> Optional[float]:
+        value = _latest_metric(f"halting/eval_{key}")
+        return value if value is not None else _latest_metric(f"halting/train_{key}")
+
+    neighbor, pair = latest("time_residual"), latest("pair_residual")
+    if neighbor is None or pair is None:
+        return None
+    sentence = (
+        " On the current run, neighboring fixed points sit "
+        f"\\(\\approx {neighbor:.2f}\\) apart in relative distance, against "
+        f"\\(\\approx {pair:.2f}\\) for random pairs"
+    )
+    source = latest("input_time_residual")
+    if source is not None:
+        sentence += f" and \\(\\approx {source:.2f}\\) for neighbors in the loop's input"
+    sentence += "."
+    warm = _latest_metric("halting/train_warm_position_loops")
+    random = _latest_metric("halting/train_random_position_loops")
+    gap = _latest_metric("halting/train_start_gap")
+    if warm is not None and random is not None:
+        sentence += (
+            " Started from the previous token's answer a position settles in "
+            f"\\(\\approx {warm:.1f}\\) turns, from a random token's in "
+            f"\\(\\approx {random:.1f}\\)"
+        )
+        if gap is not None:
+            sentence += (
+                f", and the warm and cold solves end \\(\\approx {gap:.3f}\\) "
+                "apart against a tolerance of 0.01"
+            )
+        sentence += "."
+    return sentence
+
+
+@provider("density_profile")
+def _density_profile() -> Optional[str]:
+    """The equilibrium solve's tip-over-head tilt at the first refinement and at
+    exit for the current run, as a sentence: the density falsifier read on a
+    loop that settles. Inference readings where logged, else training. ``None``
+    for a run with no such solve."""
+    def latest(key: str) -> Optional[float]:
+        value = _latest_metric(f"halting/eval_{key}")
+        return value if value is not None else _latest_metric(f"halting/train_{key}")
+
+    first, last = latest("tilt_first"), latest("tilt_exit")
+    if first is None or last is None:
+        return None
+    return (
+        " On the current run, the tip still moves \\(\\approx 10^{"
+        f"{first:+.1f}"
+        "}\\) times as far as the head at the solve's first refinement and "
+        "\\(\\approx 10^{"
+        f"{last:+.1f}"
+        "}\\) times at its exit, relative to each position's norm."
+    )
 
 
 @provider("mtp_accept_run")

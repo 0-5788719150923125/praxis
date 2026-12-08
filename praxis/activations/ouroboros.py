@@ -204,7 +204,7 @@ class Ouroboros(Serpent):
         for backward and memory stops scaling with MAX_STEPS. The gradient is
         rebuilt from a SINGLE differentiable step evaluated at the live input -
         the Jacobian-free / one-step approximation implicit models are trained
-        with (Fung et al., "JFB", 2202.08587; Geng et al.'s phantom gradient,
+        with (Fung et al., "JFB", 2103.12803; Geng et al.'s phantom gradient,
         2111.05177), which drops the ``(I - J)^-1`` factor of the exact implicit
         gradient and is still a descent direction.
 

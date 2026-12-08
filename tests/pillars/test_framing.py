@@ -193,3 +193,68 @@ def test_a_field_claim_needs_a_field_not_a_family_name():
     assert gate("crystal")["uses_harmonic_latent"] is True
     # And a run with neither says so.
     assert gate("forward", "byte_latent")["field_carrier"] == "none"
+
+
+def _fired(**config):
+    from praxis.pillars.framing import _augment
+
+    base = {"encoder_type": "byte_latent_conv", "classifier_type": "forward"}
+    return {f.id for f in active_fragments(_augment({**base, **config}))}
+
+
+def test_a_solved_loop_replaces_the_recurrent_watch():
+    """The recurrent watch describes a loop re-formed under per-depth modulation;
+    an equilibrium loop runs one function at every turn, so its own fragment
+    takes the place, and neither KL fragment fires."""
+    solved = _fired(halting_type="equilibrium", depth=32, num_layers=1)
+    assert "halting-equilibrium" in solved
+    assert not solved & {"recurrent-watch", "halting-trinary", "halting-reinject"}
+    unrolled = _fired(halting_type="kl", depth=6, num_layers=1)
+    assert {"recurrent-watch", "halting-trinary"} <= unrolled
+    assert not unrolled & {"halting-equilibrium", "halting-log-prior"}
+
+
+def test_every_kl_profile_reports_its_gate_and_only_its_own_changes():
+    log = _fired(halting_type="kl_log", depth=18, num_layers=1)
+    assert {"halting-trinary", "halting-log-prior"} <= log
+    assert "halting-reinject" not in log
+    reinject = _fired(halting_type="kl_log_reinject", depth=18, num_layers=1)
+    assert {"halting-trinary", "halting-log-prior", "halting-reinject"} <= reinject
+
+
+def test_the_patch_stream_names_a_harmonic_head_only_when_one_is_built():
+    assert "harmonic-codec-bytelatent-field" not in _fired()
+    assert "harmonic-codec-bytelatent-field" in _fired(classifier_type="prismatic9")
+
+
+def test_serpent_is_reported_where_it_runs():
+    assert "activation-serpent" in _fired(activation_type="serpent")
+    assert "activation-serpent" not in _fired(activation_type="gelu")
+
+
+def test_codec_only_prose_needs_the_codec():
+    """The library-of-Babel reading and the reconstruction-and-prediction
+    duality are claims about CALM's reconstructing patch latent."""
+    for fid in ("library-calm", "seam-calm"):
+        assert fid not in _fired()
+        assert fid in _fired(encoder_type="calm_byte_small")
+
+
+def test_harmonic_means_the_strict_sense():
+    """Rotary encoding and a periodic activation oscillate; only a field or a
+    harmonic codec makes the representation harmonic."""
+    from praxis.pillars.framing import _augment
+
+    base = {"encoder_type": "byte_latent_conv", "classifier_type": "forward"}
+    assert not _augment({**base, "encoding_type": "rope", "activation_type": "serpent"})[
+        "harmonic_representation"
+    ]
+    assert _augment({**base, "classifier_type": "prismatic9"})["harmonic_representation"]
+    assert _augment({**base, "encoder_type": "calm_byte_small"})["harmonic_representation"]
+    assert "definitions-carriers" in _fired()
+
+
+def test_the_body_does_not_claim_every_run_or_cite_everything():
+    body = (REPO_ROOT / "research" / "body.tex").read_text()
+    assert "In Praxis the amplitudes are learned" not in body
+    assert "\\nocite{*}" not in re.sub(r"(?m)%.*$", "", body)

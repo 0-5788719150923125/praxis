@@ -162,7 +162,7 @@ ever saturate the ceiling.
 The trajectory runs under `no_grad`, so no step stores intermediates and the
 nonlinearity's graph disappears entirely. The gradient is rebuilt from a single
 differentiable step - the Jacobian-free / one-step approximation implicit models
-are trained with (Fung et al., "JFB", 2202.08587; Geng et al.'s phantom
+are trained with (Fung et al., "JFB", 2103.12803; Geng et al.'s phantom
 gradient, 2111.05177), which drops the `(I - J)^-1` factor of the exact implicit
 gradient and remains a descent direction.
 

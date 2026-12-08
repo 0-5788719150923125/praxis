@@ -189,6 +189,16 @@ def _classifier_traits(classifier: str) -> Dict[str, bool]:
     return classifier_traits(classifier)
 
 
+def _folds_depth(config: Dict) -> bool:
+    """Whether the halting profile runs one function at every loop (praxis/halting,
+    ``folds_depth``). Imported here, not at the top, like ``_encoder_traits``."""
+    from types import SimpleNamespace
+
+    from praxis.halting import folds_depth
+
+    return folds_depth(SimpleNamespace(halting_type=config.get("halting_type")))
+
+
 def _augment(config: Dict) -> Dict:
     """Add config-derived gate keys the raw YAML doesn't carry, so a fragment can
     gate on a semantic ("is this run doing X?") rather than one literal value.
@@ -206,6 +216,11 @@ def _augment(config: Dict) -> Dict:
         derived["recurrent_steps"] = depth // layers
     else:
         derived["recurrent"] = False
+
+    # Whether every loop computes one function (a fixed-point solve), asked of
+    # the halting registry. The recurrent watch describes a loop re-formed under
+    # a per-depth modulation, which such a loop by construction is not.
+    derived["folds_depth"] = _folds_depth(config)
 
     # Mono-Forward (detached, layer-wise local objectives) appears in two places:
     # the dedicated trainer (in-process or the Ray pipeline) and the remote-expert
@@ -234,6 +249,16 @@ def _augment(config: Dict) -> Dict:
     # prismatic is prefix-matched: prismatic3/prismatic4 carry the same
     # harmonic fields as the base classifier. The harmonic-bottleneck Abstractinator
     # counts too - its latent is quantized harmonic amplitudes.
+    # Whether the run's representation is harmonic in the paper's strict sense
+    # (Definitions: fixed lattice, frozen phases, learned amplitudes): a built
+    # field, a CALM codec, or the harmonic-bottleneck quantizer. Periodic parts
+    # with learned frequencies or content phases (Serpent, rotary encoding) do
+    # not count; inlines/harmonic_carriers says what they are instead.
+    derived["harmonic_representation"] = (
+        classifier_built["harmonic_field"]
+        or encoder.startswith("calm")
+        or traits["harmonic_bottleneck"]
+    )
     derived["uses_harmonic_latent"] = (
         classifier in ("harmonic", "crystal", "crystal_harmonic")
         or classifier.startswith("prismatic")

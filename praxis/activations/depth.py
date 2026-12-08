@@ -45,6 +45,11 @@ def depth_passes(config) -> int:
     """
     num_layers = max(1, int(getattr(config, "num_layers", 1) or 1))
     depth = max(1, int(getattr(config, "depth", 1) or 1))
+    from praxis.halting import folds_depth
+
+    if folds_depth(config):
+        # Every loop runs the same function (praxis/halting/equilibrium.py).
+        depth = num_layers
     if _shares_one_block(config):
         return depth
     return max(1, math.ceil(depth / num_layers))

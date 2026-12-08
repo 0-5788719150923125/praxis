@@ -1,10 +1,12 @@
 # Enables only when the KL halting gate runs over a recurrent loop (the gate is
 # meaningless without turns to skip). Continues the circle metaphor of
 # recurrent-watch: halting is how the model decides where on the circle to stop.
+# All three KL profiles run this gate: kl_log changes only the training schedule
+# (halting-log-prior) and kl_log_reinject the loop it gates (halting-reinject).
 section: scaling
 order: 40
 requires:
-  halting_type: [kl]
+  halting_type: [kl, kl_log, kl_log_reinject]
   recurrent_steps: [">1"]
 proofs: [lemma-ternary-gate, lemma-three-plane]
 body: >

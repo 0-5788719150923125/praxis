@@ -51,3 +51,43 @@ def test_the_field_instance_names_who_builds_the_field(monkeypatch):
             framing, "resolve_config", lambda _e, c=carrier: {"field_carrier": c}
         )
         assert expected in INLINES["field-instance"].resolve()
+
+
+def test_the_equilibrium_reading_needs_both_neighbor_readings(monkeypatch):
+    import praxis.pillars.inlines as inlines
+
+    values = {"halting/train_time_residual": 0.0, "halting/train_pair_residual": 0.2}
+    monkeypatch.setattr(inlines, "_latest_metric", values.get)
+    sentence = inlines.PROVIDERS["equilibrium_reading"]()
+    # A zero distance is a reading, not a missing one.
+    assert "0.00" in sentence and "0.20" in sentence and "turns" not in sentence
+    monkeypatch.setattr(inlines, "_latest_metric", {}.get)
+    assert inlines.PROVIDERS["equilibrium_reading"]() is None
+
+
+def test_a_solved_loop_gets_a_solve_caption():
+    from praxis.pillars.halting import figure_tex
+
+    solved = figure_tex("f.png", "run", {"halting/max_loops": 32, "halting/eval_converged": 0.9})
+    assert "Loops per solve" in solved and "schedule" not in solved.replace("sampled schedule", "")
+    gated = figure_tex("f.png", "run", {"halting/max_loops": 6, "halting/halt_rate": 0.3})
+    assert "\\emph{schedule}" in gated
+
+
+def test_the_carriers_sentence_names_what_the_run_builds(monkeypatch):
+    import praxis.pillars.framing as framing
+    import praxis.pillars.inlines as inlines
+    from praxis.pillars.framing import _augment
+
+    def run(**config):
+        cfg = _augment({"encoder_type": "byte_latent_conv", "classifier_type": "forward", **config})
+        monkeypatch.setattr(framing, "newest_experiment", lambda: "x")
+        monkeypatch.setattr(framing, "resolve_config", lambda _: cfg)
+        return inlines.PROVIDERS["harmonic_carriers"]()
+
+    plain = run(encoding_type="rope", activation_type="serpent")
+    assert "builds neither" in plain and "rotary" in plain and "Serpent" in plain
+    assert "periodic, not harmonic" in plain
+    field = run(classifier_type="prismatic9", activation_type="gelu", encoding_type="alibi")
+    assert "builds the harmonic head's field" in field and "builds neither" not in field
+    assert "rotary" not in field and "nonlinearity" not in field

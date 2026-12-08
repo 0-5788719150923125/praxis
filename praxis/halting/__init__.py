@@ -2,6 +2,7 @@ from functools import partial
 
 from praxis import registry
 from praxis.halting.base import BaseHalting
+from praxis.halting.equilibrium import EquilibriumHalting
 from praxis.halting.kl import KLDivergenceHalting
 from praxis.halting.reinject import ReinjectedKLHalting
 from praxis.registry import Entry
@@ -40,6 +41,15 @@ registry.declare(
                 "praxis/halting/kl.py for the measured curves."
             ),
         ),
+        "equilibrium": Entry(
+            EquilibriumHalting,
+            (
+                "A deep equilibrium loop: ``kl_log_reinject``'s noise start and input "
+                "re-read, iterated in training and inference until the state's "
+                "relative residual falls below 1e-2 or the budget runs out, with the "
+                "Jacobian-free gradient through the last loop only."
+            ),
+        ),
         "kl_log_reinject": Entry(
             partial(ReinjectedKLHalting, prior="log"),
             (
@@ -51,3 +61,13 @@ registry.declare(
         ),
     },
 )
+
+
+def folds_depth(config) -> bool:
+    """Whether the config's halting profile runs one function at every loop, so
+    per-depth tables (activation banks, depth scaling) must not vary by loop."""
+    key = getattr(config, "halting_type", None)
+    if not key or key not in registry.namespace("halting"):
+        return False
+    factory = registry.lookup("halting", key)
+    return bool(getattr(getattr(factory, "func", factory), "FOLDS_DEPTH", False))

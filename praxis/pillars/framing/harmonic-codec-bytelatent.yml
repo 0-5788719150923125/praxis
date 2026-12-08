@@ -9,6 +9,9 @@
 # runs actually cut on whitespace, per the BLT reference's space patcher. The
 # prose now describes the boundary rule the runs use. If a profile ever selects
 # entropy patching, this fragment needs a patching_mode gate rather than an edit.
+# 2026-12-07: the sentence on the harmonic head writing its standing wave over
+# the patch features moved to harmonic-codec-bytelatent-field, gated on
+# has_harmonic_field; byte-latent-g and its forks run a plain forward head.
 section: harmonic
 order: 10
 requires:
@@ -25,9 +28,6 @@ body: >
   one level up. Because the boundaries follow the content rather than a fixed
   stride, the patch stream already carries the corpus's own cadence: patches vary
   in length exactly where the text does, and the sequence of patch vectors is a
-  rhythm read off the data instead of imposed on it. The harmonic head then
-  writes its standing wave over those patch features, and the bias/variance
-  reading is unchanged - a static spectrum is the average patch rhythm, an
-  input-conditional modulation is the structured deviation. Where a
-  continuous-latent codec phase-locks its latent to the beat, the byte-latent
-  encoder lets the beat fall out of where it chose to cut.
+  rhythm read off the data instead of imposed on it. Where a continuous-latent
+  codec phase-locks its latent to the beat, the byte-latent encoder lets the
+  beat fall out of where it chose to cut.

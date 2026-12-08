@@ -67,6 +67,34 @@ class SequentialDecoder(BaseDecoder):
         tip = dev2[usable & (rank >= length - quarter)].mean().sqrt()
         return float(tip / head.clamp_min(1e-8))
 
+    def _loop_once(
+        self,
+        state: Tensor,
+        experts: List[nn.Module],
+        attention_mask: Optional[Tensor],
+        block_ids: Optional[Tensor],
+    ) -> Tensor:
+        """One trip through the looped blocks outside the main loop: no cache, no losses."""
+        for depth in range(self.halting.num_layers):
+            expert = experts[depth % len(experts)]
+            block_depth = self.halting.block_depth(depth)
+            block_input = self.halting.inject(state, depth)
+            with self.width.scope([expert], block_depth, max_depth=self.depth):
+                state = create_forward(
+                    expert,
+                    self.controller,
+                    self.manager,
+                    block_input,
+                    attention_mask,
+                    None,
+                    None,
+                    block_depth,
+                    block_ids,
+                )[0]
+            state = self.halting.settle(state)
+            state = self.post_layer(state, block_depth)
+        return state
+
     def forward(
         self,
         hidden_states: Tensor,
@@ -111,6 +139,7 @@ class SequentialDecoder(BaseDecoder):
 
         effective_depth = self.halting.get_depth()
         self.halting.seed(hidden_states)
+        self.halting.mask(valid)
         # Mono-forward: reset per-forward state and stash the goodness target
         # (labels for token models, the input stream for latent models).
         self.mono.begin(hidden_states, labels)
@@ -172,9 +201,12 @@ class SequentialDecoder(BaseDecoder):
             layer_state = (
                 current_state[state_idx] if current_state is not None else None
             )
-            realized_widths.append(self.width.fraction(current_depth, self.depth))
+            # The depth the block computes at: current_depth, except under a
+            # halting profile that runs one function at every loop.
+            block_depth = self.halting.block_depth(current_depth)
+            realized_widths.append(self.width.fraction(block_depth, self.depth))
             block_input = self.halting.inject(hidden_states, current_depth)
-            with self.width.scope([expert], current_depth, max_depth=self.depth):
+            with self.width.scope([expert], block_depth, max_depth=self.depth):
                 (
                     hidden_states,
                     past_key_values,
@@ -189,7 +221,7 @@ class SequentialDecoder(BaseDecoder):
                     attention_mask,
                     past_key_values,
                     layer_state,
-                    current_depth,
+                    block_depth,
                     block_ids,
                     should_checkpoint(
                         self.training, current_depth, self.checkpoint_every
@@ -249,10 +281,21 @@ class SequentialDecoder(BaseDecoder):
                     break
             hidden_states = self.compressor.reduce_sequence(hidden_states)
             block_ids = self.compressor.reduce_block_ids(block_ids)
-            hidden_states = self.post_layer(hidden_states, current_depth)
+            hidden_states = self.post_layer(hidden_states, block_depth)
             if current_state is not None:
                 # Use the same state index for updating
                 current_state[state_idx] = layer_state
+
+        # A halting profile may re-run the loop, without gradient, from a start
+        # of its own choosing to read the solve (equilibrium's warm start).
+        if self.halting.wants_probe():
+            with torch.no_grad():
+                self.halting.probe(
+                    hidden_states,
+                    lambda state: self._loop_once(
+                        state, ordered_experts, attention_mask, block_ids
+                    ),
+                )
 
         self.halting.release()
 

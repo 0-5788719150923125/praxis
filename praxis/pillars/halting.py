@@ -12,6 +12,9 @@ Two series, mirroring the dashboard's Halting Distribution card:
   (log-normal Poisson), which teaches it to front-load computation.
 - eval: where the KL gate actually stops, at inference.
 
+An equilibrium run (praxis/halting/equilibrium.py) samples no schedule: both
+series are solve lengths, and the labels and caption say so.
+
 Source: the ``halting/*`` keys in a run's metrics.db ``extra_metrics`` JSON.
 Output: research/figures/halting.png + research/halting.tex (\\paperHaltingFigure).
 
@@ -85,7 +88,11 @@ def render_png(name, metrics):
     os.makedirs(FIG_DIR, exist_ok=True)
     fig, ax = plt.subplots(figsize=(4, 2.6))
     x = np.arange(len(rs))
-    bars = [(train, "schedule (train)", "#7a7a7a"), (eval_, "halts (eval)", "#d8541e")]
+    if _solves(metrics):
+        labels = ("solve (train)", "solve (eval)")
+    else:
+        labels = ("schedule (train)", "halts (eval)")
+    bars = [(train, labels[0], "#7a7a7a"), (eval_, labels[1], "#d8541e")]
     present = [(c, lbl, col) for c, lbl, col in bars if c is not None]
     width = 0.8 / max(len(present), 1)
     for i, (counts, lbl, col) in enumerate(present):
@@ -96,7 +103,7 @@ def render_png(name, metrics):
 
     ax.set_xticks(x)
     ax.set_xticklabels([str(r) for r in rs])
-    ax.set_xlabel("turns before halting (r)")
+    ax.set_xlabel("turns per solve (r)" if _solves(metrics) else "turns before halting (r)")
     ax.set_ylabel("fraction")
     ax.set_ylim(0, 1)
     ax.legend(fontsize=7, frameon=False)
@@ -108,8 +115,32 @@ def render_png(name, metrics):
     return os.path.relpath(out, RESEARCH_DIR)
 
 
+def _solves(metrics):
+    """Whether the run solves its loop to a fixed point (equilibrium halting),
+    so both series are solve lengths and neither is a sampled schedule."""
+    return "halting/train_converged" in metrics or "halting/eval_converged" in metrics
+
+
+def _solve_caption(name, metrics):
+    max_loops = int(metrics["halting/max_loops"])
+    bits = [f"the recurrent loop of run {name}, solved to a fixed point within {max_loops} turns"]
+    converged = metrics.get("halting/eval_converged", metrics.get("halting/train_converged"))
+    if converged is not None:
+        bits.append(f"{converged * 100:.0f}\\% of solves converged")
+    return (
+        "Loops per solve: the fraction of forward passes whose solve stopped after "
+        f"r turns, for {', '.join(bits)}. Training and inference both iterate until "
+        "the state moves less than one percent per turn, so neither series is a "
+        "sampled schedule. Mass pinned at the maximum is the budget running out "
+        "before a fixed point; mass falling toward the low turns with the residual "
+        "held is the block becoming a stronger contraction."
+    )
+
+
 def figure_tex(path, name, metrics):
     """The ``\\paperHaltingFigure`` macro."""
+    if _solves(metrics):
+        return _macro(path, _solve_caption(name, metrics))
     max_loops = int(metrics["halting/max_loops"])
     mean_kl = metrics.get("halting/eval_mean_kl")
     halt_rate = metrics.get("halting/halt_rate")
@@ -126,6 +157,10 @@ def figure_tex(path, name, metrics):
         "collapsing) is the honest signature of a model that has not yet learned "
         "to converge early - the decision is real, not yet decisive."
     )
+    return _macro(path, caption)
+
+
+def _macro(path, caption):
     return (
         "\\newcommand{\\paperHaltingFigure}{%\n"
         "\\begin{figure}[tbp]\n  \\centering\n  "
