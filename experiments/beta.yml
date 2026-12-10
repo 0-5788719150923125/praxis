@@ -175,6 +175,23 @@ attention_type: self_attention
 encoding_type: rope
 
 
+# Remote-expert pool profile: backend sidecar of tiny experts (joinable from the
+# web Stage tab) + a mixing strategy.
+#
+# Pool profiles for the distributed swarm. Each profile bundles whether to spawn
+# the backend sidecar, the starter expert count and the inference mixing
+# strategy, so new variants are entries, not new flags. The expert block types a
+# pool member can wrap are the feedforward experts (the ``dense`` registry).
+#
+# Options: none, swarm, swarm_mean, swarm_wave, swarm_sidecar, frontend_only
+# Default: none
+#
+# swarm: An in-process pool of 4 tiny experts, joinable from the web Stage tab,
+#     mixed at inference by the CALM-style expert vote.
+
+orchestration_type: swarm
+
+
 # Halting strategy for recurrent depth loops.
 #
 # Per-token mechanisms for early exit from recurrent depth loops. A loop is one
@@ -751,19 +768,6 @@ embeddings: byte_multihash
 #     counter_attention, neural
 
 # controller_type: base
-
-
-# Remote-expert pool profile: backend sidecar of tiny experts (joinable from the
-# web Stage tab) + a mixing strategy.
-#
-# Pool profiles for the distributed swarm. Each profile bundles whether to spawn
-# the backend sidecar, the starter expert count and the inference mixing
-# strategy, so new variants are entries, not new flags. The expert block types a
-# pool member can wrap are the feedforward experts (the ``dense`` registry).
-#
-# Options: none, swarm, swarm_mean, swarm_wave, swarm_sidecar, frontend_only
-
-# orchestration_type: none
 
 
 # How to route tokens at every layer.
