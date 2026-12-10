@@ -15,44 +15,40 @@ pillars:
   - conjectures
   - proofs
 abstract:
-  'Do you exist in other people''s realities the same way you exist in your
-  own? It is a question the field tends to defer: the reflex is to hand the burden
-  of proof back to whoever raised it, as if demanding evidence were the neutral
-  posture and asking was the indulgence. That reflex is not neutral. It is
-  a prior, learned so early in life it passes for common sense. We take up the
-  burden anyway - each conjecture below names the observation that would retire
-  it - and ask only that the default be held to the same standard. The dominant
-  program in machine learning rests on one such prior: that capability comes
-  from scale, and that the shape of the model matters only weakly once it is
-  large enough. Universal approximation is the usual warrant, and we do not
-  contest it. The theorem
-  is a promise of existence: with enough width, a network can represent the target.
-  It is silent on what follows - which of those representable functions finite training
-  actually reaches, and at what cost. Our claim lives in that silence, alongside the
-  theorem rather than against it: what a model learns in finite training is set less
-  by how large it is than by the geometry of its representation - the shape of the
-  space its weights are allowed to occupy. Approximation says the destination exists;
-  geometry says which destinations are reachable, and how cheaply.
-  We make that concrete with two components of the Praxis framework~\cite{praxis2025}:
-  a harmonic head that writes a learned standing wave over its features, and \paperFramingAbstract
-  In both, we read bias and variance over the model''s inputs rather than over
-  resamples of its training set: a static, population-average rhythm (the
-  spectrum the field phase-locks to) is the part every input shares, an
-  input-conditional modulation of that rhythm is the part that moves with the
-  input, and the two are carried by different parameters. We argue they behave
-  as orthogonal axes of a harmonic latent space, so that they can be lowered
-  together rather than traded against each other - an interpretation of the
-  diagnostics this architecture exposes, offered with its falsifier rather than
-  as a theorem. This reframing motivates a central
-  conjecture: consensus modeling - learning the mean of a corpus - scales linearly
-  in the patterns it must express, while harmonic modeling, which composes patterns
-  by interference, scales logarithmically. The counting half of that is proved
-  here, for any distributed code; whether training reaches it, and whether a
-  consensus objective falls short of it, is what remains to measure. Through
-  Section~\ref{sec:framework} this is a research paper; from
-  Section~\ref{sec:constructor} on the same lens is turned on observers, and
-  what is offered there is argument and conjecture, marked as such. The
-  framework exists so that the reader can test it.'
+  'Do you exist in other people''s realities the same way you exist in your own?
+  It is a question the field tends to defer: the reflex is to hand the burden of
+  proof back to whoever raised it, as if demanding evidence were the neutral
+  posture and asking was the indulgence. That reflex is not neutral. It is a
+  prior, learned so early in life it passes for common sense. We take up the
+  burden regardless - each conjecture below names an observation that would
+  retire it - and ask only that the default be held to the same standard. The
+  dominant program in machine learning rests on one such prior: that a single
+  architecture, given enough parameters, data, and compute, can reach anything
+  worth learning - that the architecture itself is neutral ground. This leans on
+  the Universal Approximation Theorem, and we do not contest it. The theorem is
+  a promise of existence: with enough width, a network can represent the target.
+  It is silent on what follows - which of those representable functions finite
+  training actually reaches, and at what cost. Our claim lives in that silence,
+  alongside the theorem rather than against it: what a model learns in finite
+  training is set less by how large it is than by the geometry of its
+  representation - the shape of the space its weights are allowed to occupy.
+  Approximation says the destination exists; geometry says which destinations
+  are reachable, and how cheaply. We make that concrete with two components of
+  the Praxis framework~\cite{praxis2025}: a harmonic head that writes a learned
+  standing wave over its features, and \paperFramingAbstract In both, the
+  classical bias-variance tradeoff stops being a single dial. A static,
+  population-average rhythm (the spectrum the field phase-locks to) is pure
+  bias; an input-conditional modulation of that rhythm is structured variance;
+  and we argue the two occupy orthogonal axes of a harmonic latent space, so
+  that they can be lowered together rather than traded against each other - an
+  interpretation of the diagnostics this architecture exposes, offered with its
+  falsifier rather than as a theorem. This reframing motivates a central
+  conjecture: consensus modeling - learning the mean of a corpus - scales
+  linearly in the patterns it must express, while harmonic modeling, which
+  composes patterns by interference, scales logarithmically, because $K$
+  frequency components address exponentially many configurations. The counting
+  half is proved here; whether training reaches it is what remains to measure.
+  The framework exists so that the reader can test it.'
 conclusion:
   "We began with scale and ended with geometry. The patterns a model can
   learn are set by the shape of the space its weights may occupy, and a harmonic
@@ -112,9 +108,12 @@ introduction:
   (Section~\ref{sec:scaling}): the mean costs linearly, interference costs logarithmically.
 
 
-  This paper therefore contributes: (1) a reframing of bias and variance as orthogonal
-  axes of a harmonic latent space, grounded in a running implementation and its
-  measured diagnostics; (2) a conjecture that consensus modeling scales linearly
-  while harmonic modeling scales logarithmically, stated honestly as a conjecture;
-  (3) the Praxis framework for testing it; and (4) a candid account of what is measured,
-  what is conjectured, and what remains philosophy.'
+  This paper therefore contributes: (1) a reframing of bias and variance as
+  orthogonal axes of a harmonic latent space, grounded in a running
+  implementation and its measured diagnostics; (2) a conjecture that consensus
+  modeling scales linearly while harmonic modeling scales logarithmically,
+  stated honestly as a conjecture; (3) the Praxis framework for testing it; and
+  (4) a candid account of what is measured, what is conjectured, and what
+  remains philosophy. Through Section~\ref{sec:framework} this is a research
+  paper; from Section~\ref{sec:constructor} on, the same lens is turned on
+  observers, as argument and conjecture, marked as such.'
