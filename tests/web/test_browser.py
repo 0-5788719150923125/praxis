@@ -735,3 +735,64 @@ def test_the_message_input_fits_a_phone_screen(phone):
     box = field.bounding_box()
     assert box["x"] + box["width"] <= phone.viewport_size["width"]
     assert box["width"] >= 200, f"input too narrow: {box['width']}px"
+
+
+# ---------------------------------------------------------------------------
+# pasted images (images.js): paste -> thumbnail -> content parts -> bubble
+# ---------------------------------------------------------------------------
+
+PASTE_IMAGE_JS = """async () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 40; canvas.height = 20;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#c81e1e'; ctx.fillRect(0, 0, 40, 20);
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+    const data = new DataTransfer();
+    data.items.add(new File([blob], 'red.png', { type: 'image/png' }));
+    const input = document.getElementById('message-input');
+    input.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true }));
+}"""
+
+
+def test_a_pasted_image_is_sent_as_a_content_part_and_shown(page, app_url):
+    page.evaluate("""async () => {
+            const { state } = await import('/static/js/state.js');
+            const { render } = await import('/static/js/render.js');
+            state.conversationMode = 'evaluate';
+            state.messages = [];
+            state.pendingImages = [];
+            state.isThinking = false;
+            render();
+        }""")
+    page.evaluate(PASTE_IMAGE_JS)
+    page.wait_for_selector(".pending-images img")
+    assert page.locator(".pending-image").count() == 1
+
+    bodies = []
+
+    def handle(route):
+        bodies.append(json.loads(route.request.post_data))
+        route.fulfill(
+            status=200,
+            content_type="application/json",
+            body=json.dumps({"response": "Red.", "tools": []}),
+        )
+
+    page.route(f"{app_url}messages/", handle)
+    try:
+        page.focus("#message-input")
+        page.keyboard.type("What color?")
+        page.keyboard.press("Enter")
+        page.wait_for_selector("#chat-container .message.user .message-image")
+        page.wait_for_function(
+            "() => document.querySelector('#chat-container .message.user "
+            ".message-image').naturalWidth > 0"
+        )
+    finally:
+        page.unroute(f"{app_url}messages/")
+
+    content = bodies[0]["messages"][-1]["content"]
+    assert content[0] == {"type": "text", "text": "What color?"}
+    assert content[1]["type"] == "image_url"
+    assert content[1]["image_url"]["url"].startswith("data:image/png;base64,")
+    assert page.locator(".pending-images").count() == 0

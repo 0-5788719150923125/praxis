@@ -19,6 +19,8 @@ export const state = {
     // Conversation
     messages: [],
     isThinking: false,
+    // Images pasted into the input, waiting for the next message (images.js).
+    pendingImages: [],
 
     // Gymnasium mode: 'read' = live KB search (default), 'evaluate' = AI chat.
     conversationMode: 'read',

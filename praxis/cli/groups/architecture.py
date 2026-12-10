@@ -115,6 +115,39 @@ class ArchitectureGroup:
         )
 
         group.add_argument(
+            "--vision-type",
+            type=str,
+            registry="vision",
+            default="none",
+            help="Condition the model on images with a vision encoder trained "
+            "alongside it; the profile names the encoder, how the sequence reads "
+            "it, and the encoder's own loss",
+        )
+
+        group.add_argument(
+            "--image-size",
+            type=int,
+            default=128,
+            help="Side of the square every image is letterboxed to before the "
+            "vision encoder reads it (--vision-type)",
+        )
+
+        group.add_argument(
+            "--image-patch-size",
+            type=int,
+            default=16,
+            help="Side of one image patch; the vision encoder emits one token per "
+            "patch, (image size / patch size) squared per image",
+        )
+
+        group.add_argument(
+            "--vision-depth",
+            type=int,
+            default=4,
+            help="Layers (or residual blocks) in the vision encoder",
+        )
+
+        group.add_argument(
             "--diffusion-type",
             type=str,
             registry="diffusion",

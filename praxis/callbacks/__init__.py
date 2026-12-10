@@ -33,6 +33,7 @@ from praxis.callbacks.snapshot_pump import SnapshotPumpCallback
 from praxis.callbacks.spider import SpiderCallback
 from praxis.callbacks.stall_watchdog import StallWatchdogCallback
 from praxis.callbacks.terminal import TerminalInterface
+from praxis.callbacks.vision_probe import VisionProbeCallback
 from praxis.registry import Entry
 
 registry.declare(
@@ -45,6 +46,7 @@ registry.declare(
         "metrics_logger": MetricsLoggerCallback,
         "dynamics_logger": DynamicsLoggerCallback,
         "rlct_landscape": RLCTLandscapeCallback,
+        "vision_probe": VisionProbeCallback,
         "brier_lm": BrierLMCallback,
         "memory_profiler": MemoryProfilerCallback,
         "compute_profiler": ComputeProfilerCallback,
@@ -105,6 +107,7 @@ __all__ = [
     "MetricsLoggerCallback",
     "DynamicsLoggerCallback",
     "RLCTLandscapeCallback",
+    "VisionProbeCallback",
     "BrierLMCallback",
     "MemoryProfilerCallback",
     "ComputeProfilerCallback",

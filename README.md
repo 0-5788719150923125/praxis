@@ -18,9 +18,9 @@ The Praxis platform is an ever-evolving, local-first, peer-to-peer, burstable, f
 
 <!-- AUTODOC:FEATURES:BEGIN -->
 
-Praxis is organized as 56 registry namespaces. The feature categories below link to a docs page listing the concrete implementations and their source. See [docs/index.md](docs/index.md) for the full map.
+Praxis is organized as 57 registry namespaces. The feature categories below link to a docs page listing the concrete implementations and their source. See [docs/index.md](docs/index.md) for the full map.
 
-- [Activation combination types](docs/activation-types.md) (5)
+- [Activation combination types](docs/activation-types.md) (6)
 - [Activation functions](docs/activations.md) (35)
 - [Attention mechanisms](docs/attention.md) (41)
 - [Block-stacking decoders](docs/decoders.md) (4)
@@ -55,7 +55,7 @@ Praxis is organized as 56 registry namespaces. The feature categories below link
 - [Recurrent cells](docs/recurrent.md) (2)
 - [Regularizers](docs/regularizers.md) (7)
 - [Remote-expert orchestration](docs/orchestration.md) (6)
-- [Residual connections](docs/residuals.md) (4)
+- [Residual connections](docs/residuals.md) (5)
 - [RL controller profiles](docs/rl-profiles.md) (3)
 - [RL policies](docs/rl-policies.md) (7)
 - [Sequence compression](docs/compression.md) (3)
@@ -67,6 +67,7 @@ Praxis is organized as 56 registry namespaces. The feature categories below link
 - [Trainers](docs/trainers.md) (2)
 - [Training strategies](docs/strategies.md) (5)
 - [Training-loop governors](docs/governors.md) (1)
+- [Vision](docs/vision.md) (4)
 - [Web-spider profiles](docs/spider.md) (2)
 
 <!-- AUTODOC:FEATURES:END -->

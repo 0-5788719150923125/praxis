@@ -70,6 +70,8 @@ Every run is capped at 80% of physical RAM (plus a quarter of that in swap) - a 
 | `--hash-buckets` | int | `None` | Buckets per n-gram hash table in the byte-latent input embedding: one value, or one per window size (e.g. 1024 1024 2048 for 3-, 4- and 5-byte windows). Independent of vocab_size, which under a byte tokenizer is a constant 256. Defaults to vocab_size when unset |
 | `--head-size` | int | `None` | Specify the inner head dimension |
 | `--hidden-size` | int | `256` | The size of the model's hidden dimensions |
+| `--image-patch-size` | int | `16` | Side of one image patch; the vision encoder emits one token per patch, (image size / patch size) squared per image |
+| `--image-size` | int | `128` | Side of the square every image is letterboxed to before the vision encoder reads it (--vision-type) |
 | `--k-heads` | int | `None` | A sparse MoE, controlling the number of heads to sample. Should be smaller than num_heads to enable. |
 | `--kv-mixing` | str | `none` | Build attention keys and values from a learned, signed mix of several hidden states instead of each layer's own input (WhiteMatter-style); the profile chooses the states (choices: none, loop_history) |
 | `--kv-rank` | int | `None` | Set this value to factorize key/value projections, making them low-rank. A value of 1 is lowest. |
@@ -90,7 +92,7 @@ Every run is capped at 80% of physical RAM (plus a quarter of that in swap) - a 
 | `--num-queries` | int | `2` | Number of queries per attention head (for GQA/MQA) |
 | `--orchestration-type` | str | `none` | Remote-expert pool profile: backend sidecar of tiny experts (joinable from the web Stage tab) + a mixing strategy (choices: none, swarm, swarm_mean, swarm_wave, swarm_sidecar, frontend_only) |
 | `--regularizers` | str | `['contrastive_isotropy']` | Additive representation-shaping losses to apply (space-separated; pass with no values to disable all) (choices: contrastive_isotropy, isotropy_probe, activation, harmonic_kl, ouroboros_budget, dissonance, dissonance_probe) |
-| `--residual-type` | str | `standard` | The style of residual connection to use (choices: standard, hyper, rezero, smear) |
+| `--residual-type` | str | `standard` | The style of residual connection to use (choices: standard, hyper, rezero, none, smear) |
 | `--router-type` | str | `None` | How to route tokens at every layer (choices: mixture_of_depths, mixture_of_depths_u, mixture_of_depths_decayed, mixture_of_depths_ramped, mixture_of_depths_skip_2, arc_mixture, smear, vear, smear_batch, smear_token, distance, prismatic, taxus, taxus_aggressive, taxus_balanced) |
 | `--scaled` | bool | `False` | Scale the output of each layer by the inverse square root of its depth |
 | `--sorting-type` | str | `none` | The type of feature sorting to use (choices: none, decay_bias, amplitude_field, native, sinkhorn) |
@@ -98,6 +100,8 @@ Every run is capped at 80% of physical RAM (plus a quarter of that in swap) - a 
 | `--target-batch-size` | int | `256` | The actual batch size to use, including accumulation steps |
 | `--tie-weights` | bool | `False` | Tie embedding and output projection weights to reduce parameters |
 | `--transform-type` | str | `none` | Model-transform profile: walk the module tree and rewrite the matched parameters in place. `tie_*` stores 1/d of a weight and derives the rest by fixed signed permutation (choices: none, ghost_conv_complex, ghost_conv_quaternion, ghost_conv_random, ghost_mtp_complex, ghost_mtp_random, ghost_all_complex, ghost_all_quaternion, ghost_all_random, ghost_all_auto, ghost_all_greedy_complex) |
+| `--vision-depth` | int | `4` | Layers (or residual blocks) in the vision encoder |
+| `--vision-type` | str | `none` | Condition the model on images with a vision encoder trained alongside it; the profile names the encoder, how the sequence reads it, and the encoder's own loss (choices: none, vit, vit_text_only, conv) |
 | `--vocab-size` | int | `16384` | The absolute vocab size to use, though some architectures might scale it differently (choices: 1024, 2048, 4096, 8000, 8192, 16000, 16384, 24000, 32000, 32768, 40000, 50256, 65536, 100256) |
 | `--width-type` | str | `None` | Mixture-of-widths policy: deflate each recurrent step's inner rank to a helically-precessing slice. Presets tune the floor/peak of the arch (none = full width) (choices: none, helical, helical_late, helical_steady, helical_tight, helical_sparse, helical_sparse_tight) |
 | `--window-size` | int | `None` | Sliding window size for attention (None = full attention). Only used with hex attention. |
@@ -164,7 +168,7 @@ Every run is capped at 80% of physical RAM (plus a quarter of that in swap) - a 
 | `--rl-type` | str | `None` | Enable reinforcement learning with specified algorithm. Note: Current GRPO implementation uses static dataset rewards (not true RL). True RL with generation will be added in a future update. (choices: cot, engagement, grpo, harmonic_weight, harmonic_weight_anchor, harmonic_weight_wave, joke, preference, reinforce) |
 | `--sampler-mode` | str | `loss` | Dataset sampling weighting mode: 'loss' (upsample high-loss datasets via per-sequence CE), 'tasker' (sample each dataset by its task's learned loss weight from --task-weights; pairs with a 'difficulty' weighter to upsample hard tasks), 'novelty' (bigram novelty via Count-Min Sketch), 'dynamic' (EMA of token counts), 'static' (use weights from DATASET_COLLECTIONS as-is), or 'uniform' (force every dataset to 1.0, ignoring DATASET_COLLECTIONS). (choices: novelty, dynamic, static, loss, tasker, uniform) |
 | `--seq-curriculum` | str | `fixed` | Sequence-length curriculum. 'fixed' rolls the static per-tier chances. 'probe' fits the mix by regressing a held-out probe's improvement onto the arm mixture that produced it, so each length's value is measured in held-out loss. See praxis/data/seq_probe.py. (choices: fixed, probe) |
-| `--train-datasets` | str | `['base']` | Named dataset collections to train on. Space- or comma-separated (e.g. '--train-datasets base phi' or '--train-datasets base,phi'). Available: base, chat, cot, dev, focused, git_history, joke, phi, pile, praxis, print, rl, slimpajama, tools, validation. |
+| `--train-datasets` | str | `['base']` | Named dataset collections to train on. Space- or comma-separated (e.g. '--train-datasets base phi' or '--train-datasets base,phi'). Available: base, chat, cot, dev, focused, git_history, joke, phi, pile, praxis, print, rl, slimpajama, tools, validation, vision. |
 | `--validation-datasets` | str | `['validation']` | Named dataset collections to use for validation. Same format as --train-datasets. |
 
 ### logging

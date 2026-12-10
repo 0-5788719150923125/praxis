@@ -147,6 +147,11 @@ class CoarseToFineEncoder(ByteLatentEncoder):
             f"rounds={self.rounds})"
         )
 
+    def trunk_token_ends(self, patch_lengths):
+        """None: the trunk reads code levels and chunks in its own layout, not
+        one causal stream over the bytes, so there is no place to put an image."""
+        return None
+
     def check_trunk(self, config, trunk: nn.Module) -> None:
         """Refuse a trunk the published layout cannot steer. Called by the
         model once the trunk is built."""

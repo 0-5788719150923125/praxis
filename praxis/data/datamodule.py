@@ -27,8 +27,10 @@ class PraxisDataModule:
         enable_chat_validation: bool = True,
         strict_chat_validation: bool = False,  # Set to True to halt on validation failures
         weighting_mode: str = "novelty",
+        image_size: Optional[int] = None,
     ):
         self.rl_type = rl_type
+        self.image_size = image_size
         self.run_dir = run_dir
         self.data_metrics_log_interval = data_metrics_log_interval
         self.enable_chat_validation = enable_chat_validation
@@ -107,6 +109,7 @@ class PraxisDataModule:
             strict_chat_validation=self.strict_chat_validation,
             weighting_mode=self.weighting_mode,
             governed=governed,
+            image_size=self.image_size,
         )
 
     def train_dataloader(self):

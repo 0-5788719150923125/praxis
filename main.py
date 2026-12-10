@@ -39,6 +39,7 @@ from praxis.utils import (
     show_launch_animation,
     update_license_timestamp,
 )
+from praxis.vision import vision_image_size
 
 
 def main():
@@ -137,6 +138,7 @@ def main():
         strict_chat_validation=False,  # Warning mode (skip invalid docs)
         weighting_mode=cfg.sampler_mode,
         seq_curriculum=cfg.seq_curriculum,
+        image_size=vision_image_size(bundle.model),
     )
 
     warmup_steps = config.warmup_steps or bundle.hparams["target_batch_size"] * 4

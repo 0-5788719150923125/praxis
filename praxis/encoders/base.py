@@ -118,6 +118,14 @@ class BaseEncoder(nn.Module, ABC):
         """Factor to scale the user-supplied sequence length by (8 for byte)."""
         return 1
 
+    def trunk_token_ends(self, patch_lengths: Optional[torch.Tensor]):
+        """``[B, P]``: the index of the last input token each trunk position has
+        read, or None when the trunk is not one causal stream over the input.
+
+        Vision reads it to decide which positions may see an image placed at a
+        token offset (``praxis/vision/module.py``); None refuses vision."""
+        return None
+
     def consume_pending_losses(self) -> Dict[str, torch.Tensor]:
         """Pop side-channel losses registered during the last decode()."""
         return {}

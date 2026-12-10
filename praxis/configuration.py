@@ -86,6 +86,12 @@ class PraxisConfig(PretrainedConfig):
         # Keys and values from a learned mix of several hidden states
         # (praxis/attention/source_mixing.py). "none" = each layer's own input.
         kv_mixing: str = "none",
+        # Image conditioning (praxis/vision). "none" = text only. The sizes are
+        # flags of their own: the image side, the patch side, the encoder depth.
+        vision_type: str = "none",
+        image_size: int = 128,
+        image_patch_size: int = 16,
+        vision_depth: int = 4,
         # Non-autoregressive training. When set, the model is bidirectional
         # (``causal`` stays False), labels are unshifted, and generation is
         # iterative refinement. Incompatible with MTP, speculative decode and

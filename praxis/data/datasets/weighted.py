@@ -32,6 +32,7 @@ class WeightedIterableDataset(IterableDataset):
         strict_chat_validation: bool = False,
         weighting_mode: str = "novelty",
         governed: bool = False,
+        image_size: Optional[int] = None,
     ):
         # Always use the new message queue system
         self.data_manager = InterleaveDataManager(
@@ -48,6 +49,9 @@ class WeightedIterableDataset(IterableDataset):
         )
 
         self.batch_size = batch_size
+        # Side the documents' images are decoded to, here in the loader worker;
+        # None (a run without vision) drops them.
+        self.image_size = image_size
         self.sequence_multiplier_tiers = tuple(sequence_multiplier_tiers)
         # Only the TRAINING loader follows the batch governor's plan. The
         # validation loader must keep a fixed shape - a val loss measured at a
@@ -107,6 +111,7 @@ class WeightedIterableDataset(IterableDataset):
             pair_ids = result.get("pair_ids")
             doc_keys = result.get("doc_keys")
             row_continues = result.get("row_continues")
+            row_images = result.get("images")
 
             # Stack batch tensors
             batch_tensor = torch.stack(batch)
@@ -140,6 +145,13 @@ class WeightedIterableDataset(IterableDataset):
                 extras["pair_ids"] = pair_ids_tensor
             if row_continues_tensor is not None:
                 extras["row_continues"] = row_continues_tensor
+            # Images, decoded and laid out per row (praxis/vision/images.py).
+            if self.image_size and row_images and any(row_images):
+                from praxis.vision.images import stack_row_images
+
+                stacked = stack_row_images(row_images, self.image_size)
+                if stacked is not None:
+                    extras["images"], extras["image_offsets"] = stacked
             # Only when some document asked to be scored: the trainer computes
             # per-token outcomes whenever the channel is present.
             if doc_keys:

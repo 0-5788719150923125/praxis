@@ -396,7 +396,7 @@ export function createSettingsModalContainer() {
  * @param {boolean} isLast - Whether this is the last message
  * @returns {string} HTML string
  */
-export function createMessage({ role, content, caption, tools, jokeScore, score = 0, streaming = false }, isDarkMode, isLast = false) {
+export function createMessage({ role, content, images, caption, tools, jokeScore, score = 0, streaming = false }, isDarkMode, isLast = false) {
     const headerText = isDarkMode
         ? (role === 'user' ? 'Me' : 'You')
         : (role === 'user' ? 'You' : 'Me');
@@ -406,6 +406,14 @@ export function createMessage({ role, content, caption, tools, jokeScore, score 
     // re-roll yet, and the request is still in flight.
     const rerollButton = (role === 'assistant' && isLast && !streaming)
         ? '<button class="reroll-button" id="reroll-button">🔄 Reroll</button>'
+        : '';
+
+    // Pasted images, above the text they were sent with. Each is a data URL the
+    // client made itself (images.js), never a server-supplied address.
+    const imagesHtml = (images && images.length)
+        ? `<div class="message-images">${images.map((src, i) =>
+              `<img class="message-image" src="${escapeHtml(src)}" alt="Attached image ${i + 1}">`
+          ).join('')}</div>`
         : '';
 
     // Optional muted footnote (e.g. the Print reward shown alongside an answer).
@@ -447,6 +455,7 @@ export function createMessage({ role, content, caption, tools, jokeScore, score 
         <div class="message ${role}${streaming ? ' streaming' : ''}">
             ${rerollButton}
             <div class="message-header">${headerText}</div>
+            ${imagesHtml}
             <div class="message-content">${escapeHtml(content)}</div>
             ${toolsHtml}
             ${captionHtml}

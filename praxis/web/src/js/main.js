@@ -8,6 +8,7 @@ import { state, CONSTANTS, DEFAULT_SYSTEM_PROMPT } from './state.js';
 import { render, renderAppStructure, updateInputContainerStyling, renderPrintButton, renderKbResults } from './render.js';
 import { sendMessage, kbSearch, testApiConnection, printAsk, printRespond, printEnergy, loopGenerate } from './api.js';
 import { streamingTurn } from './chatstream.js';
+import { handleImagePaste, takePendingImages } from './images.js';
 import { connectRealtime, setupLiveReload, renderCurrentMetrics } from './websocket.js';
 import { kbSlideWindow, setupKbPrefetch } from './kbcache.js';
 import { loadSpec, loadAgents, loadResearchMetrics } from './tabs.js';
@@ -498,6 +499,7 @@ function setupEventListeners() {
         messageInput.addEventListener('blur', handleInputBlur);
         messageInput.addEventListener('click', handleInputClick);
         messageInput.addEventListener('select', handleInputSelect);
+        messageInput.addEventListener('paste', handleImagePaste);
     }
 
     // Recover the placeholder on every path that can strand the box holding a
@@ -912,7 +914,8 @@ async function sendUserMessage() {
         ? fullValue.slice(inputPrefix().length).trim()
         : fullValue.trim();
 
-    if (!content) return;
+    // An image alone is a message too.
+    if (!content && !state.pendingImages.length) return;
 
     // Print flow: in Print mode with a model-led question awaiting an answer,
     // this message IS the answer - score it instead of generating. The pending
@@ -927,8 +930,9 @@ async function sendUserMessage() {
         return;
     }
 
-    // Add user message to state
-    state.messages.push({ role: 'user', content });
+    // Add user message to state, with any pasted images.
+    const images = takePendingImages();
+    state.messages.push(images.length ? { role: 'user', content, images } : { role: 'user', content });
 
     // Clear input without showing placeholder (let blur handler do that if needed)
     input.value = inputPrefix();

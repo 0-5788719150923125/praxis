@@ -64,6 +64,13 @@ The bot will then respond to:
 - 67% chance to send a regular message in the channel
 - Long responses are automatically split at Discord's 2000 character limit
 
+## Images
+
+When the run has a vision module (`--vision-type`, see `docs/vision.md`), image
+attachments in the channel history are read along with the text: the newest 4
+from people other than the bot, up to 16 MiB each. They reach the model the same
+way an image pasted into the web chat does. A text-only run ignores attachments.
+
 ## Security Note
 
 The bot token provides full access to your Discord bot account. Keep it secure and never commit it to version control.

@@ -15,7 +15,7 @@ Holds the model, optimizer and scheduler, and defines the training and validatio
 ``praxis.trainers.trainer.Trainer`` runs the loop and calls the ``on_*`` hooks here
 after the callbacks' hooks of the same name.
 
-Source: [praxis/trainers/backpropagation.py:30](../praxis/trainers/backpropagation.py#L30)
+Source: [praxis/trainers/backpropagation.py:31](../praxis/trainers/backpropagation.py#L31)
 
 ## `mono_forward`
 

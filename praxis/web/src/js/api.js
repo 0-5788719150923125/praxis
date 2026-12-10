@@ -39,9 +39,15 @@ export async function sendMessage(messages, opts = {}) {
         : [];
 
     const payload = {
+        // A turn with pasted images goes as OpenAI-style content parts.
         messages: [...preamble, ...messages].map(m => ({
             role: m.role,
-            content: m.content
+            content: m.images && m.images.length
+                ? [
+                    { type: 'text', text: m.content },
+                    ...m.images.map(url => ({ type: 'image_url', image_url: { url } }))
+                ]
+                : m.content
         })),
         // Sent as the server's own `key=value` list so ONE parser decides what
         // these mean. An empty box sends nothing and the run's defaults stand.

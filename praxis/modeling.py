@@ -95,6 +95,19 @@ class PraxisModel(PreTrainedModel):
         # they cannot steer, now that it exists.
         if self.encoder and hasattr(self.encoder, "check_trunk"):
             self.encoder.check_trunk(config, self.decoder)
+        # Image conditioning, fused into the decoder's input (praxis/vision).
+        self.vision = registry.lookup(
+            "vision", getattr(config, "vision_type", None) or "none"
+        )(config)
+        if self.vision is not None and self.encoder:
+            probe = torch.ones(1, 1, dtype=torch.long)
+            if self.encoder.trunk_token_ends(probe) is None:
+                raise ValueError(
+                    f"--vision-type needs to know which input tokens each trunk "
+                    f"position has read, and encoder {config.encoder_type!r} "
+                    "does not say (its trunk is not one causal stream over the "
+                    "input)."
+                )
 
     @property
     def default_sampling_temperature(self):
@@ -127,6 +140,8 @@ class PraxisModel(PreTrainedModel):
         labels: Optional[torch.LongTensor] = None,
         block_ids: Optional[torch.LongTensor] = None,
         row_continues: Optional[torch.Tensor] = None,
+        images: Optional[torch.Tensor] = None,
+        image_offsets: Optional[torch.LongTensor] = None,
     ) -> Union[Tuple, BaseModelOutputWithPast]:
 
         losses = LossContainer()
@@ -169,6 +184,22 @@ class PraxisModel(PreTrainedModel):
             else:
                 inputs = self.embeds(input_ids)
             local_decoder_tokens = None
+
+        if self.vision is not None:
+            if self.encoder:
+                token_ends = self.encoder.trunk_token_ends(patch_lengths)
+            else:
+                start = (
+                    past_key_values.past_length()
+                    if isinstance(past_key_values, PraxisCache)
+                    else 0
+                )
+                token_ends = torch.arange(
+                    start, start + inputs.size(1), device=inputs.device
+                ).expand(inputs.size(0), -1)
+            inputs = self.vision(
+                inputs, token_ends, token_block_ids, images, image_offsets, losses
+            )
 
         # Suppress halting metric recording while the encoder is in its codec
         # "preflight" stage: the decoder runs, but its loop count isn't yet a
@@ -550,6 +581,8 @@ class PraxisForCausalLM(PraxisModel, CausalObjectiveMixin, GenerationMixin):
         block_ids: Optional[torch.LongTensor] = None,
         pair_ids: Optional[torch.LongTensor] = None,
         row_continues: Optional[torch.Tensor] = None,
+        images: Optional[torch.Tensor] = None,
+        image_offsets: Optional[torch.LongTensor] = None,
     ) -> Union[Tuple, CausalLMOutputWithPast]:
 
         # Unconditionally, before anything runs: regularizers that collect state
@@ -643,6 +676,8 @@ class PraxisForCausalLM(PraxisModel, CausalObjectiveMixin, GenerationMixin):
             output_hidden_states=output_hidden_states,
             return_dict=return_dict,
             labels=labels,
+            images=images,
+            image_offsets=image_offsets,
         )
 
         # Under cut-CE training, full logits are never materialized; the loss

@@ -42,6 +42,8 @@ CSP_DIRECTIVES = {
     ],
     "style-src": ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
     "font-src": ["'self'", "https://fonts.gstatic.com"],
+    # Pasted chat images are read from a blob: URL and shown as data: URLs.
+    "img-src": ["'self'", "https:", "data:", "blob:"],
     "connect-src": ["'self'", "wss:", "ws:", "https:", "http:"],
 }
 

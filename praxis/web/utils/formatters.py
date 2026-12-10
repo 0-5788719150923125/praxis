@@ -15,6 +15,7 @@ from praxis.inference.reply import (  # noqa: F401  (re-exported)
     extract_assistant_reply,
 )
 from praxis.tokenizers.chat_templates import chat_format_of
+from praxis.vision.images import split_message_images
 
 api_logger = logging.getLogger("praxis.web")
 
@@ -121,6 +122,12 @@ def generate_from_messages(
     if not messages:
         return None
 
+    # Pasted images ride in the messages as content parts. They condition the
+    # whole conversation, so they leave the text and travel beside it; a run
+    # without a vision module refuses them here, before anything is queued.
+    messages, images = split_message_images(messages)
+    pixels = generator.backend.prepare_images(images) if images else None
+
     # The run's standing instructions, if it has any. A caller's own message of
     # that role wins, which is what makes the web app's editable developer
     # prompt an override rather than a second copy.
@@ -178,6 +185,7 @@ def generate_from_messages(
         on_text=on_text,
         on_reset=on_reset,
         on_tool=on_tool,
+        **({"images": pixels} if pixels is not None else {}),
     )
 
     # Keep listening a little PAST the deadline. The deadline stops the decode

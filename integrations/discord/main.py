@@ -18,6 +18,28 @@ from praxis.integrations.base import BaseIntegration, IntegrationSpec
 MAX_NEW_TOKENS = 256
 PROMPT_BUDGET = 1024
 
+# Image attachments, read only when the run has a vision module
+# (--vision-type). The newest MAX_IMAGES from other people's messages are kept;
+# each costs the encoder one pass, not prompt tokens, but every image is
+# visible to the whole prompt, so a long tail of old pictures only dilutes the
+# one being asked about. The byte cap bounds the download, not the model: every
+# image is resized to --image-size anyway.
+MAX_IMAGES = 4
+MAX_IMAGE_BYTES = 16 * 1024 * 1024
+
+# Discord's content_type is sometimes missing or wrong, so this is only a
+# cheap pre-scan; PIL decides after download (readable_image).
+IMAGE_EXTENSIONS = frozenset({".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp"})
+
+
+def _looks_like_image(attachment) -> bool:
+    """Plausibly an image, by content_type or filename."""
+    content_type = (attachment.content_type or "").split(";")[0].strip().lower()
+    if content_type.startswith("image/"):
+        return True
+    filename = (attachment.filename or "").lower()
+    return any(filename.endswith(ext) for ext in IMAGE_EXTENSIONS)
+
 
 class DiscordBot:
     """Manages Discord bot connection and message handling."""
@@ -207,6 +229,8 @@ class DiscordBot:
             {"role": "developer", "content": "chat"},
         ]
 
+        wanted = self._image_attachments(history)
+
         # Add conversation history
         for msg in history:
             if msg.author == self.client.user:
@@ -218,7 +242,11 @@ class DiscordBot:
                 # Remove bot mentions from the content to clean up the prompt
                 if self.client.user:
                     content = content.replace(f"<@{self.client.user.id}>", "").strip()
-                formatted_messages.append({"role": "user", "content": content})
+                turn = {"role": "user", "content": content}
+                images = await self._read_images(msg, wanted)
+                if images:
+                    turn["images"] = images
+                formatted_messages.append(turn)
 
         # Need at least one user message beyond the prompts. Empty string, not
         # None: the caller reads None as "the generator failed" and says so out
@@ -227,6 +255,7 @@ class DiscordBot:
             return ""
 
         formatted_messages = self._fit_to_budget(formatted_messages, PROMPT_BUDGET)
+        formatted_messages = [_with_image_parts(m) for m in formatted_messages]
 
         # Run generation in a thread pool to avoid blocking the event loop
         loop = asyncio.get_event_loop()
@@ -235,6 +264,45 @@ class DiscordBot:
         )
 
         return response
+
+    def _image_attachments(self, history: list) -> set:
+        """Ids of the newest image attachments to read, at most MAX_IMAGES.
+
+        Empty when the run cannot read images, so a text-only model never
+        downloads them. The bot's own attachments are skipped: an image belongs
+        to the user turn that asked about it."""
+        backend = getattr(self.generator, "backend", None)
+        if not getattr(backend, "reads_images", False):
+            return set()
+        wanted = set()
+        for msg in reversed(history):
+            if msg.author == self.client.user:
+                continue
+            for attachment in msg.attachments:
+                if len(wanted) >= MAX_IMAGES:
+                    return wanted
+                if _looks_like_image(attachment) and attachment.size <= MAX_IMAGE_BYTES:
+                    wanted.add(attachment.id)
+        return wanted
+
+    async def _read_images(self, msg, wanted: set) -> list:
+        """Encoded bytes of ``msg``'s wanted attachments that PIL can read."""
+        from praxis.vision.images import readable_image
+
+        images = []
+        for attachment in msg.attachments:
+            if attachment.id not in wanted:
+                continue
+            try:
+                data = await attachment.read()
+            except Exception as e:
+                print(f"Discord: could not fetch {attachment.filename}: {e}")
+                continue
+            if readable_image(data):
+                images.append(data)
+            else:
+                print(f"Discord: {attachment.filename} is not a readable image")
+        return images
 
     def _fit_to_budget(self, messages: list, budget: int) -> list:
         """Drop the OLDEST history turns until the prompt fits ``budget``.
@@ -255,8 +323,11 @@ class DiscordBot:
         header, turns = messages[:2], messages[2:]
         while len(turns) > 1:
             try:
+                # Images cost no prompt tokens (praxis/vision reads them
+                # beside the sequence), so only the text is measured.
+                text = [{"role": m["role"], "content": m["content"]} for m in turns]
                 rendered = self.tokenizer.apply_chat_template(
-                    header + turns, tokenize=False, add_generation_prompt=True
+                    header + text, tokenize=False, add_generation_prompt=True
                 )
                 if len(self.tokenizer.encode(rendered)) <= budget:
                     break
@@ -309,6 +380,22 @@ class DiscordBot:
                 pass
 
         print("Discord bot disconnected")
+
+
+def _with_image_parts(message: dict) -> dict:
+    """A turn holding ``images`` as OpenAI content parts, the form
+    ``generate_from_messages`` reads from the web chat too."""
+    images = message.get("images")
+    if not images:
+        return message
+    from praxis.vision.images import encode_data_url
+
+    parts = [{"type": "text", "text": message["content"]}]
+    parts += [
+        {"type": "image_url", "image_url": {"url": encode_data_url(data)}}
+        for data in images
+    ]
+    return {"role": message["role"], "content": parts}
 
 
 # Global bot instance

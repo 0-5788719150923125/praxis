@@ -239,6 +239,14 @@ def build_training_callbacks(
 
         callbacks.append(RLCTLandscapeCallback())
 
+    # Do the answers depend on their own images? Swaps images between
+    # documents every few steps and stashes the bits lost on the vision module,
+    # where DynamicsLoggerCallback drains it. Only for a model with vision.
+    if getattr(getattr(model, "_orig_mod", model), "vision", None) is not None:
+        from praxis.callbacks import VisionProbeCallback
+
+        callbacks.append(VisionProbeCallback())
+
     # Living research paper: regenerate inputs + recompile research/main.pdf on
     # the checkpoint cadence, in a background thread. Off with --no-paper.
     if not getattr(cfg, "no_paper", False) and not getattr(

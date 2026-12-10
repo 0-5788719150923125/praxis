@@ -82,7 +82,7 @@ Every dimension is derived from ``config`` unless explicitly overridden, so the 
 fits whatever model it is dropped into (see the two invariants on
 ``BANK_WIDTH_MULTIPLE`` and ...
 
-Source: [praxis/dense/peer.py:112](../praxis/dense/peer.py#L112)
+Source: [praxis/dense/peer.py:117](../praxis/dense/peer.py#L117)
 
 Presets:
 - `peer` - class defaults

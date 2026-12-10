@@ -138,6 +138,10 @@ class DynamicsLoggerCallback(Callback):
             # energy loss). Encoders opt in via training_metrics().
             dynamics.update(self._extract_encoder_dynamics(model))
 
+            # Vision: the fusion gate, attention on images, the encoder's own
+            # loss and the image-gain probe. Empty without --vision-type.
+            dynamics.update(self._extract_vision_dynamics(model))
+
             # Every registered objective's own diagnostics, criterion and
             # regularizers alike (HALO: gamma, shell radius, abstain rate;
             # isotropy: the representation probes). Each opts in via
@@ -387,6 +391,18 @@ class DynamicsLoggerCallback(Callback):
             return encoder.training_metrics()
         except Exception as e:
             _report("encoder.training_metrics()", e)
+            return {}
+
+    def _extract_vision_dynamics(self, model) -> dict:
+        """The vision module's own readings (praxis/vision/module.py)."""
+        core = getattr(model, "_orig_mod", model)
+        vision = getattr(core, "vision", None)
+        if vision is None:
+            return {}
+        try:
+            return vision.training_metrics()
+        except Exception as e:
+            _report("vision.training_metrics()", e)
             return {}
 
     def _extract_seq_curriculum_dynamics(self) -> dict:

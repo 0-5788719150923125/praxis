@@ -48,6 +48,9 @@ class GenerationRequest:
     on_text: Optional[Callable[[str], None]] = None
     on_reset: Optional[Callable[[], None]] = None
     on_tool: Optional[Callable[[str], None]] = None
+    # Images the whole generation reads, as the backend's prepare_images made
+    # them (praxis/vision). None = text only.
+    images: Optional[Any] = None
 
 
 class GenerationResult(str):

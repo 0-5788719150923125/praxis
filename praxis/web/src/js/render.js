@@ -4,6 +4,7 @@
  * Pure functional rendering - state goes in, DOM comes out
  */
 
+import { renderPendingImages } from './images.js';
 import { state, CONSTANTS, DEFAULT_SYSTEM_PROMPT } from './state.js';
 import {
     createMessage,
@@ -47,6 +48,7 @@ export function render() {
     renderModal();
     renderSystemPrompt();
     renderNotifications();
+    renderPendingImages();
 }
 
 /**
@@ -340,6 +342,7 @@ function messageStructure(msg, isLast) {
         // runtime caps recursive calls), so this costs a rebuild per tool call
         // rather than the per-delta rebuild the text path exists to avoid.
         msg.caption ?? '',
+        `images:${(msg.images || []).length}`,
         (msg.tools || []).map((t) => `${t.name}:${t.count}`).join(','),
         msg.jokeScore ? `score:${msg.score ?? 0}` : '',
     ].join('');

@@ -16,6 +16,7 @@ at each one:
   params, and resume.
 """
 
+import contextlib
 import logging
 import time
 import uuid
@@ -213,6 +214,7 @@ class Generator:
         on_text=None,
         on_reset=None,
         on_tool=None,
+        images=None,
     ) -> str:
         """
         Submit a generation request and return a request ID.
@@ -240,6 +242,9 @@ class Generator:
                 runtime executes. Same thread caveat as ``on_text``; unlike it,
                 this is not recoverable from the final result, because the
                 reply extractor strips the tool exchange entirely.
+            images: Images every forward of this generation reads, from
+                ``backend.prepare_images``. The backend refuses them when the
+                model has no vision module.
 
         Returns:
             Request ID string
@@ -253,6 +258,7 @@ class Generator:
             on_text=on_text,
             on_reset=on_reset,
             on_tool=on_tool,
+            images=images,
         )
         # Synchronous backends (no training loop to drain the queue) run now;
         # the queued path defers the work to fulfill_requests.
@@ -446,7 +452,13 @@ class Generator:
             else None
         )
 
-        with self.backend.eval_mode():
+        # Images scope the whole turn, every halt-and-resume decode in it.
+        images = (
+            self.backend.image_context(request.images)
+            if request.images is not None
+            else contextlib.nullcontext()
+        )
+        with self.backend.eval_mode(), images:
             while True:
                 # The caller's patience, enforced where it costs something.
                 # The real bound is INSIDE the decode: the deadline goes to

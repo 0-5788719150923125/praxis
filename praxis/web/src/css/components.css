@@ -351,6 +351,21 @@
     letter-spacing: 0.02em;
 }
 
+/* Images sent with a user turn, above its text. */
+.message-images {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+    margin: 0.25rem 0 0.375rem;
+}
+
+.message-image {
+    max-height: 10rem;
+    max-width: 100%;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-small);
+}
+
 /* Tools the runtime ran while writing a turn - a row of small labels along
    the bottom of the bubble, the way reactions sit under a chat message. Name
    and count only; the call and its result never reach the client. */

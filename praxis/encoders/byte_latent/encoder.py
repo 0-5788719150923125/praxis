@@ -294,6 +294,13 @@ class ByteLatentEncoder(BaseEncoder):
         """
         return 8
 
+    def trunk_token_ends(self, patch_lengths: Optional[torch.Tensor]):
+        """A patch has read every byte up to its last; the BOE prefix is not
+        input. Patches never span documents (the patcher cuts at block ids)."""
+        if patch_lengths is None:
+            return None
+        return patch_lengths.cumsum(dim=-1) - 1 - self.nb_boe
+
     def encode(
         self,
         input_ids: torch.Tensor,

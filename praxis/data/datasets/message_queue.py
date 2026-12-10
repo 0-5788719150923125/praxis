@@ -83,6 +83,11 @@ class MessageQueueManager:
                         across two: it waits for the next row and later
                         documents fill the gap, because a document cut in
                         half can't be scored.
+        images:         per row, ``(offset, encoded bytes)`` for each image a
+                        document in it carries (``document["images"]``),
+                        placed at the document's first token. The tail of a
+                        document cut across rows takes its images along, at
+                        offset 0 of the next row.
     """
 
     def __init__(
@@ -122,6 +127,7 @@ class MessageQueueManager:
         self._carry_pair_ids: Optional[torch.Tensor] = None
         self._carry_doc_keys: Optional[torch.Tensor] = None
         self._carry_metadata: List[Dict] = []
+        self._carry_images: List[bytes] = []
         # Keyed documents waiting for a row with room for all of them.
         self._held_whole: deque = deque()
 
@@ -151,7 +157,10 @@ class MessageQueueManager:
         if not messages:
             return
 
-        self.message_queue.append({"messages": messages, "metadata": metadata})
+        doc = {"messages": messages, "metadata": metadata}
+        if document_data.get("images"):
+            doc["images"] = list(document_data["images"])
+        self.message_queue.append(doc)
 
     def encode(
         self, document_data: Dict[str, Any], omit_leading_bos: bool = False
@@ -433,6 +442,7 @@ class MessageQueueManager:
         block_id_seqs: List[torch.Tensor] = []
         pair_id_seqs: List[torch.Tensor] = []
         doc_key_seqs: List[torch.Tensor] = []
+        row_images: List[List[Tuple[int, bytes]]] = []
         batch_metadata: List[Dict] = []
         # Per-row flag: this row opens by draining the previous row's carryover,
         # i.e. it CONTINUES the document the previous row was cut off in the
@@ -451,6 +461,7 @@ class MessageQueueManager:
             seq_pair_parts: List[torch.Tensor] = []
             seq_key_parts: List[torch.Tensor] = []
             seq_meta: List[Dict] = []
+            seq_images: List[Tuple[int, bytes]] = []
             seq_len = 0
             # Block ids are per-SEQUENCE and 1-based, matching
             # praxis.utils.create_block_ids: a block never spans two rows.
@@ -474,6 +485,7 @@ class MessageQueueManager:
                     torch.full(self._carry_tokens.shape, 1, dtype=torch.long)
                 )
                 seq_meta.extend(self._carry_metadata)
+                seq_images.extend((0, image) for image in self._carry_images)
                 seq_len += len(self._carry_tokens)
                 self._carry_tokens = None
                 self._carry_task_ids = None
@@ -481,6 +493,7 @@ class MessageQueueManager:
                 self._carry_pair_ids = None
                 self._carry_doc_keys = None
                 self._carry_metadata = []
+                self._carry_images = []
                 first_doc_in_seq = False
             else:
                 first_doc_in_seq = True
@@ -560,6 +573,8 @@ class MessageQueueManager:
                 )
 
                 remaining = effective_block_size - seq_len
+                doc_images = doc.get("images") or []
+                seq_images.extend((seq_len, image) for image in doc_images)
                 if len(doc_tokens) <= remaining:
                     seq_parts.append(doc_tokens)
                     seq_task_parts.append(doc_task)
@@ -593,6 +608,7 @@ class MessageQueueManager:
                     self._carry_pair_ids = doc_pair[remaining:]
                     self._carry_doc_keys = doc_key[remaining:]
                     self._carry_metadata = [doc["metadata"]] * len(overflow_tokens)
+                    self._carry_images = list(doc_images)
                     break
 
             self._held_whole.extendleft(reversed(held_this_row))
@@ -628,6 +644,9 @@ class MessageQueueManager:
             block_id_seqs.append(block_seq)
             pair_id_seqs.append(pair_seq)
             doc_key_seqs.append(key_seq)
+            row_images.append(
+                [(o, image) for o, image in seq_images if o < effective_block_size]
+            )
             batch_metadata.append(seq_meta[0] if seq_meta else {})
 
         return {
@@ -638,6 +657,7 @@ class MessageQueueManager:
             "pair_ids": pair_id_seqs,
             "doc_keys": doc_key_seqs,
             "row_continues": row_continues,
+            "images": row_images,
             "metadata": batch_metadata,
         }
 

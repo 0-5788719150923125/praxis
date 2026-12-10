@@ -3,9 +3,15 @@
 
 How the ``values`` of an activation combine at the gate. Declared as ``{type: <one of these>, values: [<activations>]}``. ``single`` is not a mixture at all - it is the ordinary one-activation case, written in the same shape so that every config has one shape.
 
-Namespace: ``registry.namespace("activation_types")``, declared in ``praxis.activations`` (5 entries)
+Namespace: ``registry.namespace("activation_types")``, declared in ``praxis.activations`` (6 entries)
 
 Selected with ``--activation-type`` (default: ``mish``).
+
+## `loop_history`
+
+The one activation in `values`, with each unit's pre-activation shifted by a learned
+weight on its move since the previous loop of a recurrent solve (zero at init). Plain
+`single` wherever nothing loops.
 
 ## `mix`
 

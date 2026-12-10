@@ -501,6 +501,8 @@ class BackpropagationTrainer(torch.nn.Module):
             block_ids = batch.get("block_ids", None)
             pair_ids = batch.get("pair_ids", None)
             row_continues = batch.get("row_continues", None)
+            images = batch.get("images", None)
+            image_offsets = batch.get("image_offsets", None)
 
             # Log interesting batch events (only for generation batches to avoid spam)
             if batch.get("needs_generation", False):
@@ -536,6 +538,8 @@ class BackpropagationTrainer(torch.nn.Module):
             block_ids = None
             pair_ids = None
             row_continues = None
+            images = None
+            image_offsets = None
 
         return (
             {
@@ -547,6 +551,8 @@ class BackpropagationTrainer(torch.nn.Module):
                 "block_ids": block_ids,
                 "pair_ids": pair_ids,
                 "row_continues": row_continues,
+                "images": images,
+                "image_offsets": image_offsets,
             },
             False,
         )

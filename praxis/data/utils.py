@@ -44,6 +44,7 @@ def get_datamodules(
     weighting_mode: str = "novelty",
     seq_curriculum: str = "fixed",
     *args,
+    image_size: Optional[int] = None,
 ):
     """Create and configure data modules for training and validation.
 
@@ -56,6 +57,8 @@ def get_datamodules(
         data_path: Ad-hoc directory paths (from --data-path) to append
         rl_type: Type of reinforcement learning to use
         *args: Additional arguments
+        image_size: Side the documents' images are decoded to; None (no vision
+            module) drops them
 
     Returns:
         PraxisDataModule configured with train and validation datasets
@@ -212,6 +215,7 @@ def get_datamodules(
         enable_chat_validation=enable_chat_validation,
         strict_chat_validation=strict_chat_validation,
         weighting_mode=weighting_mode,
+        image_size=image_size,
     )
 
     return train_dataloader

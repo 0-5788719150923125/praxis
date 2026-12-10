@@ -25,6 +25,7 @@ from praxis.data.formatters import (
     format_preference_pair,
     format_cot,
     format_instruction,
+    format_image_conversation,
     format_joke,
     format_messages,
     format_personachat,
@@ -50,6 +51,7 @@ FORMAT_HANDLERS = {
     DataFormat.COT: format_cot,
     DataFormat.TOOL_CALLING: format_tool_calling,
     DataFormat.JOKE: format_joke,
+    DataFormat.IMAGE_CONVERSATION: format_image_conversation,
 }
 
 # Backoff between a retired stream's rebuild attempts. Each failure doubles it.
@@ -79,6 +81,9 @@ class HuggingfaceDataset(PraxisSampler):
             else FORMAT_HANDLERS[self.format]
         )
         self.dataset_path = config.get("path", "HuggingFaceFW/fineweb")
+        # A column of images to read as encoded bytes rather than decoded PIL
+        # images: the loader worker decodes them at the run's --image-size.
+        self.image_column = config.get("image_column")
 
         # Store base seed and restart counter
         self.base_seed = seed
@@ -180,6 +185,10 @@ class HuggingfaceDataset(PraxisSampler):
         processes do not train on the same documents N times.
         """
         dataset = self._load_frugal(dataset_args)
+        if self.image_column:
+            from datasets import Image, List
+
+            dataset = dataset.cast_column(self.image_column, List(Image(decode=False)))
         from praxis.trainers.strategy import global_rank, world_size
 
         if world_size() > 1:

@@ -24,4 +24,4 @@ The default decoder. Walks layers one at a time, with the controller picking the
 expert at each step and the halting strategy deciding when to stop. Supports multi-cycle
 "reasoning" passes through the expert pool when ``meta`` contains ``use_reason``.
 
-Source: [praxis/decoders/sequential.py:16](../praxis/decoders/sequential.py#L16)
+Source: [praxis/decoders/sequential.py:17](../praxis/decoders/sequential.py#L17)

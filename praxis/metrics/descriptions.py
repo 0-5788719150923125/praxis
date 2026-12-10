@@ -146,6 +146,13 @@ def _candidates(model: Any) -> Iterable[Dict[str, Any]]:
                 if isinstance(loss_descs, dict):
                     yield loss_descs
 
+    # The vision module's readings (gate, attention on images, its own loss).
+    vision = getattr(model, "vision", None)
+    if vision is not None:
+        descs = getattr(type(vision), "metric_descriptions", None)
+        if isinstance(descs, dict):
+            yield descs
+
     # Every registered objective (the criterion, the regularizers, the terms
     # other modules compute) declares chart/snapshot hints as a class attr.
     criterion = getattr(model, "criterion", None)

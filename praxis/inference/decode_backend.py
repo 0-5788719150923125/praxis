@@ -59,6 +59,26 @@ class DecodeBackend(ABC):
         """Scope generation in inference mode. Default is a no-op."""
         yield
 
+    @property
+    def reads_images(self) -> bool:
+        """Whether :meth:`prepare_images` accepts images rather than refusing."""
+        return False
+
+    def prepare_images(self, images) -> Any:
+        """Encoded images, made ready for :meth:`image_context`. A backend
+        without a vision module refuses them."""
+        raise ValueError(
+            "This run has no vision module, so it cannot read images "
+            "(start one with --vision-type)."
+        )
+
+    @contextlib.contextmanager
+    def image_context(self, pixels):
+        """Scope a generation's images. Default: none allowed."""
+        if pixels is not None:
+            self.prepare_images([pixels])
+        yield
+
     def warmup(self) -> None:
         """Pay any one-time decode setup now, before a caller is waiting.
 
@@ -176,6 +196,29 @@ class ModelBackend(DecodeBackend):
     @property
     def default_sampling_temperature(self) -> Optional[float]:
         return getattr(self.model, "default_sampling_temperature", None)
+
+    @property
+    def reads_images(self) -> bool:
+        return getattr(self.model, "vision", None) is not None
+
+    def prepare_images(self, images):
+        vision = getattr(self.model, "vision", None)
+        if vision is None:
+            return super().prepare_images(images)
+        return vision.prepare(images)
+
+    @contextlib.contextmanager
+    def image_context(self, pixels):
+        """Every forward of the generation reads ``pixels`` (praxis/vision)."""
+        vision = getattr(self.model, "vision", None)
+        if pixels is None:
+            yield
+        elif vision is None:
+            with super().image_context(pixels):
+                yield
+        else:
+            with vision.conditioned(pixels):
+                yield
 
     @property
     def max_positions(self) -> Optional[int]:

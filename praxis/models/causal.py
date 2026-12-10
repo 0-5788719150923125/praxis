@@ -56,8 +56,15 @@ class ForeignCausalLM(ForeignModel, CausalObjectiveMixin):
         pair_ids: Optional[torch.LongTensor] = None,
         row_continues: Optional[torch.Tensor] = None,
         current_state: Optional[torch.LongTensor] = None,
+        images: Optional[torch.Tensor] = None,
+        image_offsets: Optional[torch.LongTensor] = None,
         **kwargs,
     ) -> Union[Tuple, CausalLMOutputWithPast]:
+        if images is not None:
+            raise ValueError(
+                "Foreign models carry no Praxis vision module; images cannot be "
+                "read here (--vision-type is for Praxis models)."
+            )
         # Regularizers that collect state during the forward drop whatever the
         # last one left behind, before anything runs.
         self.criterion.reset()

@@ -20,6 +20,7 @@ FORMAT_TO_TASK = {
     DataFormat.COT: TaskType.REASONING,
     DataFormat.RL: TaskType.RL,
     DataFormat.JOKE: TaskType.JOKE,
+    DataFormat.IMAGE_CONVERSATION: TaskType.CONVERSATION,
     # Sampler-level default only; the formatter overrides per document with
     # PREF_CHOSEN / PREF_REJECTED depending on which side of the pair it drew.
     DataFormat.PREFERENCE_PAIR: TaskType.PREF_CHOSEN,
@@ -156,6 +157,14 @@ DATASET_COLLECTIONS = dict(
     # The repo's own git history as a self-lineage signal (next/self_lineage.md).
     git_history={
         "git-history": DEFAULT_WEIGHT,
+    },
+    # Image conversations, for a run with --vision-type. Small subsets of the
+    # Cauldron whose answers a 128-pixel image can support: synthetic scenes
+    # (CLEVR), spatial yes/no (VSR) and one-word photo answers (COCO-QA).
+    vision={
+        "cauldron-clevr": DEFAULT_WEIGHT,
+        "cauldron-vsr": DEFAULT_WEIGHT,
+        "cauldron-cocoqa": DEFAULT_WEIGHT,
     },
     # This repo's own source, alone. `base` and `focused` already carry it
     # alongside their web corpora; this is the collection for a run that wants
@@ -359,6 +368,21 @@ DATASETS = {
         streaming=True,
         trust_remote_code=False,
     ),
+    # The Cauldron (HuggingFaceM4/the_cauldron, arXiv:2405.02246): 50 vision-
+    # language sets in one schema, images then user/assistant turns. Each
+    # subset is its own entry; `image_column` streams that column undecoded,
+    # so images reach the loader worker as their original encoded bytes.
+    **{
+        f"cauldron-{name}": dict(
+            path="HuggingFaceM4/the_cauldron",
+            name=name,
+            split="train",
+            keys=["images", "texts"],
+            image_column="images",
+            format=DataFormat.IMAGE_CONVERSATION,
+        )
+        for name in ("clevr", "vsr", "cocoqa", "scienceqa", "vqav2", "textcaps")
+    },
     "synthetic-tool-calling": dict(
         type="synthetic-tool-calling",
         task_type=TaskType.TOOL_CALL,

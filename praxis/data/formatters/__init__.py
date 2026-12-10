@@ -19,6 +19,7 @@ from praxis.data.formatters.conversation import (
 )
 from praxis.data.formatters.cot import COT_TAGS, format_cot
 from praxis.data.formatters.files import format_file_as_messages
+from praxis.data.formatters.image import format_image_conversation
 from praxis.data.formatters.instruction import format_instruction
 from praxis.data.formatters.joke import format_joke
 from praxis.data.formatters.persona import format_personachat
@@ -52,6 +53,7 @@ __all__ = [
     "format_cot",
     "format_tool_calling",
     "format_file_as_messages",
+    "format_image_conversation",
     # Utilities
     "create_person_mapping",
     "replace_person_references",
