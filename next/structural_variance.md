@@ -352,7 +352,7 @@ Landed 2026-08-17, ahead of any of the above:
   training-set resamples). This was a genuine ambiguity: under the classical
   reading, a model that responds *more* to its input has *lower bias*, so a
   reader applying the wrong definition reads Section 2 backwards.
-- `praxis/pillars/framing/manifold-which-variance.yml` - unconditional fragment,
+- `praxis/pillars/framing/manifold-which-variance.md` - unconditional fragment,
   section `manifold`, order 30. Carries the functional-ANOVA grounding, the
   Koopman point/continuous spectrum reading, the line-to-continuum diagnostic,
   and the represent-vs-collapse question stated as a direction with a falsifier.

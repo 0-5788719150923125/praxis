@@ -1,4 +1,4 @@
-"""Paper threads: yaml-document layouts behind --title."""
+"""Paper threads: document layouts behind --title."""
 
 import pytest
 

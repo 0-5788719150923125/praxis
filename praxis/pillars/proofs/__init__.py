@@ -2,8 +2,8 @@
 
 Where a framing makes an argument in prose, a proof states the essential
 piece formally - a lemma or proposition with a short body - and renders inline
-beside the framing that invokes it. Each proof is one YAML file in ``proofs/``
-(keyed by stem); a framing cites its support via ``proofs: [keys]`` and each
+beside the framing that invokes it. Each proof is one document in ``proofs/``
+(keyed by stem; format in :mod:`praxis.pillars.prose`); a framing cites its support via ``proofs: [keys]`` and each
 proof names what it backs via ``supports: [framing-ids]``.
 
 This is not a logical verifier (no LEAN); it is a *consistency* checker - the
@@ -14,23 +14,28 @@ cycles, and every framing claim is either backed or flagged unproven.
 
 A proof file::
 
+    ---
     kind: lemma                 # lemma | proposition | theorem
     supports: [halting-trinary] # framings it backs (must cite it back)
     given: [lemma-foo]          # other proofs it builds on (optional)
-    statement: >                # the claim
-      ...
-    proof: >                    # the argument; amsthm adds the QED box
-      ...
+    ---
+
+    # statement
+
+    The claim ...
+
+    # proof
+
+    The argument; amsthm adds the QED box ...
 """
 
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List
 
-import yaml
+from praxis.pillars.prose import entries, paragraphs, read_document
 
 # Proof definitions live in this package's own directory, beside this file.
 PROOFS_DIR = Path(__file__).parent
@@ -39,7 +44,7 @@ KINDS = ("lemma", "proposition", "theorem")
 
 @dataclass(frozen=True)
 class Proof:
-    """One formal claim, loaded from a proofs/*.yml file."""
+    """One formal claim, loaded from a proofs/*.md file."""
 
     id: str
     kind: str
@@ -49,24 +54,22 @@ class Proof:
     given: List[str] = field(default_factory=list)
 
 
-def _norm(text: str) -> str:
-    """Folded-scalar prose -> TeX paragraphs (newline runs become breaks)."""
-    return re.sub(r"\n+", "\n\n", (text or "").strip())
-
-
 def _load_proof(path: Path) -> Proof:
-    raw = yaml.safe_load(path.read_text()) or {}
-    for key in ("statement", "proof", "supports"):
-        if key not in raw:
-            raise ValueError(f"{path.name}: proof must define '{key}'")
+    raw, body = read_document(path)
+    prose = entries(body)
+    if "supports" not in raw:
+        raise ValueError(f"{path.name}: proof must define 'supports'")
+    for key in ("statement", "proof"):
+        if not prose.get(key):
+            raise ValueError(f"{path.name}: proof must have a '# {key}' entry")
     kind = raw.get("kind", "lemma")
     if kind not in KINDS:
         raise ValueError(f"{path.name}: kind must be one of {KINDS}, got '{kind}'")
     return Proof(
         id=path.stem,
         kind=kind,
-        statement=_norm(raw["statement"]),
-        proof=_norm(raw["proof"]),
+        statement=paragraphs(prose["statement"]),
+        proof=paragraphs(prose["proof"]),
         supports=list(raw.get("supports") or []),
         given=list(raw.get("given") or []),
     )
@@ -74,7 +77,7 @@ def _load_proof(path: Path) -> Proof:
 
 def load_proofs() -> Dict[str, Proof]:
     """All proofs from ``proofs/``, keyed by id (filename stem)."""
-    return {p.stem: _load_proof(p) for p in sorted(PROOFS_DIR.glob("*.yml"))}
+    return {p.stem: _load_proof(p) for p in sorted(PROOFS_DIR.glob("*.md"))}
 
 
 PROOFS: Dict[str, Proof] = load_proofs()

@@ -296,7 +296,7 @@ killed is a paper. Order matters more than presence.
 Small, and it reuses what exists.
 
 1. **`check:` on the proof schema.** Add an optional field to
-   `praxis/pillars/proofs/*.yml`: a dotted path to a callable returning a
+   `praxis/pillars/proofs/*.md`: a dotted path to a callable returning a
    residual. Entries without one render as unchecked in the paper, which is
    honest and is its own forcing function.
 2. **A `properties` namespace.** `registry.declare("properties", ...)` with

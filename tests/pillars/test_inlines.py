@@ -91,3 +91,18 @@ def test_the_carriers_sentence_names_what_the_run_builds(monkeypatch):
     field = run(classifier_type="prismatic9", activation_type="gelu", encoding_type="alibi")
     assert "builds the harmonic head's field" in field and "builds neither" not in field
     assert "rotary" not in field and "nonlinearity" not in field
+
+
+def test_every_macro_the_build_may_omit_has_a_fallback():
+    """An inline whose provider has no value, and a section with no active
+    fragment, define nothing: without a fallback in main.tex the paper stops
+    compiling on exactly the runs that have not measured the value yet."""
+    from pathlib import Path
+
+    from praxis.pillars.framing import FRAMING, _section_macro
+
+    main = (Path(__file__).parents[2] / "research" / "main.tex").read_text()
+    macros = {edit.macro for edit in INLINES.values()}
+    macros |= {_section_macro(fragment.section) for fragment in FRAMING.values()}
+    missing = sorted(m for m in macros if f"\\providecommand{{\\{m}}}" not in main)
+    assert not missing, f"no \\providecommand fallback in main.tex for: {missing}"

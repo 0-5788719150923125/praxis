@@ -48,19 +48,19 @@ described a genre, not a mechanism, and would have been read as one.
 family now carries the boundary and the two places where the fitted-signal
 reading and the token reading actually disagree:
 
-- `framing/extrapolation-claim.yml` (always active) - the boundary, plus the
+- `framing/extrapolation-claim.md` (always active) - the boundary, plus the
   two discriminators: **where the error lives** (event-driven sparsity,
   already tested by `harmonic_delta_norm` concentration) and **off the sampled
   interval** (a fitted signal has values where no sample was taken; a token
   sequence does not). Falsifier stated: a read that is accurate inside the
   consumed span and collapses at its edge is a memorized window, and the
   address language should be dropped.
-- `framing/extrapolation-mtp.yml` (any `mtp_type`) - MTP *is* the
+- `framing/extrapolation-mtp.md` (any `mtp_type`) - MTP *is* the
   off-interval query; `mtp_draft_acc_d{k}` is the decay curve. Two honesty
   guards: any AR state carries some information about later positions, so the
   *shape* is the claim and not the height; and the head trains on all $K$
   offsets, so the profile measures interpolation inside the trained window.
-- `framing/extrapolation-serpent-rnn.yml` (`mtp_type: serpent_rnn`) - the
+- `framing/extrapolation-serpent-rnn.md` (`mtp_type: serpent_rnn`) - the
   clean test is a read at $k > K$, and the shared cell is the one bank where
   it is nearly free.
 
@@ -121,14 +121,14 @@ that day; by the rules below a rewrite closes nothing.
   holds for any $K$ coefficients on an orthonormal basis, so it shows the
   harmonic field gives up nothing against another distributed code and does not
   show it is better than one. The conjecture now says so
-  (`conjectures/scaling-slope.yml`, `framing/interference-capacity.yml`): its
+  (`conjectures/scaling-slope.md`, `framing/interference-capacity.md`): its
   content is where training lands between a local code and a distributed one.
   **Closes on:** one budget, harmonic field on against off, coverage slope read
   on tasks of varying combinatorial structure.
 - **"Separate parameters with separate gradients."** True of any network with a
   bias vector. The body now claims the split is *clean*, not that it exists.
   **Closes on:** the line-mass against continuum-mass ratio of
-  `framing/manifold-which-variance.yml`, baseline and delta moving in opposite
+  `framing/manifold-which-variance.md`, baseline and delta moving in opposite
   directions; and the cross-run correlation already listed in entry 2.
 - **The reported run does not build the field.** Section 3.2 is titled "a
   measured instance" while the current run builds neither the field nor a
@@ -142,13 +142,13 @@ that day; by the rules below a rewrite closes nothing.
 From Section 7 on the paper now announces a change of register (argument, not
 research), and two claims there were rebuilt to be defended rather than named:
 
-- **The felt observer** (`framing/coupling-felt-observer.yml`). Claims that a
+- **The felt observer** (`framing/coupling-felt-observer.md`). Claims that a
   *believed* observer changes the believer, and concedes detection of an actual
   unseen watcher. **Soft part:** that the belief spreads past the moments that
   prompt it. **Closes on:** belief about observation varied with the actual
   observation held fixed.
 - **The mind as an entrained open system**
-  (`framing/entrainment-open-system.yml`). Entrainment through ordinary channels
+  (`framing/entrainment-open-system.md`). Entrainment through ordinary channels
   is banked. The brain's field at the scalp, about a billionth of the Earth's,
   is the number any stronger reading has to get past. Nothing beyond the
   ordinary channels is claimed.

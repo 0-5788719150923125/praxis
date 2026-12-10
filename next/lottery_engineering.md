@@ -110,7 +110,7 @@ reason: it is not falsifiable as stated and would cost the paper the credibility
 the fence buys. The grounded kernel - architecture-as-prior is lottery
 engineering, mixture-of-widths is a population of tickets, reachability is set by
 the prior - now lives in the paper as a one-liner in the **standing-conjectures
-registry** (`praxis/pillars/conjectures/lottery-engineering.yml` ->
+registry** (`praxis/pillars/conjectures/lottery-engineering.md` ->
 `\paperConjectures`, the Discussion's collected list), stated as a falsifiable
 bet alongside the scaling-slope and architecture-separation conjectures, not as a
 theory. Its proof is the experiment (reachability across priors; the depth-vs-cost

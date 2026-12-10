@@ -1,7 +1,7 @@
 """Residual VQ in a fixed harmonic coordinate frame.
 
 The bridge the paper's Abstractinator addendum states as conjecture
-(praxis/pillars/framing/harmonic-codec-abstractinator.yml): residual codes
+(praxis/pillars/framing/harmonic-codec-abstractinator.md): residual codes
 read as amplitudes in the harmonic basis. Patch latents are rotated into the
 same standing-wave basis the CALM ``HarmonicCodec`` builds its mix from
 (praxis/encoders/basis.py), RMS-normalized there (spectral energy

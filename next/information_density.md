@@ -4,7 +4,7 @@
 > representation" (`research/body.tex`), the two-strip density figure
 > (`fig:density`, gaussian white/blue blur matching `fig:masks` block style),
 > and a standing conjecture
-> (`praxis/pillars/conjectures/information-density.yml`, order 19). The
+> (`praxis/pillars/conjectures/information-density.md`, order 19). The
 > metric is still open - this note remains the spec for it, **but see
 > [information_geometry.md](information_geometry.md) (2026-07-01): the
 > falsifier as printed reads deviation in norm, and a silent bit flip
@@ -166,7 +166,7 @@ the null stated in Echo Embeddings (Springer et al. 2024): early causal
 vectors cannot see later tokens.
 
 Open: `body.tex` ~328-330, `conjectures.tex` and
-`praxis/pillars/conjectures/information-density.yml` still state the
+`praxis/pillars/conjectures/information-density.md` still state the
 falsifier in deviation/occupancy terms and should be restated in readout
 terms. Also noted while reading: the prismatic6 stem's conditional field
 pooled `hidden_states.mean(dim=-2)` over the WHOLE window (non-causal), so at
@@ -197,7 +197,7 @@ A 240-step smoke shows no margin. Fixed points are ~4x more alike than the
 loop's input, but random pairs are as alike as neighbors. Paper: fragment
 `halting-equilibrium` states this test and its confound. Inline
 `paperEquilibriumReading` splices in the run's numbers. The conjecture
-(`conjectures/information-density.yml`, body.tex ~333) still states the
+(`conjectures/information-density.md`, body.tex ~333) still states the
 deviation falsifier.
 
 ## 2026-12-07: what the August flat reading did and did not show
@@ -230,7 +230,7 @@ causal reasons alone).
 Paper updated the same day. body.tex now records the flat August reading as
 the falsifier firing, explains why it does not close the question, and
 restates the falsifier for a loop that settles, with the untrained null and
-causal propagation as the rival. `conjectures/information-density.yml` matches.
+causal propagation as the rival. `conjectures/information-density.md` matches.
 Instrument: `halting/{mode}_{tilt,abs_tilt}_{first,exit}` (log10 tip over head,
 first refinement vs exit; card "Equilibrium: Tip over Head"; inline
 `paperDensityProfile`). 240-step smoke: the tilt at the first refinement is

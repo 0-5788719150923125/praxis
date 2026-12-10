@@ -317,7 +317,7 @@ The paper first stated this as a property of relative indexing. It is not. It
 is a property of the **uniform** stretch: `F.interpolate` scales both axes
 evenly, so the tip smears exactly as hard as the head, and the block does *not*
 inherit the hum-at-head/chirp-at-tip profile the harmonic latent claims for the
-residual stream (`conjectures/information-density.yml`).
+residual stream (`conjectures/information-density.md`).
 
 `MIRROR_COORDS = "split"` reads half the dictionary in (query fraction, **log
 lag**), sampled at `log1p(i - j) / log1p(T - 1)`. The log is the whole device:

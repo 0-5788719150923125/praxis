@@ -1,6 +1,7 @@
 """The paper's standing conjectures, collected in one place.
 
-Each conjecture is one short YAML file in this package's directory - a single
+Each conjecture is one short document in this package's directory (format in
+:mod:`praxis.pillars.prose`) - a single
 falsifiable sentence (optionally named, optionally cited), discussed in full
 wherever it arises in the paper. The exporter concatenates them, ordered, into a
 ``\\paperConjectures`` macro that ``main.tex`` drops into the Discussion. New
@@ -8,11 +9,13 @@ conjectures are added by dropping a file here; no LaTeX edit needed.
 
 A conjecture file::
 
+    ---
     tag: Lottery engineering        # optional short lead-in (bolded)
     order: 30                       # sort key (default 100)
     cite: [frankle2019lottery]      # optional bibkeys -> \\cite{...}
-    claim: >                        # the one falsifiable sentence
-      The reachability of good sparse subnetworks is set by the prior ...
+    ---
+
+    The reachability of good sparse subnetworks is set by the prior ...
 """
 
 from __future__ import annotations
@@ -23,7 +26,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List
 
-import yaml
+from praxis.pillars.prose import read_document
 
 CONJECTURES_DIR = Path(__file__).parent
 # praxis/pillars/conjectures/__init__.py -> repo root is parents[3].
@@ -33,7 +36,7 @@ OUT_PATH = RESEARCH_DIR / "conjectures.tex"
 
 @dataclass(frozen=True)
 class Conjecture:
-    """One falsifiable one-liner, loaded from a conjectures/*.yml file."""
+    """One falsifiable one-liner, loaded from a conjectures/*.md file."""
 
     id: str
     claim: str
@@ -43,18 +46,18 @@ class Conjecture:
 
 
 def _one_line(text: str) -> str:
-    """Folded-scalar prose -> a single line (a conjecture is one sentence)."""
+    """Wrapped prose -> a single line (a conjecture is one sentence)."""
     return re.sub(r"\s+", " ", (text or "").strip())
 
 
 def _load(path: Path) -> Conjecture:
-    raw = yaml.safe_load(path.read_text()) or {}
-    if "claim" not in raw:
-        raise ValueError(f"{path.name}: conjecture must define 'claim'")
+    raw, body = read_document(path)
+    if not body.strip():
+        raise ValueError(f"{path.name}: conjecture must state its claim")
     cite = raw.get("cite") or []
     return Conjecture(
         id=path.stem,
-        claim=_one_line(raw["claim"]),
+        claim=_one_line(body),
         tag=str(raw.get("tag", "")).strip(),
         cite=list(cite) if isinstance(cite, list) else [cite],
         order=raw.get("order", 100),
@@ -63,7 +66,7 @@ def _load(path: Path) -> Conjecture:
 
 def load_conjectures() -> Dict[str, Conjecture]:
     """All conjectures from this directory, keyed by id (filename stem)."""
-    return {p.stem: _load(p) for p in sorted(CONJECTURES_DIR.glob("*.yml"))}
+    return {p.stem: _load(p) for p in sorted(CONJECTURES_DIR.glob("*.md"))}
 
 
 CONJECTURES: Dict[str, Conjecture] = load_conjectures()

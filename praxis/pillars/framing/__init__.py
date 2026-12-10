@@ -1,23 +1,25 @@
 """Loader for the paper's conditionally-rendered sections.
 
-Each fragment is one YAML file in this package's ``framing/`` directory (data
-only - id is the filename stem); all logic lives here. A fragment declares a
-``requires`` predicate over
+Each fragment is one document in this package's ``framing/`` directory (data
+only - id is the filename stem; format in :mod:`praxis.pillars.prose`); all
+logic lives here. A fragment declares a ``requires`` predicate over
 the resolved experiment config and carries one self-contained chunk of LaTeX
 (typically a ``\\subsection``), so the paper never claims geometry it didn't
 build.
 
 A fragment file::
 
+    ---
     section: harmonic           # paper anchor it slots into
     order: 20                   # sort within the section
     requires:                   # AND across keys, OR (fnmatch) within a key
       classifier_type: [crystal, prismatic]
-    body: >                     # folded: wrap lines freely, blank line = new para
-      \\subsection{...}
+    ---
 
-      The prose wraps across as many
-      lines as you like ...
+    \\subsection{...}
+
+    The prose wraps across as many
+    lines as you like; a blank line starts a new paragraph.
 
 Matching: a fragment is active when, for every key in ``requires``, the run's
 value matches at least one accepted value (``fnmatch`` patterns allowed, e.g.
@@ -31,15 +33,13 @@ from __future__ import annotations
 import glob
 import json
 import os
-import re
 from dataclasses import dataclass, field
 from fnmatch import fnmatch
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
-import yaml
-
 from praxis.cli.loaders.experiments import load_rendered_config
+from praxis.pillars.prose import paragraphs, read_document
 from praxis.pillars.proofs import PROOFS, render_proof
 from praxis.pillars.runs import experiment_name, experiment_stems
 from praxis.migrations import rename_legacy_config
@@ -55,7 +55,7 @@ OUT_PATH = REPO_ROOT / "research" / "framing.tex"
 
 @dataclass(frozen=True)
 class Fragment:
-    """One gated chunk of paper prose, loaded from a framing/*.yml file."""
+    """One gated chunk of paper prose, loaded from a framing/*.md file."""
 
     id: str
     section: str
@@ -100,9 +100,9 @@ def _match_one(value, pat) -> bool:
 
 
 def _load_fragment(path: Path) -> Fragment:
-    raw = yaml.safe_load(path.read_text()) or {}
-    if "section" not in raw or "body" not in raw:
-        raise ValueError(f"{path.name}: framing must define 'section' and 'body'")
+    raw, body = read_document(path)
+    if "section" not in raw or not body.strip():
+        raise ValueError(f"{path.name}: framing must define 'section' and a body")
     requires = raw.get("requires") or {}
     # Normalize scalar values to single-element lists so requires entries may be
     # written as either `key: value` or `key: [a, b]`.
@@ -110,23 +110,16 @@ def _load_fragment(path: Path) -> Fragment:
     return Fragment(
         id=path.stem,
         section=raw["section"],
-        body=_to_tex_paragraphs(raw["body"]),
+        body=paragraphs(body),
         requires=requires,
         order=raw.get("order", 100),
         proofs=list(raw.get("proofs") or []),
     )
 
 
-def _to_tex_paragraphs(body: str) -> str:
-    """Bodies are written as YAML folded scalars (``>``): authors wrap lines
-    freely and folding collapses each block to one line. TeX needs a blank line
-    between paragraphs, so promote every newline run to a paragraph break."""
-    return re.sub(r"\n+", "\n\n", body.strip())
-
-
 def load_framings() -> Dict[str, Fragment]:
     """All fragments from ``framing/``, keyed by id (filename stem)."""
-    return {p.stem: _load_fragment(p) for p in sorted(FRAMING_DIR.glob("*.yml"))}
+    return {p.stem: _load_fragment(p) for p in sorted(FRAMING_DIR.glob("*.md"))}
 
 
 FRAMING: Dict[str, Fragment] = load_framings()

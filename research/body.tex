@@ -14,13 +14,13 @@
 \end{figure}
 }}{}
 
-% The abstract is thread data (praxis/pillars/threads/<key>.yml); the selected
+% The abstract is thread data (praxis/pillars/threads/<key>.md); the selected
 % thread's generated thread.tex defines \paperThreadAbstract, fallback empty.
 \paperThreadAbstract
 
 \section{Introduction}
 
-% The introduction is thread data (praxis/pillars/threads/<key>.yml); the
+% The introduction is thread data (praxis/pillars/threads/<key>.md); the
 % selected thread's generated thread.tex defines \paperThreadIntroduction.
 \paperThreadIntroduction
 
@@ -49,7 +49,7 @@ The paper leans on a small vocabulary, used precisely. It is ordinary signal pro
 
 % Which of these mechanisms the current run builds, and which of its parts are
 % only periodic (rotary encoding, a periodic activation). Always on; injected by
-% praxis/pillars/build.py, see framing/definitions-carriers.yml.
+% praxis/pillars/build.py, see framing/definitions-carriers.md.
 \paperFramingDefinitions
 
 \section{The Mean and the Manifold}
@@ -194,17 +194,17 @@ There is a third way to read what this architecture trains for, orthogonal to th
 % How the ends get pinned is run-dependent - two explicit objectives under a
 % reconstructing codec, one byte objective through a bottleneck under a
 % byte-latent encoder, neither under plain tokenization. Injected by
-% praxis/pillars/build.py; see framing/outer-objectives-*.yml.
+% praxis/pillars/build.py; see framing/outer-objectives-*.md.
 \paperFramingOuter
 
 % The library-of-Babel reading and the continuous-series genre it implies are
 % claims about a reconstructing codec's patch latent (CALM). Injected by
-% praxis/pillars/build.py; see framing/library-calm.yml.
+% praxis/pillars/build.py; see framing/library-calm.md.
 \paperFramingLibrary
 
 % What that reading has to pay for itself: the boundary, the two
 % discriminating predictions, and what this run can actually measure of
-% them. Injected by praxis/pillars/build.py; see framing/extrapolation-*.yml.
+% them. Injected by praxis/pillars/build.py; see framing/extrapolation-*.md.
 \paperFramingExtrapolation
 
 The two attention sinks of Section~\ref{sec:definitions} mirror the two objectives in the same geometry. Ghostmax is a zero sink at the head of every attention row - positionless, always reachable, the place a query falls back to when the past holds nothing it needs. Dropoff, when enabled, is a zero sink at the tip - positioned on the most recent token, the place that forces a query off the easiest signal so it cannot simply copy the present. A sink that absorbs at the start and a sink that injects at the end: together they pull the model toward the boundaries of what it can see and away from the comfortable middle. We call the result the \textit{outer representation} - the model is incentivized at the head and the tail, the edges of the window, rather than along its interior. It is the complement of both standard regimes (Figure~\ref{fig:masks}): causal learning is interior-running, masked learning is interior-filling, and this learns the rim.
@@ -351,7 +351,7 @@ Where would such a flip come from?
 % CALM regime rather than of the architecture: the clip threshold is the same
 % everywhere, but only there does the gradient norm sit far enough above it to
 % bind at nearly every step. Injected by praxis/pillars/build.py; see
-% framing/flip-*.yml, including the variant that answers "we do not have one".
+% framing/flip-*.md, including the variant that answers "we do not have one".
 \paperFramingFlip
 
 Wherever such a source is present, it forces one refinement on Section~\ref{sec:manifold}: the orthogonality of bias and variance is an instantaneous claim about the loss surface, and it can hold pointwise while the axes still feed each other across training - the variance mapping each flip's consequences, the bias consolidating the map, the consolidated spectrum moving where the next flip lands. The axes are orthogonal in space and coupled in time, and nothing in the decoupling argument requires otherwise.
@@ -360,7 +360,7 @@ Pushed one step further - and now firmly into conjecture - the same machinery su
 
 This is the least settled part of the picture, and we mark the seam honestly.
 % What is already measured on this side of the seam is run-dependent (the CALM
-% codec's reconstruction-and-prediction duality); see framing/seam-calm.yml.
+% codec's reconstruction-and-prediction duality); see framing/seam-calm.md.
 \paperFramingSeam{}
 The outer-representation reading, and the dropoff sink that would complete its symmetry, are a conjecture: the claim that learning pressure migrates to earlier positions is exactly what a measurement of attention mass would confirm or refute. We offer the axis as a third coordinate to look along, not yet as one we have surveyed.
 
@@ -434,7 +434,7 @@ Why should a learned network be able to live in the interference regime at all? 
 
 % The empirical grounding for the edge - float arithmetic as a computational
 % nonlinearity, and the term "measurement-induced rounding" that Section 9 cites
-% back to. Injected by praxis/pillars/build.py; see framing/edge-float-*.yml.
+% back to. Injected by praxis/pillars/build.py; see framing/edge-float-*.md.
 \paperFramingEdge
 
 \section{The Praxis Framework}
@@ -562,7 +562,7 @@ The claim has a boundary. It says nothing about worst-case complexity classes, w
 
 Section~\ref{sec:constructor} asked whether observing a model changes what it learns, and the first artifact it found was the plainest: a flag that tells the model it is being evaluated changes what the model does. Nothing about the watcher enters the computation; only the flag does. Carried to people, that is the form of the observer effect we defend.
 
-% The felt-observer argument and its citations: framing/coupling-felt-observer.yml.
+% The felt-observer argument and its citations: framing/coupling-felt-observer.md.
 \paperFramingCoupling
 
 \subsection{A note on reconciliation}
@@ -571,7 +571,7 @@ The same convergence principle drives the author's companion infrastructure proj
 
 % The mind as an entrained, open system - what is banked, what the stronger
 % reading has to get past, and the default's own burden:
-% framing/entrainment-open-system.yml.
+% framing/entrainment-open-system.md.
 \paperFramingEntrainment
 
 \subsection{A structural remark on temperament}
@@ -616,7 +616,7 @@ We are deliberate about what is and is not established. The bias-variance decoup
 
 \subsection{A direction: the moving point}
 
-% A forward-looking reflection (praxis/pillars/framing/conclusion-ascent.yml),
+% A forward-looking reflection (praxis/pillars/framing/conclusion-ascent.md),
 % deliberately placed BEFORE the conclusion so the closing argument lands last and
 % uninterrupted - this coda is a direction, not part of the sign-off.
 % The macro emits a lemma + proof; in this reflective passage the proof's QED
@@ -629,7 +629,7 @@ We are deliberate about what is and is not established. The bias-variance decoup
 
 \section{Conclusion}
 
-% The conclusion's opening is thread data (praxis/pillars/threads/<key>.yml);
+% The conclusion's opening is thread data (praxis/pillars/threads/<key>.md);
 % the selected thread's generated thread.tex defines \paperThreadConclusion.
 \paperThreadConclusion
 

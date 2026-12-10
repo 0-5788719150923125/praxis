@@ -5,7 +5,7 @@ honestly with open questions stated plainly - not an established claim. Reframed
 from "length extrapolation" to spectral-attractor convergence (see Provenance).
 Companion: [[project_titans_memory]], [[project_harmonic_amp_modulation]],
 [[project_harmonic_latent_koopman]], and the bias/variance conjecture
-(`praxis/pillars/conjectures/bias-variance-decoupling.yml`).
+(`praxis/pillars/conjectures/bias-variance-decoupling.md`).
 
 ## The idea (current framing)
 
