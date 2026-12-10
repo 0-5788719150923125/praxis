@@ -110,6 +110,49 @@ Not yet worked, listed so they are not rediscovered from scratch:
   and it stays there until someone measures the correlation between the two
   diagnostics across runs. If they co-vary, "orthogonal" is wrong.
 
+### 3. Rewritten 2026-12-09, none closed
+
+Opened from a comparison against an AI-written preprint that hedged a trivial
+result into nothing: the worry was that this paper overreaches the same way.
+It does not, but four headline claims failed the test above. Each was rewritten
+that day; by the rules below a rewrite closes nothing.
+
+- **"Linear consensus, logarithmic interference."** The counting proposition
+  holds for any $K$ coefficients on an orthonormal basis, so it shows the
+  harmonic field gives up nothing against another distributed code and does not
+  show it is better than one. The conjecture now says so
+  (`conjectures/scaling-slope.yml`, `framing/interference-capacity.yml`): its
+  content is where training lands between a local code and a distributed one.
+  **Closes on:** one budget, harmonic field on against off, coverage slope read
+  on tasks of varying combinatorial structure.
+- **"Separate parameters with separate gradients."** True of any network with a
+  bias vector. The body now claims the split is *clean*, not that it exists.
+  **Closes on:** the line-mass against continuum-mass ratio of
+  `framing/manifold-which-variance.yml`, baseline and delta moving in opposite
+  directions; and the cross-run correlation already listed in entry 2.
+- **The reported run does not build the field.** Section 3.2 is titled "a
+  measured instance" while the current run builds neither the field nor a
+  harmonic codec. The text says so, but the central thesis has no measurement
+  from its own run. **Closes on:** the same on/off comparison.
+- **Weyl seeding.** The body gave linear independence of $\{1, \pi, e\}$ over
+  the rationals as the reason for equidistribution. That is an open problem, and
+  it was not needed: irrationality of either number suffices. Fixed in
+  `body.tex`; this one is closed, because it was an error and not a claim.
+
+From Section 7 on the paper now announces a change of register (argument, not
+research), and two claims there were rebuilt to be defended rather than named:
+
+- **The felt observer** (`framing/coupling-felt-observer.yml`). Claims that a
+  *believed* observer changes the believer, and concedes detection of an actual
+  unseen watcher. **Soft part:** that the belief spreads past the moments that
+  prompt it. **Closes on:** belief about observation varied with the actual
+  observation held fixed.
+- **The mind as an entrained open system**
+  (`framing/entrainment-open-system.yml`). Entrainment through ordinary channels
+  is banked. The brain's field at the scalp, about a billionth of the Earth's,
+  is the number any stronger reading has to get past. Nothing beyond the
+  ordinary channels is claimed.
+
 ## Rules of engagement
 
 - An entry is *closed* only by a measurement, never by a rewrite. Rewriting

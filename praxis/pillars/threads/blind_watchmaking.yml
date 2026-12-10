@@ -19,11 +19,13 @@ abstract:
   own? It is a question the field tends to defer: the reflex is to hand the burden
   of proof back to whoever raised it, as if demanding evidence were the neutral
   posture and asking was the indulgence. That reflex is not neutral. It is
-  a prior, learned so early in life it passes for common sense.
-  The dominant program in machine learning rests on one such prior:
-  that a single architecture, given enough parameters, data, and compute,
-  can reach anything worth learning - that the architecture itself is neutral ground.
-  This is the Universal Approximation Theorem, and we do not contest it. The theorem
+  a prior, learned so early in life it passes for common sense. We take up the
+  burden anyway - each conjecture below names the observation that would retire
+  it - and ask only that the default be held to the same standard. The dominant
+  program in machine learning rests on one such prior: that capability comes
+  from scale, and that the shape of the model matters only weakly once it is
+  large enough. Universal approximation is the usual warrant, and we do not
+  contest it. The theorem
   is a promise of existence: with enough width, a network can represent the target.
   It is silent on what follows - which of those representable functions finite training
   actually reaches, and at what cost. Our claim lives in that silence, alongside the
@@ -33,43 +35,52 @@ abstract:
   geometry says which destinations are reachable, and how cheaply.
   We make that concrete with two components of the Praxis framework~\cite{praxis2025}:
   a harmonic head that writes a learned standing wave over its features, and \paperFramingAbstract
-  In both, the classical bias-variance tradeoff stops being a single dial. A static,
-  population-average rhythm (the spectrum the field phase-locks to) is pure bias;
-  an input-conditional modulation of that rhythm is structured variance; and we argue
-  the two occupy orthogonal axes of a harmonic latent space, so that they can be
-  lowered together rather than traded against each other - an interpretation of the
-  diagnostics this architecture exposes, offered with its falsifier rather than as a
-  theorem. This reframing motivates a central
+  In both, we read bias and variance over the model''s inputs rather than over
+  resamples of its training set: a static, population-average rhythm (the
+  spectrum the field phase-locks to) is the part every input shares, an
+  input-conditional modulation of that rhythm is the part that moves with the
+  input, and the two are carried by different parameters. We argue they behave
+  as orthogonal axes of a harmonic latent space, so that they can be lowered
+  together rather than traded against each other - an interpretation of the
+  diagnostics this architecture exposes, offered with its falsifier rather than
+  as a theorem. This reframing motivates a central
   conjecture: consensus modeling - learning the mean of a corpus - scales linearly
   in the patterns it must express, while harmonic modeling, which composes patterns
-  by interference, scales logarithmically, because $K$ frequency components address
-  exponentially many configurations. The framework exists so that the reader can
-  test it.'
+  by interference, scales logarithmically. The counting half of that is proved
+  here, for any distributed code; whether training reaches it, and whether a
+  consensus objective falls short of it, is what remains to measure. Through
+  Section~\ref{sec:framework} this is a research paper; from
+  Section~\ref{sec:constructor} on the same lens is turned on observers, and
+  what is offered there is argument and conjecture, marked as such. The
+  framework exists so that the reader can test it.'
 conclusion:
   "We began with scale and ended with geometry. The patterns a model can
   learn are set by the shape of the space its weights may occupy, and a harmonic
   latent space reshapes the oldest tradeoff in the field: bias becomes a static,
   population-average spectrum, variance becomes an input-conditional modulation,
-  and the paper's structural claim is that they live on orthogonal axes and can
+  and the paper's structural conjecture is that they live on orthogonal axes and
+  can
   therefore be lowered together. From that
   decoupling follows a conjecture stated plainly - that learning the mean costs
   linearly while composing by interference costs logarithmically - and a framework
   built to test it rather than to argue it. And from that, in turn, follows the
   harder claim: that tractability is not a fixed property of a problem but a relation
-  between a problem and the observer solving it. The same instance is exponential
-  to one architecture and nearly free to another, so $P$ and $NP$ are better read
-  as a spectrum that the choice of representation indexes than as a wall every solver
-  meets in the same place. The speculative figure is gone; the conjectures that
+  between a problem and the observer solving it. For the bounded, structured
+  problems real solvers face, the same instance can be costly in one
+  representation and nearly free in another, and changing the representation is
+  how it moves. The speculative figure is gone; the conjectures that
   replace it are falsifiable. What remains is praxis: the answer manifests through
   direct experimentation, and what you choose to attend to determines what we find
   next."
 introduction:
   'The dominant recipe for capability is scale. Fix a transformer~\cite{vaswani2017attention},
   then grow it: more parameters, more tokens, more compute, with returns described
-  by smooth scaling laws~\cite{kaplan2020}. The recipe works, but it assumes the
-  architecture itself imposes no ceiling on which patterns gradient descent can
-  find - that everything worth learning is reachable from any sufficiently large
-  model. This paper questions that assumption and offers a concrete alternative:
+  by smooth scaling laws~\cite{kaplan2020}. The recipe works, and among
+  transformers it reports that performance depends strongly on scale and only
+  weakly on the model''s shape - its depth, its width, its number of heads. What
+  it leaves untested is whether the transformer itself sets a ceiling on which
+  patterns gradient descent can find. This paper takes up that question and
+  offers a concrete alternative:
   that the \textit{geometry} a model is allowed to represent, not its size, determines
   the patterns accessible to it during finite training.
 
@@ -81,9 +92,12 @@ introduction:
   by collapsing toward the average of its training data has high bias and low variance;
   a model that chases the particulars of each example has low bias and high variance.
   Classically these trade off along a single line: you choose a point on it. Our
-  first contribution is to show that in a \textit{continuous, harmonic} latent space
-  this is no longer true. Bias and variance become separate coordinates, and a model
-  can move in one without paying in the other.
+  first contribution is to argue that in a \textit{continuous, harmonic} latent
+  space the line can open into a plane. Read over the input distribution rather
+  than over resamples of the training set (Section~\ref{sec:manifold} draws the
+  distinction), bias and variance are carried by different parameters, and a
+  model may be able to move in one without paying in the other. That last step
+  is the claim under test, not a result.
 
 
   We ground this in mechanisms that already run in Praxis, each with a diagnostic

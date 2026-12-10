@@ -27,6 +27,20 @@ body: >
   components, which is the conjecture's logarithmic side, now with a derivation
   under it.
 
+  One caution about what this does and does not separate. The count belongs to
+  the coefficient vector, not to the sinusoids: every orthonormal basis is an
+  isometry, so $K$ numbers at a fixed resolution address exponentially many
+  configurations whatever they are coefficients of - a distributed code, in the
+  standard sense~\cite{bengio2013}. The proposition therefore shows that the
+  harmonic field gives up nothing against any other distributed code; it does
+  not show the field is better than one. The linear side of the conjecture is
+  the cost of a \emph{local} code, one unit of capacity per pattern, which is
+  what a stored mean per pattern is, and trained networks are known to sit
+  between the two, packing more features than they have
+  dimensions~\cite{elhage2022}. So the conjecture's content is not the count.
+  It is where training lands: that a consensus objective leaves a model nearer
+  the local end, and a fixed harmonic basis nearer the distributed one.
+
   This also settles what the frozen phases are for, and it is not orthogonality -
   orthogonality was free. Freezing buys a \emph{fixed} basis: the same modes
   describe every input, so an amplitude configuration means the same thing from

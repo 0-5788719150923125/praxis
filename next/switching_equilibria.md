@@ -1,6 +1,7 @@
 # Switching equilibria: solve to a fixed point, jump networks when it won't settle
 
-> Status: **tests 0 and 1 scaffolded, not run** (2026-12-07): `--halting-type
+> Status: **test 1 running on byte-latent-m; reading at step 15,363 in 8.1** (2026-12-09);
+> scaffolded 2026-12-07: `--halting-type
 > equilibrium` (`praxis/halting/equilibrium.py`), run by
 > `experiments/byte-latent-m.yml`; Section 8 records what was built and the smoke,
 > 8.1 the position, token-to-token and warm-start readings. Opened from a conversation about
@@ -389,3 +390,25 @@ same sequence is as close as the neighbor, and as good a warm start. So the
 likeness is one shared component every token carries (a hum), not order. The
 chirp-along-time prediction is "neighbor under pair, warm under random"; at 240
 steps it is absent. Read on -m itself. A smoke this short is not the verdict.
+
+**Reading on byte-latent-m at step 15,363** (2026-12-09, run `c0259d078`, about
+30 hours). The solver is healthy: about 7.5 loops of 32, contraction 0.48 (the
+DEQ failure is contraction climbing toward 1; it fell from 0.9), every solve
+converged, and the start gap is 0.010, so the fixed point is still unique. Exit
+residual is flat by position (0.007 to 0.008 in every quarter). Test 0 has
+material: 6% of positions (eval; 11% in training) sit above 1e-2 at exit. The
+per-position loss split that decides test 0 is still not built.
+
+The chirp along time has appeared, on both readings:
+
+| reading | 240-step smoke | step 15,363 |
+|---|---|---|
+| neighbor / random-pair distance (eval) | 0.16-0.20 / 0.17-0.20 | 0.17 / 0.21 |
+| neighbor / random-pair distance (train) | | 0.17 / 0.32 |
+| loops per position: warm / random / cold | 3.3 / 3.3 / 5.4 | 3.2 / 4.1 / 7.3 |
+
+A neighbor's fixed point is now closer than a random token's and a better warm
+start, so the fixed points carry order, not only the shared hum. Learning:
+validation 3.39 to 2.17 bits per byte, still falling slowly; trunk swap cost
+rose from 0.01 to 0.09 bits, so the decoder reads more of the solved trunk;
+context gain fell from 0.15 to 0.12; copy gain is about zero.
