@@ -46,7 +46,77 @@ STOP_GRACE_SECONDS=60
 CONTAINER_HOME=/home/dev
 VENV_DIR=.venv
 
+# Host-RAM containment. A run that outgrew RAM used to drag the whole desktop
+# through swap until the kernel's global OOM killer fired. Each run is capped
+# at MEM_LIMIT_PERCENT of physical RAM, plus SWAP_LIMIT_PERCENT of that cap in
+# swap, so it is killed inside its own cgroup instead: a systemd user scope on
+# the host, the container's own limit under compose. OOM_SCORE_ADJ makes the
+# run the kernel's first victim if the machine runs out anyway, and the CPU/IO
+# weights hand the desktop priority whenever both want the same core or disk.
+# PRAXIS_MEM_LIMIT overrides the cap (e.g. 24g); PRAXIS_MEM_LIMIT=0 lifts it.
+MEM_LIMIT_PERCENT=80
+SWAP_LIMIT_PERCENT=25
+OOM_SCORE_ADJ=500
+CPU_WEIGHT=20
+IO_WEIGHT=20
+NICE_LEVEL=10
+
 # ── Compose helpers ──────────────────────────────────────────────────────────
+
+in_container() {
+    [ -f /.dockerenv ] || [ -n "${CONTAINER:-}" ]
+}
+
+# The run's RAM cap in bytes, 0 for none: PRAXIS_MEM_LIMIT if set (docker-style
+# sizes such as 24g), else MEM_LIMIT_PERCENT of physical RAM. A system without
+# /proc/meminfo or numfmt (macOS) runs uncapped.
+mem_limit_bytes() {
+    local v="${PRAXIS_MEM_LIMIT:-}" kb bytes
+    if [ -z "$v" ]; then
+        kb=$(sed -n 's/^MemTotal:[[:space:]]*\([0-9]*\) kB$/\1/p' /proc/meminfo 2>/dev/null)
+        echo $(( ${kb:-0} * 1024 * MEM_LIMIT_PERCENT / 100 ))
+        return
+    fi
+    v="${v^^}"
+    if ! bytes=$(numfmt --from=iec "${v%B}" 2>/dev/null); then
+        echo "[SYSTEM] Warning: PRAXIS_MEM_LIMIT=$PRAXIS_MEM_LIMIT is not a size; running uncapped." >&2
+        bytes=0
+    fi
+    echo "$bytes"
+}
+
+human_bytes() {
+    numfmt --to=iec "$1" 2>/dev/null || echo "$1 bytes"
+}
+
+# Lower this run's standing everywhere, then fill CONTAIN with the prefix that
+# execs main.py/pytest: a transient systemd user scope carrying the RAM cap and
+# CPU/IO weights where the user manager can make one, then ionice and nice.
+# oom_score_adj is written to this shell and inherited across exec; raising it
+# needs no privilege, so it holds in containers and on systems without systemd.
+# There is no portable fallback for the cap itself: `ulimit -v` limits address
+# space, and CUDA reserves tens of GB of it, so it would kill every GPU run.
+build_contain_prefix() {
+    CONTAIN=()
+    echo "$OOM_SCORE_ADJ" > /proc/self/oom_score_adj 2>/dev/null || true
+    # In a container, Docker already applied the cap (cmd_compose).
+    if ! in_container; then
+        local mem
+        mem=$(mem_limit_bytes)
+        if [ "$mem" -gt 0 ] && command -v systemd-run &>/dev/null &&
+            systemd-run --user --scope --quiet true &>/dev/null; then
+            CONTAIN+=(systemd-run --user --scope --quiet --collect
+                -p "MemoryMax=$mem"
+                -p "MemorySwapMax=$(( mem * SWAP_LIMIT_PERCENT / 100 ))"
+                -p "CPUWeight=$CPU_WEIGHT" -p "IOWeight=$IO_WEIGHT" --)
+            echo "[SYSTEM] RAM capped at $(human_bytes "$mem") in a systemd scope (PRAXIS_MEM_LIMIT=0 lifts it)."
+        elif [ "$mem" -gt 0 ]; then
+            echo "[SYSTEM] No systemd user manager here; RAM is uncapped (this run is still the first OOM victim)." >&2
+        fi
+    fi
+    command -v ionice &>/dev/null && CONTAIN+=(ionice -c2 -n7)
+    command -v nice &>/dev/null && CONTAIN+=(nice -n "$NICE_LEVEL")
+}
 
 compose_file() {
     case "$(uname -m)" in
@@ -263,6 +333,17 @@ cmd_compose() {
     autobuild_image "$cf"
     parse_compose_args "$@"
 
+    # compose.yml reads these as the container's memory limits (0 / -1 = none).
+    local mem
+    mem=$(mem_limit_bytes)
+    if [ "$mem" -gt 0 ]; then
+        export PRAXIS_MEM_BYTES="$mem"
+        export PRAXIS_MEMSWAP_BYTES=$(( mem + mem * SWAP_LIMIT_PERCENT / 100 ))
+        echo "[DOCKER] Container RAM capped at $(human_bytes "$mem") (PRAXIS_MEM_LIMIT=0 lifts it)."
+    else
+        export PRAXIS_MEM_BYTES=0 PRAXIS_MEMSWAP_BYTES=-1
+    fi
+
     # Pass the host user's ids into the container (compose.yml forwards them as
     # HOST_UID/HOST_GID); the in-container path re-execs as that user so files
     # written into the bind-mounted repo are host-owned, not root.
@@ -318,7 +399,7 @@ report_stale_cdi_spec() {
 # (util-linux, in the base image). The re-exec lands here again as a non-root
 # uid and falls straight through.
 container_setup() {
-    [ -f /.dockerenv ] || [ -n "${CONTAINER:-}" ] || return
+    in_container || return
     echo "[DOCKER] Running inside container..."
 
     if [ "$(id -u)" = "0" ] && [ -n "${HOST_UID:-}" ] && [ "${HOST_UID}" != "0" ]; then
@@ -394,17 +475,19 @@ esac
 container_setup "$@"
 ensure_venv
 ensure_install
+build_contain_prefix
 
 if [ "$1" = "test" ]; then
     shift
-    pytest "$@"
+    "${CONTAIN[@]}" pytest "$@"
     EXIT_CODE=$?
 else
     # exec, so the trainer is PID 1 in the container and `docker stop`'s
     # SIGTERM reaches its handler. As a bash child it never did: non-interactive
     # bash defers signals until the foreground child returns, so every stop was
-    # really the post-timeout SIGKILL.
-    exec python "$SCRIPT_DIR/main.py" "$@"
+    # really the post-timeout SIGKILL. systemd-run --scope, ionice and nice all
+    # exec in place, so the prefix keeps that true.
+    exec "${CONTAIN[@]}" python "$SCRIPT_DIR/main.py" "$@"
 fi
 
 deactivate

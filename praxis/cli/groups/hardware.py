@@ -18,7 +18,10 @@ class HardwareGroup:
             "--device",
             type=str,
             default="cpu",
-            help="Device to use",
+            help=(
+                "Device to train on: cpu, cuda:N for one GPU, or cuda for every "
+                "GPU on the host (one process per GPU, under DDP)."
+            ),
         )
 
         group.add_argument(

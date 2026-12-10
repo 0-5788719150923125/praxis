@@ -17,10 +17,8 @@ from praxis.inference.context_blocks import (
 from praxis.inference.decode_backend import DecodeBackend, ModelBackend
 from praxis.inference.decoding import first_halt, is_halted, pick_next, trunk_hooks
 from praxis.inference.generator import Generator
-from praxis.inference.mono_forward_generator import MonoForwardGenerator
 from praxis.inference.reply import EMPTY_REPLY_PLACEHOLDER, extract_assistant_reply
 from praxis.inference.request import GenerationRequest, GenerationResult
-from praxis.inference.runtime import bos_prompt, swap_inference_generator
 from praxis.inference.speculative import speculative_decoding
 from praxis.inference.streamers import ReplyStreamer
 from praxis.inference.streaming import (
@@ -40,7 +38,6 @@ __all__ = [
     "Generator",
     "GenerationRequest",
     "GenerationResult",
-    "MonoForwardGenerator",
     "DecodeBackend",
     "ModelBackend",
     # decoding methods and the pieces they share
@@ -65,6 +62,4 @@ __all__ = [
     "apply_standing_prompts",
     "parse_generation_kwargs",
     # wiring
-    "bos_prompt",
-    "swap_inference_generator",
 ]

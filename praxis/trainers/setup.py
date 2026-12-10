@@ -48,7 +48,8 @@ def setup_environment(
     configure_torch_precision(precision, device)
     check_for_updates()
 
-    if not no_docs:
+    # Every rank of a multi-process run re-enters here; one writes the docs.
+    if not no_docs and int(os.environ.get("LOCAL_RANK", 0) or 0) == 0:
         try:
             from praxis.docs import regenerate_docs
 
@@ -170,6 +171,11 @@ def assemble_model(cfg, config) -> ModelBundle:
         ghost_stats = apply_transform(model, getattr(config, "transform_type", "none"))
         if ghost_stats.targets:
             print(ghost_stats.describe(_pre_ghost, _materialized_numel(model)))
+        if cfg.trainer_type == "mono_forward":
+            from praxis.trainers.mono_forward import attach_layer_projections
+
+            # Before the optimizer exists, so the projections train with it.
+            attach_layer_projections(model)
         model = cast_module(model, profile)
         initialize_lazy_modules(model, cfg.device)
         model = cast_module(model, profile)

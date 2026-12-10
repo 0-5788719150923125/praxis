@@ -59,8 +59,11 @@ def setup_training_run(cfg) -> RunContext:
     # wedged checkpoint self-heals in a respawning (systemd) environment. A launch
     # that finds the checkpoint advanced since last time is treated as healthy and
     # resets the counter, so a stable run is never wiped by routine restarts.
-    do_reset = cfg.reset
-    reset_after = getattr(cfg, "reset_after", 0) or 0
+    # Every rank re-enters main(); only one process per node may delete or
+    # count launches, or a later rank would wipe the run rank 0 is training.
+    lead = int(os.environ.get("LOCAL_RANK", 0) or 0) == 0
+    do_reset = cfg.reset and lead
+    reset_after = (getattr(cfg, "reset_after", 0) or 0) if lead else 0
     if not do_reset and reset_after > 0:
         signature = _checkpoint_signature(run_manager.get_run_dir(truncated_hash))
         attempts = run_manager.bump_reset_marker(truncated_hash, signature)
@@ -89,9 +92,8 @@ def setup_training_run(cfg) -> RunContext:
     else:
         print(f"[RUN] Starting new run: {truncated_hash}")
 
-    # Every rank re-enters main(); only one process per node may delete.
     keep = getattr(cfg, "keep", None)
-    if keep is not None and int(os.environ.get("LOCAL_RANK", 0)) == 0:
+    if keep is not None and lead:
         run_manager.prune_runs(keep, current=truncated_hash)
 
     seed_everything(cfg.seed, workers=True)
@@ -110,10 +112,7 @@ def _checkpoint_signature(run_dir: Path) -> str:
     """Fingerprint the run's current resume checkpoint, so a crash loop (same
     checkpoint every launch) is distinguishable from healthy progress (it
     advanced). Returns "none" when there's nothing to resume from."""
-    candidates = [
-        run_dir / "model" / "last.ckpt",  # resume symlink
-        run_dir / "mono_forward.pt",  # Mono-Forward trainer checkpoint
-    ]
+    candidates = [run_dir / "model" / "last.ckpt"]  # the resume symlink
     for path in candidates:
         try:
             if path.exists():

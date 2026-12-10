@@ -42,10 +42,12 @@ class ModelCheckpoint(Callback):
         ):
             return
         self._last_saved_step = step
+        path = os.path.join(self.dirpath, f"model-batch={int(batch_idx)}.0.ckpt")
+        # Every rank takes part (each contributes its data position); rank 0
+        # writes the file.
+        trainer.save_checkpoint(path)
         if not trainer.is_global_zero:
             return
-        path = os.path.join(self.dirpath, f"model-batch={int(batch_idx)}.0.ckpt")
-        trainer.save_checkpoint(path)
         self._link_last(path)
         self._prune()
 

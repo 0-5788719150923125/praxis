@@ -13,7 +13,6 @@ from praxis.trainers.precision import (
     cast_module,
     resolve_precision,
 )
-from praxis.trainers.ray_support import ensure_ray
 from praxis.trainers.runtime import (
     assemble_trainer,
     print_training_banner,
@@ -34,19 +33,9 @@ from praxis.trainers.strategy import SingleDeviceStrategy
 from praxis.trainers.trainer import Trainer
 
 
-# Both Mono-Forward trainers are lazy-loaded so selecting ``backpropagation``
-# doesn't import the Mono-Forward package or its (Ray-backed) worker runtime;
-# ``mono_forward_ray`` additionally defers ``import ray`` until ``fit()`` so the
-# in-process profile loads on Python builds where Ray has no wheels.
-def _get_mono_forward_inprocess_trainer():
-    """Lazy load the in-process Mono-Forward trainer."""
-    from praxis.trainers.mono_forward import InProcessMonoForwardTrainer
-
-    return InProcessMonoForwardTrainer
-
-
-def _get_mono_forward_ray_trainer():
-    """Lazy load the Ray-backed Mono-Forward trainer."""
+# Lazy, so selecting ``backpropagation`` never imports the Mono-Forward package.
+def _get_mono_forward_trainer():
+    """Lazy load the Mono-Forward training module."""
     from praxis.trainers.mono_forward import MonoForwardTrainer
 
     return MonoForwardTrainer
@@ -58,28 +47,20 @@ registry.declare(
     doc=(
         (
             "The training loop that updates the model. ``backpropagation`` is standard "
-            "gradient descent. The Mono-Forward profiles share one training math - each "
-            "layer trains locally against a per-layer projection matrix, with O(1) "
-            "activation memory in depth - and differ only in worker backend."
+            "gradient descent. ``mono_forward`` trains each layer locally against "
+            "its own projection matrix, with activation memory constant in depth."
         )
     ),
     entries={
         "backpropagation": BackpropagationTrainer,
         "mono_forward": Entry(
-            _get_mono_forward_inprocess_trainer,
+            _get_mono_forward_trainer,
             (
-                "Mono-Forward in process: every layer runs in the driver process under "
-                "one CUDA context, on a single host. The default Mono-Forward profile, "
-                "with no Ray dependency and low VRAM overhead, for iterating on very "
-                "deep models on one GPU."
-            ),
-        ),
-        "mono_forward_ray": Entry(
-            _get_mono_forward_ray_trainer,
-            (
-                "Mono-Forward with one Ray actor per layer. Multi-host capable, but "
-                "each actor pays roughly 300-500 MB of CUDA context, so it is the "
-                "profile for runs that need multiple machines."
+                "Mono-Forward: every layer trains against its own projection matrix "
+                "on the next-token objective, its input detached, so no gradient "
+                "crosses a layer boundary. Each local loss is backpropagated as soon "
+                "as it is computed, which keeps activation memory constant in depth. "
+                "Runs on the shared training loop, with every callback and DDP."
             ),
         ),
     },
@@ -91,7 +72,6 @@ __all__ = [
     "reset_seed",
     "try_compile",
     # Run setup / lifecycle
-    "ensure_ray",
     "setup_environment",
     "register_praxis_models",
     "configure_torch_precision",

@@ -16,13 +16,11 @@ from unittest.mock import Mock
 import pytest
 import torch
 import torch.nn as nn
-from torch.utils.data import IterableDataset
 
 from praxis import PraxisConfig, PraxisForCausalLM
 from praxis.inference.decoding import first_halt
 from praxis.memory.neural_memory import NeuralMemory
 from praxis.tokenizers import create_tokenizer
-from praxis.trainers.mono_forward import MonoForwardTrainer  # noqa: F401 (re-exported)
 
 # ------------------------------------------------------------------------------
 # models and configs
@@ -83,143 +81,6 @@ class Enc(nn.Module):
         super().__init__()
         self.output_dim = d
         self.output_vocab_size = v
-
-
-# ------------------------------------------------------------------------------
-# Mono-Forward
-# ------------------------------------------------------------------------------
-
-try:
-    import ray  # noqa: F401
-
-    HAS_RAY = True
-except ImportError:
-    HAS_RAY = False
-
-requires_ray = pytest.mark.skipif(not HAS_RAY, reason="Ray is not installed")
-
-
-def _mf_config(num_layers: int = 4) -> PraxisConfig:
-    """Tiny CPU-only Mono-Forward config.
-
-    The pipeline-overlap assertion needs at least 4 layers for
-    ``pipeline_in_flight_max >= num_layers - 1`` to prove anything; the math
-    and single-fit tests run faster at depth 2.
-    """
-    return PraxisConfig(
-        vocab_size=256,
-        hidden_size=32,
-        embed_size=32,
-        num_heads=4,
-        depth=num_layers,
-        num_layers=num_layers,
-        max_length=64,
-        decoder_type="sequential",
-        attention_type="modular",
-        encoder_type=None,
-        tie_weights=False,
-    )
-
-
-class _FixedBatchDataset(IterableDataset):
-    """Yields the same batch forever: a memorization workload whose loss must fall."""
-
-    def __init__(self, vocab_size: int, batch_size: int, seq_len: int, seed: int = 0):
-        g = torch.Generator().manual_seed(seed)
-        self.batch = torch.randint(0, vocab_size, (batch_size, seq_len), generator=g)
-
-    def __iter__(self):
-        while True:
-            yield {"input_ids": self.batch}
-
-
-class _SyntheticDataModule:
-    """The one DataModule method ``MonoForwardTrainer.fit`` calls."""
-
-    def __init__(self, dataset: _FixedBatchDataset) -> None:
-        self._dataset = dataset
-
-    def train_dataloader(self):
-        return iter(self._dataset)
-
-
-class _ToyTokenizer:
-    """Character-level tokenizer covering the surface ``Generator`` touches.
-
-    ``encode``, ``decode``, ``apply_chat_template`` and the named-token lookup
-    ``ChatFormat.suppressed_token_ids`` needs, without the training-time
-    tokenization machinery.
-    """
-
-    def __init__(self, vocab_size: int = 256):
-        self.vocab_size = vocab_size
-        self.eos_token_id = 0
-        self.bos_token_id = 1
-        self.pad_token_id = 2
-        self.sep_token_id = 3
-        self.bos_token = "<s>"
-        self.eos_token = "</s>"
-
-    def convert_tokens_to_ids(self, token):
-        """Named control tokens only; anything else is unknown (None)."""
-        named = {
-            self.bos_token: self.bos_token_id,
-            self.eos_token: self.eos_token_id,
-        }
-        if isinstance(token, (list, tuple)):
-            return [named.get(t) for t in token]
-        return named.get(token)
-
-    def encode(self, text: str) -> list:
-        if not text:
-            return [self.bos_token_id]
-        return [ord(c) % self.vocab_size for c in text]
-
-    def decode(self, ids: list, skip_special_tokens: bool = False) -> str:
-        special = {0, 1, 2, 3}
-        chars = []
-        for i in ids:
-            if skip_special_tokens and i in special:
-                continue
-            chars.append(chr(int(i) % 128))
-        return "".join(chars)
-
-    def apply_chat_template(
-        self, messages: list, tokenize: bool = False, add_generation_prompt: bool = True
-    ) -> str:
-        parts = []
-        for m in messages:
-            parts.append(f"{m.get('role', 'user')}: {m.get('content', '')}")
-        return "\n".join(parts)
-
-
-class _StubTrainer:
-    """The whole surface :class:`MonoForwardLM` needs: a config and one forward.
-
-    Mono-Forward differs from in-process decoding only in where the forward
-    runs, so everything above it (sampling, halting, the request queue) is the
-    ordinary path and needs no stub.
-    """
-
-    def __init__(self, token: int = 65, num_layers: int = 2):
-        self._config = _mf_config(num_layers=num_layers)
-        self.token = token
-        self.calls = 0
-
-    def infer_logits(self, input_ids):
-        self.calls += 1
-        b, t = input_ids.shape
-        logits = torch.full((b, t, self._config.vocab_size), -10.0)
-        logits[:, :, self.token] = 10.0
-        return logits
-
-
-def _stub_generator(trainer=None):
-    from praxis.inference import MonoForwardGenerator
-
-    return MonoForwardGenerator(
-        trainer=trainer or _StubTrainer(), tokenizer=_ToyTokenizer()
-    )
 
 
 # ------------------------------------------------------------------------------

@@ -11,8 +11,7 @@ of an experiment should be ONE key, so two runs differ by a name and not by four
 numbers somebody has to remember to keep in sync.
 
 ``peft`` is an optional dependency, installed at runtime only when a profile is
-selected (the same contract as Ray in :mod:`praxis.trainers.ray_support`), so
-nothing here imports it at module scope.
+selected, so nothing here imports it at module scope.
 """
 
 import importlib.util
@@ -106,9 +105,9 @@ registry.declare(
 def ensure_peft(peft_type: Optional[str]) -> None:
     """Install ``peft`` at runtime if a profile was selected.
 
-    No-op without one, or when it is already importable. Same contract as
-    :func:`praxis.trainers.ray_support.ensure_ray`: an optional dependency is
-    fetched when the parsed args actually ask for it, never at import.
+    No-op without one, or when it is already importable: an optional
+    dependency is fetched when the parsed args actually ask for it, never at
+    import.
     """
     if not peft_type:
         return

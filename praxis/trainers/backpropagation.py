@@ -80,11 +80,14 @@ class BackpropagationTrainer(torch.nn.Module):
         self.strict_loading = not getattr(model, "partial_checkpoint", False)
 
         # Try to compile the model automatically with fallback
-        self.model = try_compile(model, hparams)
+        self.model = self._compile(model, hparams)
 
         # The optimizer is left uncompiled: the forward and backward are where
         # compilation pays, and the step is parameter updates.
         self.optimizer = optimizer
+
+    def _compile(self, model, hparams):
+        return try_compile(model, hparams)
 
     @property
     def device(self) -> torch.device:
@@ -212,7 +215,9 @@ class BackpropagationTrainer(torch.nn.Module):
             InterleaveDataManager.update_task_weights(weighter.effective_weights())
 
         batch_size, num_tokens = input_ids.shape
-        self.num_tokens += batch_size * num_tokens
+        # Every process trains a batch of this shape at once.
+        world = getattr(self.trainer, "world_size", 1) or 1
+        self.num_tokens += batch_size * num_tokens * world
 
         step_time = current_time - self.last_train_step_time
         self.train_step_ema = self._update_ema(self.train_step_ema, step_time)

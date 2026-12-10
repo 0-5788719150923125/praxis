@@ -1,26 +1,14 @@
 """A ``PreTrainedModel`` face for Mono-Forward inference.
 
-Under Mono-Forward the weights do not live in one module - they are sharded
-across Ray actors, and a forward is a chain of hops between them. That is the
-only thing about this path that differs from ordinary in-process decoding, and
-wrapping it in a ``PreTrainedModel`` is what lets everything else be ordinary:
-``model.generate`` drives it, so Mono-Forward gets the prepared logits
-processors, the chat format's stop strings, the request deadline
-(``max_time``), the speculative/CALM decoding methods and ``streamer=`` for
-free, instead of a second sampling loop that has to re-implement each of them
-and drift.
+Mono-Forward trains each layer against its own projection ``M_i`` and never
+trains the model's classifier on the trunk, so the model's own forward is not
+what it learned. This face runs the route Mono-Forward trains and projects
+through the last visited layer's ``M_i``; ``model.generate`` drives it, so
+decoding gets the same logits processors, stop strings, deadline and streamer
+as every other run.
 
-That second loop is what this replaces. ``MonoForwardBackend`` used to sit
-beside ``ModelBackend`` in ``praxis/inference/decode_backend.py`` and carry its
-own halt set, its own stop-string scan, its own deadline check and its own
-sampler; the served Mono-Forward path is now the SAME ``ModelBackend`` every
-other run uses, pointed at this.
-
-The one real constraint is prefill-every-step: the actors hold no KV cache, so
-every forward re-runs the whole prefix. ``prepare_inputs_for_generation``
-therefore always hands back the full sequence rather than the last token, and
-``use_cache`` is forced off - a cache that is never populated would otherwise
-make transformers slice the input down to a single token.
+No KV cache: every forward re-runs the whole prefix, so
+``prepare_inputs_for_generation`` hands back the full sequence.
 """
 
 from __future__ import annotations
@@ -32,19 +20,13 @@ from transformers import GenerationMixin, PreTrainedModel
 from transformers.modeling_outputs import CausalLMOutputWithPast
 
 from praxis import PraxisConfig
+from praxis.utils import create_block_ids
 
-__all__ = ["MonoForwardLM"]
+__all__ = ["MonoForwardLM", "inference_model"]
 
 
 class MonoForwardLM(PreTrainedModel, GenerationMixin):
-    """Runs one forward over the live Mono-Forward actor chain.
-
-    Holds the trainer by reference rather than owning any weights: the actors
-    are the source of truth, and Ray serializes their method calls, so an
-    inference forward submitted during training queues behind any in-flight
-    ``train_batch`` and reads a consistent snapshot. That is the affordance
-    that makes concurrent train + infer safe, and it is unchanged here.
-    """
+    """Runs the Mono-Forward route over a model that has ``layer_projections``."""
 
     config_class = PraxisConfig
     main_input_name = "input_ids"
@@ -52,58 +34,31 @@ class MonoForwardLM(PreTrainedModel, GenerationMixin):
     _supports_sdpa = False
     _supports_flash_attn = False
 
-    def __init__(self, trainer: Any, config: Optional[PraxisConfig] = None) -> None:
-        config = config if config is not None else trainer._config
-        super().__init__(config)
-        # Deliberately NOT a submodule and NOT via a name torch would try to
-        # register: the trainer owns actors and optimizers, and making it part
-        # of this module's tree would put all of that into state_dict.
-        object.__setattr__(self, "_mf_trainer", trainer)
-        # The actors are CPU-only and this face owns no weights, so there is
-        # nothing for the inherited device/dtype lookups to read - both walk
-        # `parameters()` and raise StopIteration on an empty module. A
-        # non-persistent buffer gives them something real without putting
-        # anything into a checkpoint.
-        self.register_buffer("_device_anchor", torch.zeros(1), persistent=False)
+    def __init__(self, model: Any) -> None:
+        super().__init__(model.config)
+        # Not a submodule: the face owns no weights, and a state_dict of it
+        # would otherwise copy the model's.
+        object.__setattr__(self, "_model", model)
 
     @property
     def device(self) -> torch.device:
-        """Overridden: ``PreTrainedModel.device`` reads ``parameters()`` only,
-        and this module deliberately has none - the weights are on the actors."""
-        return self._device_anchor.device
+        return next(self._model.parameters()).device
 
     @property
     def dtype(self) -> torch.dtype:
-        """Overridden for the same reason as :attr:`device`."""
-        return self._device_anchor.dtype
-
-    @property
-    def trainer(self) -> Any:
-        return self._mf_trainer
+        return next(self._model.parameters()).dtype
 
     def can_generate(self) -> bool:
         return True
 
     def get_input_embeddings(self):
-        # The embedding table lives on the trainer's driver copy. Returned so
-        # generic transformers utilities that ask for it find something real.
-        return getattr(self._mf_trainer, "_embeds", None)
-
-    def set_input_embeddings(self, value):  # pragma: no cover - never resized
-        raise NotImplementedError(
-            "Mono-Forward embeddings are owned by the trainer, not this face."
-        )
+        return getattr(self._model, "embeds", None)
 
     def prepare_inputs_for_generation(self, input_ids, **kwargs):
-        """Always the FULL prefix, never a cache-shortened tail.
-
-        The base implementation trims ``input_ids`` to the tokens a KV cache has
-        not seen. There is no cache here - every forward re-runs the route from
-        the first token - so trimming would silently feed the actors a
-        one-token sequence and the model would generate from nothing.
-        """
+        """Always the full prefix: there is no cache to trim it against."""
         return {"input_ids": input_ids, "use_cache": False}
 
+    @torch.no_grad()
     def forward(
         self,
         input_ids: torch.Tensor = None,
@@ -111,13 +66,48 @@ class MonoForwardLM(PreTrainedModel, GenerationMixin):
         labels: Optional[torch.Tensor] = None,
         **kwargs: Any,
     ) -> CausalLMOutputWithPast:
-        """Hop the prefix through the actor chain and project to logits.
+        """Embed (or encode), walk the route, project through the last ``M_i``.
 
-        ``attention_mask`` is accepted and ignored: the route builds its own
-        ``block_ids`` from the prefix on every hop (EOS-aware masking has to
-        reflect what is actually being run), which is the masking this stack
-        uses. ``past_key_values`` is likewise accepted and ignored - see the
-        module docstring on prefill-every-step.
+        An encoder yields patch states, so the logits predict the first byte of
+        the next patch. A halting strategy may end the route early.
         """
-        logits = self._mf_trainer.infer_logits(input_ids)
+        model = self._model
+        ids = input_ids.long().to(self.device)
+        block_ids = create_block_ids(ids, model.config.eos_token_id)
+        encoder = model.encoder if getattr(model, "encoder", False) else None
+        if encoder is not None:
+            hidden, _, _, patch_block_ids, _, _ = encoder.encode(ids, block_ids=block_ids)
+            if patch_block_ids is not None:
+                block_ids = patch_block_ids
+        else:
+            hidden = model.embeds(ids)
+
+        halting = getattr(model.decoder, "halting", None)
+        if halting is not None:
+            halting.seed(hidden)
+        layers = model.decoder.locals
+        route = [i % len(layers) for i in range(model.config.depth)]
+        visited = []
+        for step, index in enumerate(route):
+            hidden, *_ = layers[index](
+                hidden,
+                attention_mask=None,
+                past_key_values=None,
+                current_state=None,
+                current_depth=step,
+                block_ids=block_ids,
+            )
+            visited.append(index)
+            if halting is not None and halting.check(hidden, step):
+                break
+        if getattr(model.config, "debug", False) and ids.size(0) == 1:
+            print(f"DEBUG: inferencing through:  {' -> '.join(map(str, visited))}")
+        logits = model.layer_projections[visited[-1]](hidden)
         return CausalLMOutputWithPast(logits=logits.to(input_ids.device))
+
+
+def inference_model(trainer_type: str, model: Any) -> Any:
+    """The model to decode and evaluate with: the face under Mono-Forward."""
+    if trainer_type == "mono_forward":
+        return MonoForwardLM(model)
+    return model

@@ -129,6 +129,7 @@ class Trainer:
         self.module = None
         self.datamodule = None
         self.optimizers: List[Any] = []
+        self._accum = 1
         self.lr_schedulers: List[Any] = []
         self.scaler = None
         self._train_loader = None
@@ -139,6 +140,9 @@ class Trainer:
         self._val_weights: Dict[str, float] = {}
         self._val_flags: Dict[str, tuple] = {}
         self._val_batch_rows: Optional[int] = None
+        # Under several processes a stop takes effect only once every rank
+        # has agreed to it at a step boundary.
+        self._stop_agreed = False
 
     # ── topology ───────────────────────────────────────────────────────────
 
@@ -308,11 +312,13 @@ class Trainer:
             self._finalize_logger("failed")
             self._release_loaders()
             self._teardown_hooks()
+            self.strategy.teardown()
             raise
         self._release_loaders()
         self._call("on_fit_end")
         self._finalize_logger("success")
         self._teardown_hooks()
+        self.strategy.teardown()
 
     def _finalize_logger(self, status: str) -> None:
         finalize = getattr(self.logger, "finalize", None)
@@ -334,8 +340,24 @@ class Trainer:
         self._train_loader = None
         self._val_loader = None
 
+    def _stopping(self) -> bool:
+        """Whether the fit stops: at once on one process, by agreement on several."""
+        if self.strategy.distributed:
+            return self._stop_agreed
+        return self.should_stop
+
+    def _agree_to_stop(self) -> None:
+        """Settle ``should_stop`` across processes at a step boundary."""
+        if not self.strategy.distributed:
+            return
+        stop, signum = self.strategy.agree_to_stop(self.should_stop, self.stop_signal)
+        if stop:
+            self.should_stop = self._stop_agreed = True
+            if self.stop_signal is None:
+                self.stop_signal = signum
+
     def _done(self) -> bool:
-        if self.should_stop:
+        if self._stopping():
             return True
         return self.max_steps is not None and self.global_step >= self.max_steps
 
@@ -375,11 +397,12 @@ class Trainer:
             batch_idx = self.batch_count
             batch = self._prepare(batch)
             self._call("on_train_batch_start", batch, batch_idx)
-            if self.should_stop:
+            if self.should_stop and not self.strategy.distributed:
                 break
 
             if micro == 0:
                 accum = max(1, int(self.accumulate_grad_batches))
+                self._accum = accum
                 optimizer.zero_grad(set_to_none=True)
             stepping = micro + 1 >= accum
 
@@ -390,12 +413,9 @@ class Trainer:
             )
             with sync:
                 with step_context(self.precision, self.device):
-                    loss = module.training_step(batch, batch_idx)
-                if loss is not None:
-                    scaled = loss / accum
-                    if self.scaler is not None:
-                        scaled = self.scaler.scale(scaled)
-                    scaled.backward()
+                    loss = self.strategy.training_step(module, batch, batch_idx)
+                if loss is not None and not getattr(module, "backward_in_step", False):
+                    self.backward(loss)
             self._call("on_after_backward")
             micro += 1
 
@@ -408,20 +428,31 @@ class Trainer:
             self._call("on_train_batch_end", outputs, batch, batch_idx)
 
             if stepping:
+                self._agree_to_stop()
                 if self.global_step % self.log_every_n_steps == 0:
                     self._flush_logger()
                 if (
                     self.val_every
                     and self.global_step % self.val_every == 0
-                    and not self.should_stop
+                    and not self._stopping()
                 ):
                     self._validate()
 
         self._call("on_train_end")
         self.training = False
 
+    def backward(self, loss: torch.Tensor) -> None:
+        """Backpropagate one microbatch's loss, scaled for accumulation and mixed
+        precision. A module with ``backward_in_step`` calls this from its own
+        training step, once per loss, and returns a detached loss."""
+        scaled = loss / self._accum
+        if self.scaler is not None:
+            scaled = self.scaler.scale(scaled)
+        scaled.backward()
+
     def _optimizer_step(self, optimizer, scheduler) -> None:
         """Unscale (fp16), hooks, clip, step: callbacks see unclipped gradients."""
+        self.strategy.sync_gradients(self.module)
         if self.scaler is not None:
             self.scaler.unscale_(optimizer)
         self._call("on_before_optimizer_step", optimizer)
@@ -470,6 +501,10 @@ class Trainer:
         self.validating = True
         self._val_sums, self._val_weights, self._val_flags = {}, {}, {}
         modes = _capture_modes(module)
+        # Each process validates its own share of the stream.
+        limit = self.limit_val_batches
+        if limit is not None:
+            limit = -(-int(limit) // self.world_size)
         try:
             with torch.inference_mode():
                 module.eval()
@@ -477,10 +512,7 @@ class Trainer:
                 for batch_idx, batch in enumerate(loader):
                     if self.should_stop:
                         break
-                    if (
-                        self.limit_val_batches is not None
-                        and batch_idx >= self.limit_val_batches
-                    ):
+                    if limit is not None and batch_idx >= limit:
                         break
                     batch = self._prepare(batch)
                     self._val_batch_rows = batch_rows(batch)
@@ -488,6 +520,9 @@ class Trainer:
                     with step_context(self.precision, self.device):
                         outputs = module.validation_step(batch, batch_idx)
                     self._call("on_validation_batch_end", outputs, batch, batch_idx)
+                self._val_sums, self._val_weights = self.strategy.reduce_sums(
+                    self._val_sums, self._val_weights
+                )
                 self._publish_validation()
                 self._call("on_validation_epoch_end")
                 logged = self._publish_validation()
@@ -505,8 +540,12 @@ class Trainer:
 
     # ── checkpoints ────────────────────────────────────────────────────────
 
-    def dump_checkpoint(self) -> Dict[str, Any]:
-        """Everything a resume needs, as one dict."""
+    def dump_checkpoint(self, data_states: Optional[List[Any]] = None) -> Dict[str, Any]:
+        """Everything a resume needs, as one dict.
+
+        ``data_states`` holds every process's data position, by global rank;
+        without it, this process's own.
+        """
         module = self.module
         checkpoint: Dict[str, Any] = {
             "global_step": self.global_step,
@@ -525,20 +564,29 @@ class Trainer:
             state = callback.state_dict()
             if state:
                 checkpoint["callbacks"][key] = state
-        state_dict = getattr(self.datamodule, "state_dict", None)
-        if callable(state_dict):
-            checkpoint["datamodule_state"] = state_dict()
+        if data_states is None:
+            data_states = [self._data_state()]
+        if any(state is not None for state in data_states):
+            checkpoint["datamodule_states"] = data_states
         self._call_callbacks("on_save_checkpoint", checkpoint)
         on_save = getattr(module, "on_save_checkpoint", None)
         if callable(on_save):
             on_save(checkpoint)
         return checkpoint
 
+    def _data_state(self) -> Any:
+        state_dict = getattr(self.datamodule, "state_dict", None)
+        return state_dict() if callable(state_dict) else None
+
     def save_checkpoint(self, filepath: str) -> None:
-        """Write the checkpoint to ``filepath``, atomically, on rank zero."""
+        """Write the checkpoint to ``filepath``, atomically, on rank zero.
+
+        Every process must call it: each contributes its data position.
+        """
+        data_states = self.strategy.gather_object(self._data_state())
         if not self.is_global_zero:
             return
-        checkpoint = self.dump_checkpoint()
+        checkpoint = self.dump_checkpoint(data_states)
         os.makedirs(os.path.dirname(os.path.abspath(filepath)), exist_ok=True)
         partial = f"{filepath}.partial"
         torch.save(checkpoint, partial)
@@ -556,11 +604,21 @@ class Trainer:
         module.load_state_dict(
             checkpoint["state_dict"], strict=getattr(module, "strict_loading", True)
         )
-        state = checkpoint.get("datamodule_state")
+        states = checkpoint.get("datamodule_states") or []
         load_state = getattr(self.datamodule, "load_state_dict", None)
-        if state is not None and callable(load_state):
-            load_state(state)
-            print("[Checkpoint] Restored dataset positions")
+        if states and callable(load_state):
+            if len(states) == self.world_size:
+                if states[self.global_rank] is not None:
+                    load_state(states[self.global_rank])
+                    if self.is_global_zero:
+                        print("[Checkpoint] Restored dataset positions")
+            elif self.is_global_zero:
+                # Each process reads its own slice of the stream, so positions
+                # saved under another process count do not carry over.
+                print(
+                    f"[Checkpoint] Saved with {len(states)} process(es), resumed "
+                    f"with {self.world_size}: dataset streams start fresh."
+                )
         self._call_callbacks("on_load_checkpoint", checkpoint)
         states = checkpoint.get("callbacks") or {}
         for key, callback in self._keyed_callbacks():

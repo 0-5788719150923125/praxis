@@ -1,105 +1,32 @@
-"""Trainer capabilities system for defining trainer-specific features and limitations."""
+"""What each trainer supports, so callers ask instead of naming trainer types."""
 
 from dataclasses import dataclass
-from typing import Any, Dict, Optional
+from typing import Dict
 
 
 @dataclass
 class TrainerCapabilities:
-    """
-    Defines the capabilities and limitations of a trainer type.
+    """The features a trainer type supports."""
 
-    This allows the system to adapt its behavior based on what each trainer supports,
-    rather than hardcoding checks for specific trainer types throughout the codebase.
-    """
-
-    # Optimization capabilities
-    supports_automatic_optimization: bool = True
+    # Global-norm clipping; it would couple layers that train independently.
     supports_gradient_clipping: bool = True
-    supports_gradient_accumulation: bool = True
-
-    # Training capabilities
-    supports_mixed_precision: bool = True
-    supports_distributed_training: bool = True
-
-    # Callback capabilities
+    # Whether a governor may change the accumulation factor mid-run.
     supports_accumulation_schedule: bool = True
-
-    # Special initialization requirements
-    requires_custom_init: bool = False
-    requires_optimizer_config: bool = False
-
-    # Whether ``praxis.trainers.trainer.Trainer`` drives the trainer's module,
-    # and so whether the per-batch callbacks that read the module apply.
-    uses_training_loop: bool = False
-    uses_manual_optimization: bool = False
+    # Whether the module trains the model's own forward, so probes that
+    # perturb the weights and re-score that forward read what was trained.
+    trains_model_forward: bool = True
 
 
-# Registry of trainer capabilities
 TRAINER_CAPABILITIES: Dict[str, TrainerCapabilities] = {
-    "backpropagation": TrainerCapabilities(
-        uses_training_loop=True,
-    ),
+    "backpropagation": TrainerCapabilities(),
     "mono_forward": TrainerCapabilities(
-        # MF runs its own per-worker optimizers and does not use the
-        # training loop's optimizer stepping or gradient clipping.
-        supports_automatic_optimization=False,
         supports_gradient_clipping=False,
-        supports_accumulation_schedule=False,
-        # ``requires_custom_init=True`` signals main.py/factory callers
-        # that this trainer type is constructed directly rather than
-        # wrapped in a training module.
-        requires_custom_init=True,
-        requires_optimizer_config=False,
-        uses_training_loop=False,
-        uses_manual_optimization=False,
+        trains_model_forward=False,
     ),
-    "mono_forward_ray": TrainerCapabilities(
-        # Same MF math + factory contract as the in-process profile;
-        # the only difference is which worker backend hosts each layer.
-        supports_automatic_optimization=False,
-        supports_gradient_clipping=False,
-        supports_accumulation_schedule=False,
-        requires_custom_init=True,
-        requires_optimizer_config=False,
-        uses_training_loop=False,
-        uses_manual_optimization=False,
-    ),
-    "pipeline": TrainerCapabilities(
-        supports_automatic_optimization=False,
-        supports_gradient_clipping=False,
-        supports_accumulation_schedule=False,
-        requires_custom_init=True,
-        uses_manual_optimization=True,
-    ),
-    # Default capabilities for unknown trainer types
     "default": TrainerCapabilities(),
 }
 
 
 def get_trainer_capabilities(trainer_type: str) -> TrainerCapabilities:
-    """
-    Get the capabilities for a specific trainer type.
-
-    Args:
-        trainer_type: The type of trainer
-
-    Returns:
-        TrainerCapabilities object defining what the trainer supports
-    """
+    """The capabilities of ``trainer_type``, or the defaults for an unknown one."""
     return TRAINER_CAPABILITIES.get(trainer_type, TRAINER_CAPABILITIES["default"])
-
-
-def trainer_supports(trainer_type: str, capability: str) -> bool:
-    """
-    Check if a trainer supports a specific capability.
-
-    Args:
-        trainer_type: The type of trainer
-        capability: The capability to check (as attribute name)
-
-    Returns:
-        True if the trainer supports the capability, False otherwise
-    """
-    capabilities = get_trainer_capabilities(trainer_type)
-    return getattr(capabilities, capability, False)

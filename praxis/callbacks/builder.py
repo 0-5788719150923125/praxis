@@ -54,10 +54,16 @@ def build_training_callbacks(
         TerminalInterface,
     )
     from praxis.trainers.capabilities import get_trainer_capabilities
+    from praxis.trainers.mono_forward import inference_model
+    from praxis.trainers.strategy import global_rank
     from praxis.utils import get_memory_info
 
     api_server = services.api_server
     cache_dir = run.cache_dir
+    # Under several processes, callbacks that only observe (logging, charts,
+    # the terminal, evaluation) run on global rank 0; callbacks that change
+    # training run on every rank, so the replicas stay identical.
+    lead = global_rank() == 0
 
     callbacks = [SignalHandlerCallback()]
 
@@ -104,23 +110,24 @@ def build_training_callbacks(
             )
         )
 
-    callbacks.append(
-        PeriodicEvaluation(
-            eval_every=cfg.eval_every,
-            eval_tasks=cfg.eval_tasks,
-            model=model,
-            device=cfg.device,
-            vocab_size=cfg.vocab_size,
-            debug=cfg.debug,
+    if lead:
+        callbacks.append(
+            PeriodicEvaluation(
+                eval_every=cfg.eval_every,
+                eval_tasks=cfg.eval_tasks,
+                model=inference_model(cfg.trainer_type, model),
+                device=cfg.device,
+                vocab_size=cfg.vocab_size,
+                debug=cfg.debug,
+            )
         )
-    )
 
     # Sample-based proper scoring rule at validation. Only meaningful for
     # likelihood-free models (CALM's energy generator): a standard-logits model
     # already has exact likelihood via val_loss, which is cheaper and far
     # less noisy than a sampled Brier estimate.
     encoder = getattr(model, "encoder", None)
-    if encoder and hasattr(encoder, "generator"):
+    if lead and encoder and hasattr(encoder, "generator"):
         callbacks.append(BrierLMCallback(tokenizer=tokenizer))
 
     # Weight-editing RL controllers. rl_type is a list; each profile entry
@@ -183,6 +190,10 @@ def build_training_callbacks(
     except ImportError:
         pass
 
+    if not lead:
+        # Everything below observes; rank 0 alone writes the run's records.
+        return callbacks
+
     callbacks.append(MetricsLoggerCallback(run_dir=cache_dir))
 
     # Per-layer gradient dynamics are universal; expert dynamics need a router.
@@ -222,10 +233,8 @@ def build_training_callbacks(
     # fixed 2D slice (the terrain) + a best-effort SGLD lambda-hat. Stashes onto
     # the model; DynamicsLoggerCallback drains the scalars and the snapshot
     # route serves the grid. Constants are model-agnostic (no per-run tuning).
-    # Needs the training loop's hooks + module._handle_batch_format, so it only
-    # applies to the standard backprop trainer (not Mono-Forward, which runs
-    # its own per-worker loop).
-    if get_trainer_capabilities(cfg.trainer_type).uses_training_loop:
+    # It re-scores the model's own forward, which Mono-Forward does not train.
+    if get_trainer_capabilities(cfg.trainer_type).trains_model_forward:
         from praxis.callbacks import RLCTLandscapeCallback
 
         callbacks.append(RLCTLandscapeCallback())
@@ -334,7 +343,7 @@ def build_training_callbacks(
             debug=cfg.debug,
             get_memory_info=get_memory_info,
             api_server=api_server,
-            dashboard=services.dashboard if cfg.local_rank == 0 else None,
+            dashboard=services.dashboard,
         )
     )
 

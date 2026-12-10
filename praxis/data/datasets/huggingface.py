@@ -110,7 +110,7 @@ class HuggingfaceDataset(PraxisSampler):
         self._dataset_args = dict(dataset_args)  # kept for mid-run cache fallback
         try:
             try:
-                self.dataset = self._load_frugal(dataset_args)
+                self.dataset = self._load_split(dataset_args)
             except Exception as e:
                 if not is_unrecoverable(e):
                     raise
@@ -122,7 +122,7 @@ class HuggingfaceDataset(PraxisSampler):
                     f"({type(e).__name__}: {str(e)[:120]}) and retrying."
                 )
                 reset_hub_session()
-                self.dataset = self._load_frugal(dataset_args)
+                self.dataset = self._load_split(dataset_args)
         except Exception as e:
             if hf_offline() or not is_skippable_load_error(e):
                 raise
@@ -138,7 +138,7 @@ class HuggingfaceDataset(PraxisSampler):
             self._cache_only = True
             dataset_args["streaming"] = False
             try:
-                self.dataset = self._load_frugal(dataset_args)
+                self.dataset = self._load_split(dataset_args)
                 print(
                     f"[DATA] {self.dataset_path} streaming failed "
                     f"({type(e).__name__}: {str(e)[:120]}); using local cache."
@@ -171,6 +171,24 @@ class HuggingfaceDataset(PraxisSampler):
         self._retired = False
         self._revive_at = 0.0
         self._revive_delay = REVIVE_INITIAL_SECONDS
+
+    def _load_split(self, dataset_args: Dict):
+        """``_load_frugal``, then this process's share of the stream.
+
+        Under several training processes each reads a disjoint slice (whole
+        shards when they divide evenly, every N-th example otherwise), so N
+        processes do not train on the same documents N times.
+        """
+        dataset = self._load_frugal(dataset_args)
+        from praxis.trainers.strategy import global_rank, world_size
+
+        if world_size() > 1:
+            from datasets.distributed import split_dataset_by_node
+
+            dataset = split_dataset_by_node(
+                dataset, rank=global_rank(), world_size=world_size()
+            )
+        return dataset
 
     def _load_frugal(self, dataset_args: Dict):
         """Load the stream with small fetches: prune to the columns we actually
@@ -283,7 +301,7 @@ class HuggingfaceDataset(PraxisSampler):
                         # Actually get a fresh client (the dead transport is
                         # usually a closed shared client); reusing it refails.
                         reset_hub_session()
-                        self.dataset = self._load_frugal(dict(self._dataset_args))
+                        self.dataset = self._load_split(dict(self._dataset_args))
                         shuffle_args = {"seed": self.base_seed + self.restart_count}
                         if self.is_streaming:
                             shuffle_args["buffer_size"] = self.buffer_size
@@ -322,7 +340,7 @@ class HuggingfaceDataset(PraxisSampler):
             self.is_streaming = False
             self._cache_only = True
             cached_args = dict(self._dataset_args, streaming=False)
-            self.dataset = self._load_frugal(cached_args)
+            self.dataset = self._load_split(cached_args)
             self.shuffled_dataset = self.dataset.shuffle(seed=self.base_seed)
             self.dataset_iterator = iter(self.shuffled_dataset)
             print(
@@ -361,7 +379,7 @@ class HuggingfaceDataset(PraxisSampler):
             reset_hub_session()
             self.is_streaming = self._dataset_args.get("streaming", True)
             self._cache_only = False
-            self.dataset = self._load_frugal(dict(self._dataset_args))
+            self.dataset = self._load_split(dict(self._dataset_args))
             # A new seed, so a revived training stream does not replay its start.
             self.restart_count += 1
             shuffle_args = {"seed": self.base_seed + self.restart_count}

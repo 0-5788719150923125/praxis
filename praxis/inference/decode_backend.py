@@ -13,9 +13,8 @@ There is one backend, :class:`ModelBackend`, and that is the point: it wraps
 deadline a ``MaxTimeCriteria``, and the positional cap a ``MaxLengthCriteria``.
 Nothing here re-implements any of them.
 
-Mono-Forward, whose weights live on Ray actors rather than in one module, used
-to be a second backend carrying its own copies of all of that. It is now a
-``PreTrainedModel`` face over the actor chain
+Mono-Forward decodes through a route the model's own forward does not run. It
+is a ``PreTrainedModel`` face over that route
 (:class:`praxis.trainers.mono_forward.hf_model.MonoForwardLM`) handed to this
 same backend, so the difference is confined to the forward.
 """
@@ -166,8 +165,8 @@ class ModelBackend(DecodeBackend):
 
         ``PreTrainedModel`` answers this itself, and asking it rather than
         walking ``parameters()`` is what lets a model with no parameters of its
-        own work - the Mono-Forward face holds none, because its weights are on
-        Ray actors. The walk stays as the fallback for a bare module.
+        own work - the Mono-Forward face holds none. The walk stays as the
+        fallback for a bare module.
         """
         device = getattr(self.model, "device", None)
         if device is not None:

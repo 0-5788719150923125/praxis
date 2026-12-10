@@ -318,8 +318,7 @@ def resolve_resume_checkpoint(cache_dir, reset=False):
     """Find a checkpoint to resume from, or None to start fresh.
 
     Prefers the ``last.ckpt`` symlink, then batch checkpoints
-    newest-first, then a Mono-Forward ``mono_forward.pt`` (saved to a
-    different path than the backprop checkpoints). Corrupt candidates are skipped with
+    newest-first. Corrupt candidates are skipped with
     a warning instead of crashing the launch. Honors --reset and the
     force_reset environment feature.
     """
@@ -339,7 +338,6 @@ def resolve_resume_checkpoint(cache_dir, reset=False):
         candidates += [
             os.path.join(ckpt_dir, f) for _, f in sorted(batches, reverse=True)
         ]
-    candidates.append(os.path.join(cache_dir, "mono_forward.pt"))
 
     seen = set()
     for path in candidates:

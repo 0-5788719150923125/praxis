@@ -45,8 +45,7 @@ def ensure_service_extras(cfg) -> None:
 
     The web server is on unless ``--no-web`` and the dashboard unless
     ``--no-dashboard``, so a default run installs both on first launch and a
-    run with both off never pulls them. Same contract as
-    :func:`praxis.trainers.ray_support.ensure_ray`.
+    run with both off never pulls them.
     """
     wanted = []
     if not cfg.no_web:
@@ -119,7 +118,7 @@ def _create_dashboard(cfg, run):
 def start_services(
     cfg, run, generator, tokenizer, integration_loader, param_stats, ckpt_path
 ):
-    """Start rank-0 services and run integration init hooks (all ranks).
+    """Start the services (global rank 0) and run integration init hooks (all ranks).
 
     Init hooks run before datasets are loaded so integrations are ready when
     their datasets are checked.
@@ -127,7 +126,11 @@ def start_services(
     dashboard = None
     api_server = None
     spider = None
-    if cfg.local_rank == 0:
+    from praxis.trainers.strategy import global_rank
+
+    # One set of services per run, on global rank 0, where the observing
+    # callbacks run.
+    if global_rank() == 0:
         dashboard = _create_dashboard(cfg, run)
         if not cfg.no_web:
             from praxis.web.services import build_api_server

@@ -93,6 +93,6 @@ class OptimizationGroup:
             help=(
                 "Global gradient-norm clip threshold. Watch the optimizer "
                 "card's Clip Rate to tell whether it's binding. Ignored by "
-                "trainers that don't support clipping (mono_forward/pipeline)."
+                "trainers that don't support clipping (mono_forward)."
             ),
         )

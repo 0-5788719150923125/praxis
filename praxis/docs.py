@@ -765,6 +765,8 @@ _LAUNCH_COMMANDS_SECTION = [
     "| `./launch compose [args...]` | Run inside Docker Compose (auto-detects ARM vs x86_64); forwards all remaining args to a containerized `./launch`. With `PRAXIS_HOST` set (environment or `.env`), it first starts Traefik on ports 80/443 with a Let's Encrypt certificate for that host, proxying to the run. |",
     "| `./launch test [pytest args...]` | Run the test suite via pytest; forwards all remaining args (e.g. `./launch test -x`). |",
     "",
+    "Every run is capped at 80% of physical RAM (plus a quarter of that in swap) - a systemd user scope on the host, the container's memory limit under compose - so a run that outgrows RAM is killed on its own instead of freezing the desktop. It also runs at lower CPU/IO priority and as the kernel's first OOM victim. `PRAXIS_MEM_LIMIT=24g` sets the cap; `PRAXIS_MEM_LIMIT=0` lifts it. Without a systemd user manager the cap is skipped and the rest still applies.",
+    "",
 ]
 
 

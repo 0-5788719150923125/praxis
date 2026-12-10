@@ -25,7 +25,7 @@ def count_optimizer_parameters(
 
     Args:
         optimizer: The main optimizer
-        model: Optional model to check for layer-wise optimizers (e.g., MonoForward decoder)
+        model: Unused; kept for callers.
 
     Returns:
         Total number of parameters in optimizer state
@@ -39,20 +39,6 @@ def count_optimizer_parameters(
             for k, v in state.items():
                 if torch.is_tensor(v):
                     optimizer_params += v.numel()
-
-    # Check for layer-wise optimizers in MonoForward decoder
-    if model and hasattr(model, "decoder") and hasattr(model.decoder, "locals"):
-        decoder = model.decoder
-        # Check if layers have their own optimizers (LayerWithOptimizer wrapper)
-        for layer in decoder.locals:
-            if hasattr(layer, "optimizer") and layer.optimizer is not None:
-                opt = layer.optimizer
-                for group in opt.param_groups:
-                    for p in group["params"]:
-                        state = opt.state.get(p, {})
-                        for k, v in state.items():
-                            if torch.is_tensor(v):
-                                optimizer_params += v.numel()
 
     return optimizer_params
 

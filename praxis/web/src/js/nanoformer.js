@@ -413,7 +413,7 @@ class Nanoformer {
   // Mono-Forward: each block trains its own local next-token loss; gradients
   // never cross a block boundary (the input to block i>0 is detached). Block 0
   // also trains the token + positional embeddings. Each block carries its own
-  // optimizer, mirroring the per-actor optimizer in praxis/trainers/mono_forward.
+  // optimizer.
   trainLayerWise(ids, targets, opts) {
     let carry = this.inputs(ids); // tracked; block 0 trains the embeddings
     let total = 0;

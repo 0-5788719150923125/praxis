@@ -6,10 +6,11 @@ local goodness score at the cut, so no gradient ever crosses a cut - each
 segment trains from its own local loss, and one ordinary backward pass over
 the (disconnected) graph trains every segment simultaneously. No actors, no
 pipelines, no parallelism machinery: autograd already decomposes a
-disconnected graph into independent local updates. The older trainers in
-``praxis/trainers/mono_forward/`` exist for the distributed story; this
-module is the sequential one, integrated with the decoder like any other
-component (halting, width, compression).
+disconnected graph into independent local updates. The ``mono_forward``
+trainer keeps a projection per layer and backpropagates each local loss as
+soon as it exists, for constant activation memory; this module is the
+one-backward form, integrated with the decoder like any other component
+(halting, width, compression).
 
 Cut schedules (``--mono-type``), chosen to plan ahead rather than hard-code
 the flat layout:

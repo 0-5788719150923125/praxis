@@ -148,11 +148,6 @@ class RunConfig:
     master_addr: str = "localhost"
     master_port: int = 29500
 
-    # Ray Mono-Forward knobs (ignored by non-mono_forward trainers)
-    ray_address: Optional[str] = None
-    ray_num_replicas_per_layer: int = 1
-    ray_head_sync_every: int = 50
-    ray_pipeline_api: str = "manual"
 
     # Escape hatches for the rare consumer that needs the raw inputs
     args: Any = None
@@ -248,10 +243,6 @@ class RunConfig:
             node_rank=get("node_rank", 0),
             master_addr=get("master_addr", "localhost"),
             master_port=get("master_port", 29500),
-            ray_address=get("ray_address"),
-            ray_num_replicas_per_layer=get("ray_num_replicas_per_layer", 1),
-            ray_head_sync_every=get("ray_head_sync_every", 50),
-            ray_pipeline_api=get("ray_pipeline_api", "manual"),
             args=args,
             raw=processed_args,
         )
@@ -265,11 +256,4 @@ class RunConfig:
         """
         return resolve_precision(self.precision, self.device, verbose=False)
 
-    def apply_distributed_env(self) -> None:
-        """Export distributed env vars for a multi-node launch. Only touched for
-        multi-node runs so single-node is untouched.
-        """
-        if self.num_nodes > 1:
-            os.environ["MASTER_ADDR"] = self.master_addr
-            os.environ["MASTER_PORT"] = str(self.master_port)
-            os.environ["NODE_RANK"] = str(self.node_rank)
+

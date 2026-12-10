@@ -2,9 +2,14 @@
 
 > Status: **built, 2026-12-09.** Lightning is gone: `praxis/trainers/trainer.py`
 > is the loop, `praxis/callbacks/base.py` the callback contract,
-> `praxis/trainers/strategy.py` the single-device seam (more than one process
-> is a named error; Section 4 stays the plan for DDP). Steps 1-8 are done; step 9
-> (mono-forward on the shared callbacks) is not. Parity: on identical data the
+> `praxis/trainers/strategy.py` the device seam. All nine steps are done. DDP
+> (Section 4) is native: `--device cuda` starts one process per GPU (or launch
+> with `torchrun`), `--num-nodes` with the rendezvous flags spans machines, the
+> HF stream is split by rank, and observers and services run on global rank 0.
+> Tested with real Gloo processes (one GPU here, so NCCL is untested).
+> Mono-forward (step 9) is a training module on the shared loop
+> (`praxis/trainers/mono_forward/module.py`); the Ray backend and its `--ray-*`
+> flags are retired. Parity: on identical data the
 > new loop matches the Lightning reference's per-step learning rate and tracks
 > its loss within about 0.005; the gap is the old `AccumulationSchedule`, whose
 > `{1: factor}` schedule ran the first two optimizer steps on one microbatch

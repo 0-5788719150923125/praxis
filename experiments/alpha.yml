@@ -21,7 +21,8 @@
 # --- hardware -----------------------------------------------------------------
 
 
-# Device to use.
+# Device to train on: cpu, cuda:N for one GPU, or cuda for every GPU on the host
+# (one process per GPU, under DDP).
 #
 # Default: cpu
 
@@ -762,20 +763,13 @@ seed: 42
 # --- training -----------------------------------------------------------------
 
 
-# Training strategy to use. 'backpropagation' is standard gradient descent. The
-# Mono-Forward profiles share the same training math (each layer trains locally
-# against a per-layer projection matrix, O(1) activation memory in depth) and
-# differ only in worker backend: 'mono_forward' runs every layer in the driver
-# process under a single CUDA context (single host, low VRAM overhead), while
-# 'mono_forward_ray' spawns one Ray actor per layer (multi-host capable,
-# ~300-500 MB CUDA context per actor).
+# Training strategy to use. 'backpropagation' is standard gradient descent.
+# 'mono_forward' trains each layer locally against its own projection matrix,
+# with activation memory constant in depth.
 #
-# The training loop that updates the model. The Mono-Forward profiles share one
-# training math - each layer trains locally against a per-layer projection
-# matrix, with O(1) activation memory in depth - and differ only in worker
-# backend.
+# The training loop that updates the model.
 #
-# Options: backpropagation, mono_forward, mono_forward_ray
+# Options: backpropagation, mono_forward
 
 # trainer_type: backpropagation
 
@@ -818,39 +812,6 @@ seed: 42
 # validation overhead. Can also be set in experiment YAML as 'val_every'.
 
 # val_every: 1024
-
-
-# Ray cluster address for --trainer-type mono_forward. Default None means 'start
-# a fresh in-process Ray cluster' - correct for both the single-host Phase 2/3
-# path and the Phase 4 multi-raylet compose test (which exports
-# RAY_ADDRESS=127.0.0.1:6379 in the environment, taking precedence over this
-# flag). Pass an explicit address like '127.0.0.1:6379' to join a pre-existing
-# cluster. Do NOT pass 'auto' unless a cluster definitely exists - 'auto' errors
-# loud if nothing is running.
-
-# ray_address: null
-
-
-# Number of LayerActor replicas to spawn per Mono-Forward layer. Phase 3 keeps
-# this at 1; replica-level data parallelism is a Phase 5+ concern.
-
-# ray_num_replicas_per_layer: 1
-
-
-# Number of batches between shared-head synchronization rounds across actors
-# (only meaningful for --trainer-type mono_forward).
-
-# ray_head_sync_every: 50
-
-
-# Whether to drive the Mono-Forward pipeline with Ray's experimental_compile()
-# DAG API ('compiled') or with a manual ray.wait()-based driver loop ('manual').
-# Default is 'manual' because it only uses stable Ray APIs. Only applies to
-# --trainer-type mono_forward_ray.
-#
-# Options: compiled, manual
-
-# ray_pipeline_api: manual
 
 
 # --- optimization -------------------------------------------------------------
@@ -908,7 +869,7 @@ seed: 42
 
 # Global gradient-norm clip threshold. Watch the optimizer card's Clip Rate to
 # tell whether it's binding. Ignored by trainers that don't support clipping
-# (mono_forward/pipeline).
+# (mono_forward).
 
 # gradient_clip_val: 10.0
 

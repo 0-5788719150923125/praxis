@@ -29,7 +29,6 @@ from praxis.trainers import (
     assemble_model,
     assemble_trainer,
     build_model_info,
-    ensure_ray,
     print_training_banner,
     run_training,
     serve_model,
@@ -58,16 +57,16 @@ def main():
     if cfg.train_tokenizer:
         return run_train_tokenizer_cli(cfg)
 
-    # Ray is an optional runtime install (like integrations): only fetched when
-    # the selected trainer actually needs it, before anything imports `ray`.
-    ensure_ray(cfg.trainer_type)
-    # The web server and the terminal dashboard are extras, fetched the same
-    # way the first time a run uses them.
+    # The web server and the terminal dashboard are extras, fetched the first
+    # time a run uses them.
     from praxis.services import ensure_service_extras
 
     ensure_service_extras(cfg)
 
-    cfg.apply_distributed_env()
+    # Rank and device first: the data stream is split by rank as it is built.
+    from praxis.trainers.strategy import prepare_topology
+
+    prepare_topology(cfg)
     run = setup_training_run(cfg)
 
     tokenizer = create_tokenizer(
@@ -91,8 +90,13 @@ def main():
 
     # --no-train has no training loop to drain the request queue, so the
     # generator answers each request in place, on the caller's thread.
+    from praxis.trainers.mono_forward import inference_model
+
     generator = Generator(
-        bundle.model, tokenizer, device=cfg.device, synchronous=cfg.no_train
+        inference_model(cfg.trainer_type, bundle.model),
+        tokenizer,
+        device=cfg.device,
+        synchronous=cfg.no_train,
     )
     # Pay any one-time decode setup (compiling the decode-time memory bodies at
     # every bucket rung) HERE, where nothing is waiting on it. The alternative
@@ -175,9 +179,6 @@ def main():
         tokenizer,
         ckpt_path,
         callbacks,
-        model_info,
-        services,
-        warmup_steps,
     )
 
     show_launch_animation(bundle.model, run.truncated_hash)

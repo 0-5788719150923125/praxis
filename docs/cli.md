@@ -17,13 +17,15 @@ Handled by the `./launch` wrapper itself (before Python), so they do not appear 
 | `./launch compose [args...]` | Run inside Docker Compose (auto-detects ARM vs x86_64); forwards all remaining args to a containerized `./launch`. With `PRAXIS_HOST` set (environment or `.env`), it first starts Traefik on ports 80/443 with a Let's Encrypt certificate for that host, proxying to the run. |
 | `./launch test [pytest args...]` | Run the test suite via pytest; forwards all remaining args (e.g. `./launch test -x`). |
 
+Every run is capped at 80% of physical RAM (plus a quarter of that in swap) - a systemd user scope on the host, the container's memory limit under compose - so a run that outgrows RAM is killed on its own instead of freezing the desktop. It also runs at lower CPU/IO priority and as the kernel's first OOM victim. `PRAXIS_MEM_LIMIT=24g` sets the cap; `PRAXIS_MEM_LIMIT=0` lifts it. Without a systemd user manager the cap is skipped and the rest still applies.
+
 ### hardware
 
 | Flag | Type | Default | Description |
 | --- | --- | --- | --- |
 | `--batch-size` | int | `1` | Batch size to use for training |
 | `--checkpoint-every` | int | `None` | Apply gradient checkpointing every X layers |
-| `--device` | str | `cpu` | Device to use |
+| `--device` | str | `cpu` | Device to train on: cpu, cuda:N for one GPU, or cuda for every GPU on the host (one process per GPU, under DDP). |
 | `--master-addr` | str | `None` | Hostname or IP of the rank-0 node (overrides MASTER_ADDR env var) |
 | `--master-port` | int | `None` | Port for distributed rendezvous on the rank-0 node (overrides MASTER_PORT env var) |
 | `--node-rank` | int | `None` | Rank of this node among all nodes (overrides NODE_RANK env var) |
@@ -118,11 +120,7 @@ Handled by the `./launch` wrapper itself (before Python), so they do not appear 
 | `--max-steps` | int | `None` | Maximum number of training steps (None for infinite training) |
 | `--no-compile` | bool | `False` | Disable torch.compile of the model (slower, but cleaner stack traces and lower memory) |
 | `--no-train` | bool | `False` | Serve the model without training it |
-| `--ray-address` | str | `None` | Ray cluster address for --trainer-type mono_forward. Default None means 'start a fresh in-process Ray cluster' - correct for both the single-host Phase 2/3 path and the Phase 4 multi-raylet compose test (which exports RAY_ADDRESS=127.0.0.1:6379 in the environment, taking precedence over this flag). Pass an explicit address like '127.0.0.1:6379' to join a pre-existing cluster. Do NOT pass 'auto' unless a cluster definitely exists - 'auto' errors loud if nothing is running. |
-| `--ray-head-sync-every` | int | `50` | Number of batches between shared-head synchronization rounds across actors (only meaningful for --trainer-type mono_forward). |
-| `--ray-num-replicas-per-layer` | int | `1` | Number of LayerActor replicas to spawn per Mono-Forward layer. Phase 3 keeps this at 1; replica-level data parallelism is a Phase 5+ concern. |
-| `--ray-pipeline-api` | str | `manual` | Whether to drive the Mono-Forward pipeline with Ray's experimental_compile() DAG API ('compiled') or with a manual ray.wait()-based driver loop ('manual'). Default is 'manual' because it only uses stable Ray APIs. Only applies to --trainer-type mono_forward_ray. (choices: compiled, manual) |
-| `--trainer-type` | str | `backpropagation` | Training strategy to use. 'backpropagation' is standard gradient descent. The Mono-Forward profiles share the same training math (each layer trains locally against a per-layer projection matrix, O(1) activation memory in depth) and differ only in worker backend: 'mono_forward' runs every layer in the driver process under a single CUDA context (single host, low VRAM overhead), while 'mono_forward_ray' spawns one Ray actor per layer (multi-host capable, ~300-500 MB CUDA context per actor). (choices: backpropagation, mono_forward, mono_forward_ray) |
+| `--trainer-type` | str | `backpropagation` | Training strategy to use. 'backpropagation' is standard gradient descent. 'mono_forward' trains each layer locally against its own projection matrix, with activation memory constant in depth. (choices: backpropagation, mono_forward) |
 | `--val-every` | int | `1024` | Run validation every N optimizer steps, whatever the accumulation factor. Lower values like 64 or 128 give faster feedback at the cost of more validation overhead. Can also be set in experiment YAML as 'val_every'. |
 | `--warmup-steps` | int | `None` | LR warmup horizon in optimizer steps. Also gates the CALM KL anneal and codec-freeze floor. Default: target_batch_size * 4. |
 
@@ -139,7 +137,7 @@ Handled by the `./launch` wrapper itself (before Python), so they do not appear 
 | Flag | Type | Default | Description |
 | --- | --- | --- | --- |
 | `--fixed-schedule` | bool | `False` | Use a fixed (constant) learning rate schedule |
-| `--gradient-clip-val` | float | `10.0` | Global gradient-norm clip threshold. Watch the optimizer card's Clip Rate to tell whether it's binding. Ignored by trainers that don't support clipping (mono_forward/pipeline). |
+| `--gradient-clip-val` | float | `10.0` | Global gradient-norm clip threshold. Watch the optimizer card's Clip Rate to tell whether it's binding. Ignored by trainers that don't support clipping (mono_forward). |
 | `--loss-func` | str | `cross_entropy` | The loss function to use (choices: cross_entropy, dedup, focal, focal_alpha, mode_cross_entropy, mode_baseline_cross_entropy, hem, hem_plus, mile, stablemax, contrastive_token, halo, cut_cross_entropy) |
 | `--no-mask-prompts` | bool | `False` | Drop the assistant_mask before composing loss weights so every token contributes (the pre-2bc2cd4 language-modeling objective). Default off, meaning prompts are masked. Useful for small models that lack the capacity for the SFT-style prompt-conditional split. |
 | `--optimizer` | str | `Lion` | The optimizer profile to use (choices: AdamW, Lion, MARS, Muon, MuonGeo, LionGeo, Prodigy) |

@@ -67,11 +67,16 @@ def _build_trainer_params(cfg, bundle, callbacks, logger):
 def _accumulation_factor(cfg) -> int:
     """Microbatches per optimizer step, to reach ``target_batch_size``.
 
-    The static factor; a batch governor replaces it from ``on_train_start``.
+    Counts every process: each trains ``batch_size`` rows per microbatch, so N
+    processes need 1/N of the accumulation. The static factor; a batch
+    governor replaces it from ``on_train_start``.
     """
-    if cfg.batch_size >= cfg.target_batch_size:
+    from praxis.trainers.strategy import world_size
+
+    rows = cfg.batch_size * world_size()
+    if rows >= cfg.target_batch_size:
         return 1
-    return -(-cfg.target_batch_size // cfg.batch_size)
+    return -(-cfg.target_batch_size // rows)
 
 
 def assemble_trainer(
@@ -83,19 +88,10 @@ def assemble_trainer(
     tokenizer,
     ckpt_path,
     callbacks,
-    model_info,
-    services,
-    warmup_steps,
 ):
-    """Create the trainer + training module, then route MF inference if needed.
-
-    Keeps the create_trainer_with_module kwarg contract that the
-    mono_forward trainers document; non-MF trainers ignore the Ray knobs.
-    """
-    from praxis.inference import bos_prompt, swap_inference_generator
+    """Create the trainer and its training module."""
     from praxis.trainers.factory import create_trainer_with_module
 
-    api_server = services.api_server
     logger = resolve_training_logger(cfg, run, ckpt_path)
     train_params = _build_trainer_params(cfg, bundle, callbacks, logger)
 
@@ -109,31 +105,8 @@ def assemble_trainer(
         cache_dir=run.cache_dir,
         ckpt_path=ckpt_path,
         trainer_params=train_params,
-        encoder_type=cfg.encoder_type,
         byte_level=cfg.byte_level,
-        pipeline_depth=cfg.pipeline_depth,
-        device=cfg.device,
-        # Ray Mono-Forward flags - ignored by non-mono_forward trainers.
-        ray_address=cfg.ray_address,
-        ray_num_replicas_per_layer=cfg.ray_num_replicas_per_layer,
-        ray_head_sync_every=cfg.ray_head_sync_every,
-        ray_pipeline_api=cfg.ray_pipeline_api,
-        inference_prompt=bos_prompt(tokenizer),
-        inference_every_seconds=cfg.infer_every,
-        model_info=model_info,
-        dashboard_url=api_server.get_api_addr() if api_server else None,
-        accumulate_grad_batches=_accumulation_factor(cfg),
-        optimizer_config=bundle.optimizer_config,
-        optimizer_wrappers=list(cfg.optimizer_wrappers),
-        warmup_steps=warmup_steps,
-        disable_schedule=bundle.disable_schedule,
-        # In optimizer steps.
-        val_every=cfg.val_every,
-        dynamics_log_freq=10,
-        save_every=cfg.save_every,
     )
-
-    swap_inference_generator(trainer, tokenizer, api_server)
     return trainer, train_model
 
 

@@ -57,13 +57,9 @@ class TestTrainerFactory:
         """Test that trainer registry contains expected trainers."""
         assert "backpropagation" in registry.namespace("trainers")
         assert "mono_forward" in registry.namespace("trainers")
-        assert "mono_forward_ray" in registry.namespace("trainers")
 
         # Test that backpropagation trainer is directly accessible
         assert registry.lookup("trainers", "backpropagation") == BackpropagationTrainer
 
-        # Both Mono-Forward profiles are lazy loaders so the package
-        # (and Ray) only get imported when the profile is actually
-        # selected.
+        # A lazy loader, so the package is only imported when selected.
         assert callable(registry.lookup("trainers", "mono_forward"))
-        assert callable(registry.lookup("trainers", "mono_forward_ray"))

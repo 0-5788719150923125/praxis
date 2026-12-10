@@ -5,8 +5,6 @@ from typing import Any, Dict
 
 from praxis import registry
 
-from .capabilities import get_trainer_capabilities
-
 
 def disable_warnings() -> None:
     """Silence library warnings that a training run cannot act on."""
@@ -61,52 +59,13 @@ def create_trainer_with_module(
         trainer_class = trainer_class()  # Call the lazy loader
     print(f"[TRAINER] Using {trainer_type} trainer: {trainer_class.__name__}")
 
-    # Handle different trainer types based on capabilities
-    capabilities = get_trainer_capabilities(trainer_type)
-
-    if trainer_type == "backpropagation":
-        from praxis.trainers.backpropagation import BackpropagationTrainer
-
-        # Tokenizer-driven gate for byte-token-specific behavior; callers
-        # may pass it explicitly, otherwise default to False (the trainer
-        # itself does not derive from the encoder anymore).
-        byte_level = bool(kwargs.get("byte_level", False))
-
-        module = BackpropagationTrainer(
-            model=model,
-            optimizer=optimizer,
-            scheduler=scheduler,
-            hparams=hparams or {},
-            tokenizer=tokenizer,
-            byte_level=byte_level,
-        )
-
-        return Trainer(**(trainer_params or {})), module
-
-    elif trainer_type in ("mono_forward", "mono_forward_ray"):
-        # Both Mono-Forward profiles share the same factory contract:
-        # they ARE the trainer (not a module driven by ``Trainer``), they
-        # read what they need from ``trainer_params``, and they silently
-        # ignore the loop's other keys (precision, callbacks, etc.). The only thing that
-        # changes between the profiles is which trainer class
-        # the ``trainers`` registry resolved to above.
-        merged: Dict[str, Any] = dict(trainer_params or {})
-        merged["cache_dir"] = cache_dir
-        if tokenizer is not None:
-            merged["tokenizer"] = tokenizer
-        for key, value in kwargs.items():
-            if value is not None:
-                merged[key] = value
-
-        trainer = trainer_class(**merged)
-        # Return the raw PraxisForCausalLM as the training module - the
-        # MonoForwardTrainer's ``fit`` method reaches into
-        # ``model.decoder.locals``, ``model.embeds``, and ``model.classifier``
-        # directly, so it wants the unwrapped model, not a training module
-        # around it.
-        return trainer, model
-
-    else:
-        # Standard trainer initialization
-        trainer = trainer_class(**(trainer_params or {}))
-        return trainer, model
+    # Every trainer is a training module the shared loop drives.
+    module = trainer_class(
+        model=model,
+        optimizer=optimizer,
+        scheduler=scheduler,
+        hparams=hparams or {},
+        tokenizer=tokenizer,
+        byte_level=bool(kwargs.get("byte_level", False)),
+    )
+    return Trainer(**(trainer_params or {})), module

@@ -5,6 +5,10 @@ services:
     stdin_open: true
     tty: true
     ipc: host
+    # Host-RAM cap, set per run by ./launch compose (MEM_LIMIT_PERCENT there);
+    # 0 / -1 mean none, which is what a bare `docker compose run` gets.
+    mem_limit: ${PRAXIS_MEM_BYTES:-0}
+    memswap_limit: ${PRAXIS_MEMSWAP_BYTES:--1}
     working_dir: /workspace/praxis
     command: ["./launch"]
     volumes:

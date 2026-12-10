@@ -350,12 +350,6 @@ def test_model_checkpoint_names_keeps_and_links(tmp_path):
     ]
 
 
-def test_more_than_one_process_is_a_named_error(monkeypatch):
-    monkeypatch.setenv("WORLD_SIZE", "2")
-    with pytest.raises(NotImplementedError, match="single-device"):
-        Trainer()
-
-
 def test_callbacks_can_log():
     class Logs(Callback):
         def on_train_batch_end(self, trainer, module, outputs, batch, batch_idx):
