@@ -375,6 +375,30 @@ def _equilibrium_reading() -> Optional[str]:
     return sentence
 
 
+@provider("source_mixing_reading")
+def _source_mixing_reading() -> Optional[str]:
+    """The loop-history mix's readings for the current run, as one sentence: bits
+    lost when every earlier loop's source is replaced by the current one, and how
+    far the answer moves when the solve runs ten times tighter. ``None`` (the
+    paragraph ends on its readings' definitions) for a run that logs neither."""
+    swap = _latest_metric("val_source_swap")
+    tight = _latest_metric("halting/train_tight_gap")
+    if swap is None and tight is None:
+        return None
+    parts = []
+    if swap is not None:
+        parts.append(
+            "replacing the earlier loops' states with the current one costs "
+            f"\\(\\approx {swap:.3f}\\) bits per token"
+        )
+    if tight is not None:
+        parts.append(
+            "solving ten times tighter moves the answer by "
+            f"\\(\\approx {tight:.3f}\\) in relative distance"
+        )
+    return " On the current run, " + ", and ".join(parts) + "."
+
+
 @provider("density_profile")
 def _density_profile() -> Optional[str]:
     """The equilibrium solve's tip-over-head tilt at the first refinement and at

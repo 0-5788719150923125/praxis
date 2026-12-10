@@ -237,6 +237,26 @@ class BaseDecoder(nn.Module):
             if config.block_type == "mru"
             else False
         )
+        # K/V source mixing reads a bank the decoder clears at every solve, so
+        # only a decoder that does that can run it.
+        from praxis.attention.source_mixing import mixing_layers
+
+        self._source_mixers = list(mixing_layers(self))
+        mixing = getattr(config, "kv_mixing", None) or "none"
+        if mixing != "none" and not (self._source_mixers and self.drives_source_mixing):
+            raise ValueError(
+                f"--kv-mixing {mixing} needs the sequential decoder and an attention "
+                "that builds its keys in SelfAttention.forward; "
+                + (
+                    f"{type(self).__name__} does not clear the source bank"
+                    if self._source_mixers
+                    else f"no layer of --attention-type {config.attention_type} mixes"
+                )
+                + "."
+            )
+
+    # Whether forward clears the K/V source bank at every solve.
+    drives_source_mixing = False
 
     def _call_integration_hooks(self, config: ConfigType) -> None:
         """Call integration hooks for decoder initialization.

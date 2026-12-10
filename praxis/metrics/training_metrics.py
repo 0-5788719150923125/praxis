@@ -157,6 +157,19 @@ TRAINING_METRIC_REGISTRY: Dict[str, Dict[str, Any]] = {
             "is_validation": True,
         },
     },
+    "val_source_swap": {
+        "description": (
+            "Bits lost when every mixed K/V source is replaced by the layer's own "
+            "input (--kv-mixing). 0 = the mix adds nothing beyond that input."
+        ),
+        "chart": {
+            "title": "K/V Source Swap Cost",
+            "y_label": "bits per token lost",
+            "y_scale": "linear",
+            "order": 54,
+            "is_validation": True,
+        },
+    },
     "val_codec_bpb": {
         "description": (
             "Teacher-forced reconstruction bits/byte for codec encoders (CALM, "
@@ -1448,6 +1461,33 @@ COMPOSITE_METRIC_REGISTRY: list = [
         "key_pattern": r"^halting/train_start_gap$",
         "legend": True,
         "order": 270,
+    },
+    {
+        "key": "equilibrium_tighter",
+        "type": "multi_expert_line",
+        "title": "Equilibrium: Solved Tighter",
+        "y_label": "||z_tight - z_exit|| / ||z_exit||",
+        "description": (
+            "How far the answer moves when the solve continues to a tenth of the "
+            "tolerance. Near 0.01 or under = the answer does not depend on where "
+            "the solve stopped."
+        ),
+        "key_pattern": r"^halting/train_tight_gap$",
+        "legend": True,
+        "order": 272,
+    },
+    {
+        "key": "equilibrium_tighter_loops",
+        "type": "multi_expert_line",
+        "title": "Equilibrium: Loops to Solve Tighter",
+        "y_label": "loops",
+        "description": (
+            "Extra loops the solve takes to go from the 0.01 tolerance to 0.001. "
+            "At the loop budget = it never got there."
+        ),
+        "key_pattern": r"^halting/train_tight_loops$",
+        "legend": True,
+        "order": 273,
     },
     {
         "key": "rezero_alpha",

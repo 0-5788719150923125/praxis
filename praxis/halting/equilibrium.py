@@ -61,6 +61,12 @@ density"), which the solve makes measurable:
     solves are compared. The warm solve's own length sits beside the cold one's.
     The gap between the warm and cold end states is whether the fixed point is
     unique (a contraction's is).
+  * Solved tighter, on the same probe forwards: the cold solve continued, with
+    whatever it carries between loops, until its residual is a tenth of
+    ``TOLERANCE``. The gap to where it stopped is how much the answer still
+    depends on stopping at the tolerance. A model that reads its own loop
+    history (``--kv-mixing loop_history``) would show it here if it leaned on
+    the size of the last moves rather than their direction.
 """
 
 import math
@@ -88,6 +94,8 @@ PROBE_EVERY: int = 16
 # Smoothing of the probe readings. Probes are PROBE_EVERY times rarer than
 # passes, so at READING_DECAY their trend would lag by hundreds of steps.
 PROBE_DECAY: float = 0.5
+# The tighter solve's tolerance, as a fraction of TOLERANCE.
+TIGHTER: float = 0.1
 
 
 def _ratio(step: Tensor, scale: Tensor, weight: Tensor) -> Tensor:
@@ -340,7 +348,11 @@ class EquilibriumHalting(ReinjectedKLHalting):
         )
 
     def _solve_from(
-        self, start: Tensor, step: Callable[[Tensor], Tensor], weight: Tensor
+        self,
+        start: Tensor,
+        step: Callable[[Tensor], Tensor],
+        weight: Tensor,
+        tolerance: float = TOLERANCE,
     ) -> Tuple[int, Tensor, Tensor]:
         """Loops run, per-position first settled loop (0 = never) and end state."""
         state, previous = start, start.float()
@@ -355,29 +367,46 @@ class EquilibriumHalting(ReinjectedKLHalting):
             settled_at.masked_fill_(
                 (settled_at == 0) & (move / scale.clamp_min(1e-12) < TOLERANCE), loops
             )
-            if float(_ratio(move, scale, weight)) < TOLERANCE:
+            if float(_ratio(move, scale, weight)) < tolerance:
                 break
         return loops, settled_at, previous
 
     @torch.no_grad()
-    def probe(self, hidden_states: Tensor, step: Callable[[Tensor], Tensor]) -> None:
+    def probe(
+        self,
+        hidden_states: Tensor,
+        step: Callable[[Tensor], Tensor],
+        restart: Optional[Callable[[], None]] = None,
+    ) -> None:
         """Re-solve from other tokens' fixed points, and read the solves.
 
-        ``step`` runs one loop of the blocks without gradient. Warm: token t
-        starts at token t-1's cold answer. Random: at the answer of a random
-        other token of the same sequence. Token 0 has nothing before it and is
-        left out of the comparison.
+        ``step`` runs one loop of the blocks without gradient. Tighter: the cold
+        solve continued to a tenth of the tolerance, before anything restarts.
+        Warm: token t starts at token t-1's cold answer. Random: at the answer of
+        a random other token of the same sequence. Token 0 has nothing before it
+        and is left out of the comparison. ``restart`` runs before each solve
+        that starts over.
         """
         cold = hidden_states.detach()
         weight = self._weight(cold)
         compared = weight.clone()
         compared[:, 0] = 0.0
         cold_at = self._settled_at
+        cold_float = cold.float()
+        tight_loops, _, tight_end = self._solve_from(
+            cold, step, weight, tolerance=TOLERANCE * TIGHTER
+        )
+        tight_gap = _ratio(
+            (tight_end - cold_float).norm(dim=-1), cold_float.norm(dim=-1), weight
+        )
         shifted = torch.cat([cold[:, :1], cold[:, :-1]], dim=1)
+        if restart is not None:
+            restart()
         warm_loops, warm_at, warm_end = self._solve_from(shifted, step, weight)
         random_start = _gather(cold, _random_partner(weight))
+        if restart is not None:
+            restart()
         random_loops, random_at, _ = self._solve_from(random_start, step, weight)
-        cold_float = cold.float()
         gap = _ratio(
             (warm_end - cold_float).norm(dim=-1), cold_float.norm(dim=-1), compared
         )
@@ -394,6 +423,8 @@ class EquilibriumHalting(ReinjectedKLHalting):
                 "random_position_loops": float((random_at * both).sum() / count),
                 "cold_position_loops": float((cold_at * both).sum() / count),
                 "start_gap": float(gap),
+                "tight_loops": float(tight_loops),
+                "tight_gap": float(tight_gap),
             },
             decay=PROBE_DECAY,
         )

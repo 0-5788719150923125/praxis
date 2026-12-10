@@ -13,7 +13,7 @@ A deep equilibrium loop: ``kl_log_reinject``'s noise start and input re-read, it
 in training and inference until the state's relative residual falls below 1e-2 or the
 budget runs out, with the Jacobian-free gradient through the last loop only.
 
-Source: [praxis/halting/equilibrium.py:150](../praxis/halting/equilibrium.py#L150)
+Source: [praxis/halting/equilibrium.py:158](../praxis/halting/equilibrium.py#L158)
 
 ## `kl`, `kl_log` - KLDivergenceHalting
 

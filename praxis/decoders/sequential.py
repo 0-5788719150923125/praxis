@@ -5,6 +5,7 @@ from typing import Any, Dict, List, Optional, Tuple, TypeVar, Union
 import torch
 from torch import Tensor, nn
 
+from praxis.attention.source_mixing import begin_solve
 from praxis.containers import LossContainer
 from praxis.decoders.base import BaseDecoder
 from praxis.decoders.checkpoint import create_forward, should_checkpoint
@@ -18,6 +19,8 @@ class SequentialDecoder(BaseDecoder):
     when to stop. Supports multi-cycle "reasoning" passes through the expert
     pool when ``meta`` contains ``use_reason``.
     """
+
+    drives_source_mixing = True
 
     def __init__(self, config: ConfigType) -> None:
         # Heuristically determine reasoning steps based on depth and num_experts
@@ -140,6 +143,8 @@ class SequentialDecoder(BaseDecoder):
         effective_depth = self.halting.get_depth()
         self.halting.seed(hidden_states)
         self.halting.mask(valid)
+        # K/V source mixing reads only this forward's states.
+        begin_solve(self._source_mixers)
         # Mono-forward: reset per-forward state and stash the goodness target
         # (labels for token models, the input stream for latent models).
         self.mono.begin(hidden_states, labels)
@@ -295,6 +300,7 @@ class SequentialDecoder(BaseDecoder):
                     lambda state: self._loop_once(
                         state, ordered_experts, attention_mask, block_ids
                     ),
+                    restart=lambda: begin_solve(self._source_mixers),
                 )
 
         self.halting.release()

@@ -634,6 +634,20 @@ encoding: arc
 # router_type: null
 
 
+# Build attention keys and values from a learned, signed mix of several hidden
+# states instead of each layer's own input (WhiteMatter-style); the profile
+# chooses the states.
+#
+# Keys and values built from a learned, signed mix of several hidden states
+# instead of the layer's own input alone (WhiteMatter, arXiv:2608.18486). A
+# profile chooses the states. Needs plain ``self_attention`` and the sequential
+# decoder, which clears the source bank at every solve.
+#
+# Options: none, loop_history
+
+# kv_mixing: none
+
+
 # Train as a non-autoregressive diffusion model: the sequence is corrupted and
 # reconstructed in place, attention is bidirectional, labels are unshifted, and
 # generation is iterative refinement. Unset = ordinary next-token training.

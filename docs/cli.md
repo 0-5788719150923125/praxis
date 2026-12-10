@@ -69,6 +69,7 @@ Handled by the `./launch` wrapper itself (before Python), so they do not appear 
 | `--head-size` | int | `None` | Specify the inner head dimension |
 | `--hidden-size` | int | `256` | The size of the model's hidden dimensions |
 | `--k-heads` | int | `None` | A sparse MoE, controlling the number of heads to sample. Should be smaller than num_heads to enable. |
+| `--kv-mixing` | str | `none` | Build attention keys and values from a learned, signed mix of several hidden states instead of each layer's own input (WhiteMatter-style); the profile chooses the states (choices: none, loop_history) |
 | `--kv-rank` | int | `None` | Set this value to factorize key/value projections, making them low-rank. A value of 1 is lowest. |
 | `--linear` | bool | `False` | Use a Linear (O(n)) attention mechanism |
 | `--max-position-embeddings` | int | `None` | Maximum positional capacity (unset = the model config's own default) |

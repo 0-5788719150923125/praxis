@@ -83,6 +83,9 @@ class PraxisConfig(PretrainedConfig):
         # See praxis/ghost/__init__.py. "none" = store every weight.
         transform_type: str = "none",
         halting_type: Optional[str] = None,
+        # Keys and values from a learned mix of several hidden states
+        # (praxis/attention/source_mixing.py). "none" = each layer's own input.
+        kv_mixing: str = "none",
         # Non-autoregressive training. When set, the model is bidirectional
         # (``causal`` stays False), labels are unshifted, and generation is
         # iterative refinement. Incompatible with MTP, speculative decode and

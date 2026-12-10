@@ -1,6 +1,6 @@
 # Switching equilibria: solve to a fixed point, jump networks when it won't settle
 
-> Status: **test 1 running on byte-latent-m; reading at step 15,363 in 8.1** (2026-12-09);
+> Status: **test 1 running on byte-latent-m (reading in 8.1); byte-latent-n built, not run (Section 9)** (2026-12-09);
 > scaffolded 2026-12-07: `--halting-type
 > equilibrium` (`praxis/halting/equilibrium.py`), run by
 > `experiments/byte-latent-m.yml`; Section 8 records what was built and the smoke,
@@ -412,3 +412,66 @@ start, so the fixed points carry order, not only the shared hum. Learning:
 validation 3.39 to 2.17 bits per byte, still falling slowly; trunk swap cost
 rose from 0.01 to 0.09 bits, so the decoder reads more of the solved trunk;
 context gain fell from 0.15 to 0.12; copy gain is about zero.
+
+---
+
+## 9. The loop reads its own history: byte-latent-n (2026-12-09)
+
+**The idea (the user's).** WhiteMatter mixes K/V sources across layers. In a
+solved loop the layers are turns, and only the last turn carries gradient
+(Jacobian-free). So keep each turn's input, and let every turn's attention build
+its keys and values from a learned mix of its input at that turn and the two
+before it. Every depth of the computation then reads a different set of three,
+one of them with gradient and two without.
+
+**Why near-copies are not empty.** My first answer was that at the fixed point
+the late turns are near-copies of the final one (-m: first residual 0.45,
+contraction 0.48, so loops 5 to 7 differ by 1 to 2%), and that the turns that
+do differ depend on the start. The user's objection: the paper's own claim is
+that small changes carry geometry, and a magnitude reading misses it
+(information_geometry.md says the same). It holds, and it has a precise form.
+Near `z*`, `z_k - z* ≈ J^k (z_0 - z*)`: each turn applies the Jacobian at the
+answer once more, so the late turns run power iteration on it. The direction of
+their difference converges to the answer's softest direction, the ratio of
+successive differences to its contraction there. Both are properties of the
+fixed point, which holds them only implicitly. It also matches
+recurrent_depth_concentration.md's prediction that deviation concentrates
+across loop steps. What depends on the path is the size and sign of each mode
+(the start, and where the solve stopped).
+
+**What was built** (general, so other WhiteMatter-style mixes are profiles):
+
+- `--kv-mixing` (registry namespace `kv_mixing`, praxis/attention/source_mixing.py).
+  A per-position router from the concatenated sources to signed, unnormalized
+  weights for keys and for values; the mix rescaled to the own input's RMS; the
+  identity at init. A source bank holds every mixing layer's sources for one
+  solve, cleared by the sequential decoder at every forward and through a new
+  `restart` hook before each probe solve that starts over. A profile picks the
+  bank entries: `loop_history` (own input, previous 2 loops, stored detached).
+  A depth mix across layers would be a new profile only.
+- Readings (Source Mixing cards, keys and values as two lines on each): mean
+  signed router weight per source (this loop, 1 and 2 loops back), the other
+  sources' share of |weight|, the share of positions taking a loop-to-loop
+  difference, and the shift of the mixed source from the own input, all read at
+  the loop with gradient (probe and validation solves leave them alone); `val_source_swap`,
+  the bits lost when every other source is replaced by the own input
+  (praxis/metrics/source_probe.py); and, on the equilibrium probe for every run,
+  `tight_gap` / `tight_loops` (two cards): the solve continued to a tenth of
+  the tolerance.
+- `experiments/byte-latent-n.yml`: -m plus `kv_mixing: loop_history`. Paper:
+  framing `attention-source-mixing` (after halting-equilibrium) with inline
+  `paperSourceMixingReading`.
+- Checked on CPU: the mix is exactly plain attention at init; each loop reads
+  its previous two inputs, detached; the router trains; the probe restarts the
+  history; the swap removes what a perturbed router reads. Not run on GPU yet
+  (-m holds it).
+
+**Prediction, written before the run.** The router leaves the identity, with a
+share of positions taking differences above zero, and the swap cost is
+positive: the history is read. The start gap stays near 0.01 and the tighter
+solve moves the answer little: what it reads is geometry, not path. Failure
+modes, each readable in-run: the router stays at the identity (nothing
+learned); the swap cost is positive but the start gap or tight gap rises (it
+learned the path); or the contraction climbs toward 1 (the history destabilized
+the solve). Validation bits can be read against -m at equal steps, since one key
+differs.

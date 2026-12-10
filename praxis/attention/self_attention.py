@@ -146,12 +146,29 @@ class SelfAttention(nn.Module):
                 self.num_query_heads * self.head_dim, hidden_size, bias=False
             )
 
+        # K/V source mixing (praxis/attention/source_mixing.py): keys and values
+        # from a learned mix of several states instead of this input alone.
+        self.kv_mixing = registry.lookup(
+            "kv_mixing", getattr(config, "kv_mixing", None) or "none"
+        )(config)
+        if self.kv_mixing is not None and (
+            self.staged or type(self).forward is not SelfAttention.forward
+        ):
+            raise ValueError(
+                f"--kv-mixing {config.kv_mixing} builds keys and values in "
+                "SelfAttention.forward from the fused projection; "
+                f"{type(self).__name__}"
+                + (" with projection stages" if self.staged else "")
+                + " builds its own, so the mix would never run."
+            )
+
         # Stages and the encoding may publish diagnostics. Merge their chart
         # declarations over the class's own, so the dashboard can find them.
         descriptions = dict(getattr(type(self), "metric_descriptions", None) or {})
         per_layer = set(getattr(type(self), "per_layer_metrics", ()))
-        for part in (self.qkv, self.output, self.encoding):
-            descriptions.update(getattr(type(part), "metric_descriptions", None) or {})
+        for part in (self.qkv, self.output, self.encoding, self.kv_mixing):
+            # Off the instance: a part may size its cards to its own build.
+            descriptions.update(getattr(part, "metric_descriptions", None) or {})
             per_layer |= set(getattr(type(part), "per_layer_metrics", ()))
         if per_layer or len(descriptions) > len(
             getattr(type(self), "metric_descriptions", None) or {}
@@ -205,7 +222,7 @@ class SelfAttention(nn.Module):
     def training_metrics(self) -> dict:
         """Diagnostics published by the stages and the positional encoding."""
         out: dict = {}
-        for part in (self.qkv, self.output, self.encoding):
+        for part in (self.qkv, self.output, self.encoding, self.kv_mixing):
             report = getattr(part, "training_metrics", None)
             if report is not None:
                 out.update(report())
@@ -807,6 +824,18 @@ class SelfAttention(nn.Module):
 
         if self.staged:
             q, k, v, state = self.qkv(inputs)
+        elif self.kv_mixing is not None:
+            # Queries from this input; keys and values from the mixed sources,
+            # through the same rows of the fused projection.
+            q_dim = self.num_query_heads * self.head_dim
+            kv_dim = self.num_heads * self.head_dim
+            weight, bias = self.qkv.weight, self.qkv.bias
+            k_source, v_source = self.kv_mixing(inputs)
+            rows = (slice(0, q_dim), slice(q_dim, q_dim + kv_dim), slice(q_dim + kv_dim, None))
+            q, k, v = (
+                F.linear(x, weight[r], None if bias is None else bias[r])
+                for x, r in zip((inputs, k_source, v_source), rows)
+            )
         else:
             # Calculate QKV
             qkv = self.qkv(inputs)

@@ -105,6 +105,16 @@ class ArchitectureGroup:
         )
 
         group.add_argument(
+            "--kv-mixing",
+            type=str,
+            registry="kv_mixing",
+            default="none",
+            help="Build attention keys and values from a learned, signed mix of "
+            "several hidden states instead of each layer's own input "
+            "(WhiteMatter-style); the profile chooses the states",
+        )
+
+        group.add_argument(
             "--diffusion-type",
             type=str,
             registry="diffusion",

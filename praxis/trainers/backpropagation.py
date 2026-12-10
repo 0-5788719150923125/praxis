@@ -13,6 +13,7 @@ from praxis.data.datasets.manager import InterleaveDataManager
 from praxis.metrics import compute_softmax_collapse
 from praxis.metrics.context_gain import context_gain
 from praxis.metrics.copy_probe import COPY_PROBE_ROWS, copy_gain
+from praxis.metrics.source_probe import source_swap_cost
 from praxis.metrics.trunk_probe import trunk_swap_cost
 from praxis.trainers.compile import try_compile
 
@@ -639,6 +640,13 @@ class BackpropagationTrainer(LightningModule):
             )
             if cost is not None:
                 stats["val_trunk_swap"] = cost
+            # And under --kv-mixing, does the mix of sources matter?
+            # See praxis/metrics/source_probe.py.
+            swap = source_swap_cost(
+                self.model, input_ids, aligned=self.outputs_are_aligned
+            )
+            if swap is not None:
+                stats["val_source_swap"] = swap
 
         self.log_dict(
             stats,

@@ -59,8 +59,15 @@ class BaseHalting(nn.Module):
         """Whether to re-run the loop after this forward, through ``probe``."""
         return False
 
-    def probe(self, hidden_states: Tensor, step: Callable[[Tensor], Tensor]) -> None:
-        """Read the loop again from a start of its own; ``step`` runs one loop."""
+    def probe(
+        self,
+        hidden_states: Tensor,
+        step: Callable[[Tensor], Tensor],
+        restart: Optional[Callable[[], None]] = None,
+    ) -> None:
+        """Read the loop again from a start of its own; ``step`` runs one loop.
+        ``restart`` clears state the loop keeps outside this module (the K/V
+        source bank) before a solve that starts over."""
         pass
 
     def release(self) -> None:
