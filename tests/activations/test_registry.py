@@ -4,16 +4,17 @@ import pytest
 import torch
 
 from praxis import registry
-from praxis.activations import build_activation
+from praxis.activations import activation_traits, build_activation
 from praxis.web.routes.dynamics import _activation_classes, _sample_activation
 
 # Every concrete activation, plus every combination type over a small bank. Two
 # parameter-free values, so a mixture costs the same to exercise as a plain one.
 TEST_VALUES = ["gelu", "tanh"]
+ONE_VALUE_TYPES = ("single", "loop_history")
 SPECS = [(name, name) for name in sorted(registry.namespace("activations"))] + [
     (
         f"type:{name}",
-        {"type": name, "values": TEST_VALUES[: 1 if name == "single" else 2]},
+        {"type": name, "values": TEST_VALUES[: 1 if name in ONE_VALUE_TYPES else 2]},
     )
     for name in registry.namespace("activation_types")
 ]
@@ -39,6 +40,9 @@ def test_is_plottable_on_the_dashboard(function):
     just disappears from the Activation Forward / Derivative charts with no
     error anywhere - it reads as "not in the model" rather than as a bug.
     """
+    # A loop-history wrapper keeps state between calls, so the walker samples
+    # the activation it wraps and never calls the wrapper itself.
+    function = getattr(function, "inner", function)
     assert isinstance(
         function, _activation_classes()
     ), f"the dashboard's model walker does not see {type(function).__name__}"
@@ -61,3 +65,10 @@ def test_no_zero_dim_parameters(function):
     for name, param in function.named_parameters():
         assert param.dim() > 0, f"{name} is 0-dim"
         param.detach().clone().view(torch.uint8)
+
+
+def test_traits_read_a_spec_without_building_it():
+    assert activation_traits("gelu") == {"type": "single", "names": ("gelu",)}
+    nested = {"type": "mix", "values": ["gelu", {"type": "loop_history", "values": ["tanh"]}]}
+    assert activation_traits(nested) == {"type": "mix", "names": ("gelu", "tanh")}
+    assert activation_traits(None) == {"type": None, "names": ()}

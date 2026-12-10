@@ -243,7 +243,7 @@ class BaseDecoder(nn.Module):
 
         self._source_mixers = list(mixing_layers(self))
         mixing = getattr(config, "kv_mixing", None) or "none"
-        if mixing != "none" and not (self._source_mixers and self.drives_source_mixing):
+        if mixing != "none" and not (self._source_mixers and self.clears_solve_state):
             raise ValueError(
                 f"--kv-mixing {mixing} needs the sequential decoder and an attention "
                 "that builds its keys in SelfAttention.forward; "
@@ -254,9 +254,30 @@ class BaseDecoder(nn.Module):
                 )
                 + "."
             )
+        # Activations that read their previous loop keep it between loops the
+        # same way, and get their weights only under a decoder that clears it.
+        from praxis.activations.loop_history import history_layers
 
-    # Whether forward clears the K/V source bank at every solve.
-    drives_source_mixing = False
+        self._history_activations = list(history_layers(self))
+        if self._history_activations and not self.clears_solve_state:
+            raise ValueError(
+                "activation_type loop_history needs the sequential decoder; "
+                f"{type(self).__name__} does not clear the previous loop between "
+                "solves."
+            )
+        for layer in self._history_activations:
+            layer.track()
+        if self.checkpoint_every and (self._source_mixers or self._history_activations):
+            raise ValueError(
+                "--checkpoint-every re-runs a block's forward during backward, by "
+                "which time the state --kv-mixing and activation_type loop_history "
+                "keep between loops belongs to a later loop. Set it to 0."
+            )
+
+    # Whether forward clears, at every solve, the state a solve keeps between
+    # loops outside the hidden state (the K/V source bank, the activations'
+    # previous loop).
+    clears_solve_state = False
 
     def _call_integration_hooks(self, config: ConfigType) -> None:
         """Call integration hooks for decoder initialization.

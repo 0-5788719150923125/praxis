@@ -49,7 +49,7 @@ Praxis is built around 56 registry namespaces. The feature categories below link
 - [Token embeddings](embeddings.md) (15) - Input embedding layers, each called as ``(config, encoder=None)``. Three kinds of entries coexist: block-type defaults for standard models, keyed by ``--block-type``; low-level byte-latent primitives (``tok``, ``hash``); and byte-latent profiles composed from those primitives, referenced by key from encoder profiles. A config-level ``embeddings`` key overrides either default.
 - [Token routers](routers.md) (15) - Token-routing mechanisms, including the Mixture-of-Depths family that skips a fraction of tokens per layer and the SMEAR family that soft-merges expert parameters. Unset runs no router.
 - [Tokenizers](tokenizers.md) (8) - Named tokenizer implementations. Each entry is a callable that takes ``vocab_size=...`` and keyword arguments; ``bpe`` and ``unigram`` dispatch to the same ``StandardTokenizer`` with different training models, and ``byte_level`` is listed only when the byte-latent stack imports. Unset uses ``unigram``. Not consulted at all under ``--model-name``: a published checkpoint's weights only mean anything against its own tokenizer, which is loaded verbatim instead.
-- [Trainers](trainers.md) (3) - The training loop that updates the model. ``backpropagation`` is standard gradient descent. The Mono-Forward profiles share one training math - each layer trains locally against a per-layer projection matrix, with O(1) activation memory in depth - and differ only in worker backend.
+- [Trainers](trainers.md) (2) - The training loop that updates the model. ``backpropagation`` is standard gradient descent. ``mono_forward`` trains each layer locally against its own projection matrix, with activation memory constant in depth.
 - [Training strategies](strategies.md) (5) - How a run's loss terms (the main loss, regularizers, encoder and auxiliary losses) fold into one scalar to backpropagate: ``naive`` sums them unweighted; the others reweight each term, by its own magnitude, by learned uncertainty, or (``capped``) by shrinking any term whose gradient at the trunk out-pulls the main loss. A strategy only runs when there is more than one term.
 - [Training-loop governors](governors.md) (1) - Feedback controllers over loop-level knobs, each driven by an endogenous signal native to its knob - a feedback device, not a search. Each entry is a builder ``(batch_size, target_batch_size, sequence_multiplier_tiers) -> Callback``. Unset keeps the static accumulation factor.
 - [Web-spider profiles](spider.md) (2) - Pacing presets for the background crawler that grounds the knowledge base in a watchlist of sites. Each profile is a set of fixed, model-agnostic pacing constants. Enabled with ``--spider``; bare use takes ``gentle``, and ``KEY=VALUE`` entries override any field.
@@ -58,6 +58,7 @@ Praxis is built around 56 registry namespaces. The feature categories below link
 
 - [CLI arguments](cli.md) - every `./launch` flag, grouped as in `--help`.
 - [Web stack](web.md) - dashboard, JSON API routes, and inference endpoints.
+- [Pillars](../praxis/pillars/) - builds the [research paper](../research/main.pdf) from the code and its runs: config-gated prose, checked proofs, figures. Rebuild with `python -m praxis.pillars.build`.
 
 ## Project layout
 

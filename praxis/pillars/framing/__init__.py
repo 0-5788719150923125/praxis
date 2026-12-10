@@ -70,7 +70,9 @@ class Fragment:
             value = config.get(key)
             if value is None:
                 return False
-            if not any(_match_one(value, pat) for pat in accepted):
+            # A list-valued key (e.g. ``activations``) matches on any element.
+            values = value if isinstance(value, (list, tuple)) else [value]
+            if not any(_match_one(v, pat) for v in values for pat in accepted):
                 return False
         return True
 
@@ -192,6 +194,16 @@ def _folds_depth(config: Dict) -> bool:
     return folds_depth(SimpleNamespace(halting_type=config.get("halting_type")))
 
 
+def _activation_traits(config: Dict) -> Dict:
+    """The run's activation as a combination type and the names it holds
+    (praxis/activations, ``activation_traits``): ``activation_type`` may be a
+    bare name or a ``{type, values}`` mapping, and a fragment gates on neither
+    spelling. Imported here, not at the top, like ``_encoder_traits``."""
+    from praxis.activations import activation_traits
+
+    return activation_traits(config.get("activation_type"))
+
+
 def _augment(config: Dict) -> Dict:
     """Add config-derived gate keys the raw YAML doesn't carry, so a fragment can
     gate on a semantic ("is this run doing X?") rather than one literal value.
@@ -214,6 +226,12 @@ def _augment(config: Dict) -> Dict:
     # the halting registry. The recurrent watch describes a loop re-formed under
     # a per-depth modulation, which such a loop by construction is not.
     derived["folds_depth"] = _folds_depth(config)
+
+    # Which activations the run holds and how they combine, whichever way the
+    # config spelled it: a wrapped Serpent is still Serpent.
+    activation = _activation_traits(config)
+    derived["activations"] = list(activation["names"])
+    derived["activation_mode"] = activation["type"]
 
     # Mono-Forward (detached, layer-wise local objectives) appears in two places:
     # the dedicated trainer (in-process or the Ray pipeline) and the remote-expert

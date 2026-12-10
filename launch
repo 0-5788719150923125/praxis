@@ -46,6 +46,14 @@ STOP_GRACE_SECONDS=60
 CONTAINER_HOME=/home/dev
 VENV_DIR=.venv
 
+# Dependencies are unpinned on purpose (bleeding edge), so each venv upgrades
+# them in place at most once per this many hours. Without it every venv froze
+# at whatever was current the day it was created, and the host and Docker
+# venvs drifted apart (different registry counts in the generated docs).
+# The stamp's mtime records the last upgrade.
+UPGRADE_INTERVAL_HOURS=24
+UPGRADE_STAMP=.last-upgrade
+
 # Host-RAM containment. A run that outgrew RAM used to drag the whole desktop
 # through swap until the kernel's global OOM killer fired. Each run is capped
 # at MEM_LIMIT_PERCENT of physical RAM, plus SWAP_LIMIT_PERCENT of that cap in
@@ -455,6 +463,26 @@ ensure_install() {
         echo "[ENV] Installing Praxis in development mode..."
         pip install -e "$SCRIPT_DIR"
         echo "[ENV] Praxis installation complete"
+        touch "$SCRIPT_DIR/$VENV_DIR/$UPGRADE_STAMP"
+    fi
+    ensure_upgrade
+}
+
+# Upgrade every dependency, transitive ones included, once the stamp is older
+# than UPGRADE_INTERVAL_HOURS. A failed upgrade (offline, say) leaves the stamp
+# alone so the next launch retries, and never blocks the run.
+ensure_upgrade() {
+    local stamp="$SCRIPT_DIR/$VENV_DIR/$UPGRADE_STAMP"
+    local last now
+    last=$(stat -c %Y "$stamp" 2>/dev/null || echo 0)
+    now=$(date +%s)
+    (( now - last < UPGRADE_INTERVAL_HOURS * 3600 )) && return
+    echo "[ENV] Upgrading dependencies (every ${UPGRADE_INTERVAL_HOURS}h)..."
+    if pip install -q -U --upgrade-strategy eager -e "$SCRIPT_DIR"; then
+        touch "$stamp"
+        echo "[ENV] Dependencies upgraded"
+    else
+        echo "[ENV] Dependency upgrade failed; continuing with the installed set"
     fi
 }
 

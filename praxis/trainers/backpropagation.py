@@ -12,6 +12,7 @@ from praxis.data.datasets.manager import InterleaveDataManager
 from praxis.metrics import compute_softmax_collapse
 from praxis.metrics.context_gain import context_gain
 from praxis.metrics.copy_probe import COPY_PROBE_ROWS, copy_gain
+from praxis.metrics.history_probe import history_swap_cost
 from praxis.metrics.source_probe import source_swap_cost
 from praxis.metrics.trunk_probe import trunk_swap_cost
 from praxis.trainers.compile import try_compile
@@ -666,6 +667,13 @@ class BackpropagationTrainer(torch.nn.Module):
             )
             if swap is not None:
                 stats["val_source_swap"] = swap
+            # And under activation_type loop_history, does the read matter?
+            # See praxis/metrics/history_probe.py.
+            swap = history_swap_cost(
+                self.model, input_ids, aligned=self.outputs_are_aligned
+            )
+            if swap is not None:
+                stats["val_history_swap"] = swap
 
         self.log_dict(
             stats,

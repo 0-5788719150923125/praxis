@@ -230,6 +230,23 @@ def test_the_patch_stream_names_a_harmonic_head_only_when_one_is_built():
 def test_serpent_is_reported_where_it_runs():
     assert "activation-serpent" in _fired(activation_type="serpent")
     assert "activation-serpent" not in _fired(activation_type="gelu")
+    # However the config spells it: a wrapped or mixed Serpent is still Serpent.
+    for spec in (
+        {"type": "loop_history", "values": ["serpent"]},
+        {"type": "mix", "values": ["gelu", "serpent"]},
+    ):
+        assert "activation-serpent" in _fired(activation_type=spec)
+
+
+def test_the_loop_history_read_is_reported_inside_a_solved_loop():
+    """Its prose is about fixed points, so it needs both the read and a loop
+    that is solved to one."""
+    read = {"type": "loop_history", "values": ["serpent"]}
+    solved = dict(halting_type="equilibrium", depth=32, num_layers=1)
+    assert "activation-loop-history" in _fired(activation_type=read, **solved)
+    assert "activation-loop-history" not in _fired(activation_type="serpent", **solved)
+    unrolled = _fired(activation_type=read, halting_type="kl", depth=6, num_layers=1)
+    assert "activation-loop-history" not in unrolled
 
 
 def test_codec_only_prose_needs_the_codec():

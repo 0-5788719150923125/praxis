@@ -7,7 +7,12 @@ import torch.nn.functional as F
 from torch import Tensor
 
 from praxis.activations import ActivationSpec, build_activation, linear_activation
-from praxis.activations.depth import DepthActivation, build_depth_activation
+from praxis.activations.depth import (
+    DepthActivation,
+    base_activation,
+    build_depth_activation,
+)
+from praxis.activations.loop_history import LoopHistoryActivation
 from praxis.dense.base import BaseDense
 from praxis.transforms import aligned_size
 
@@ -324,6 +329,12 @@ class ParameterEfficientExpertRetrieval(BaseDense):
             else None
         )
         self.act = build_depth_activation(spec, config)
+        if isinstance(base_activation(self.act), LoopHistoryActivation):
+            raise ValueError(
+                "activation_type loop_history reads each unit's previous loop, and "
+                "PEER's activation axis is retrieval rank: a slot holds a different "
+                "expert at every loop. Use a dense feedforward (mlp, glu)."
+            )
         # THE ACTIVATION MAY WANT THE EXPERT INDEX. An earlier version of this
         # module carried an `act_alt` flag that split the bank in half and gave
         # each half its own activation, keyed on the expert index. That logic

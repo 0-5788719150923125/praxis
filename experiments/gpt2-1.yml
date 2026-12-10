@@ -168,7 +168,7 @@ residual_type: standard
 # one of the learned mixtures), ``values`` lists activation names and may nest
 # further specs, and ``linear`` fills the linear half of a GLU or PEER gate.
 #
-# Options: 33 of them, described in docs/activations.md
+# Options: 35 of them, described in docs/activations.md
 # Default: mish
 #
 # gelu: Original Implementation of the GELU activation function in Google BERT

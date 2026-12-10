@@ -67,7 +67,8 @@ class BaseHalting(nn.Module):
     ) -> None:
         """Read the loop again from a start of its own; ``step`` runs one loop.
         ``restart`` clears state the loop keeps outside this module (the K/V
-        source bank) before a solve that starts over."""
+        source bank, the activations' previous loop) before a solve that starts
+        over."""
         pass
 
     def release(self) -> None:

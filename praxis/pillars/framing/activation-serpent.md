@@ -5,7 +5,7 @@
 section: harmonic
 order: 22
 requires:
-  activation_type: [serpent]
+  activations: [serpent]
 ---
 
 The oscillation is not confined to an output head or a codec. The feedforward

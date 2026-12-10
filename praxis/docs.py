@@ -149,6 +149,13 @@ SUBSYSTEMS: List[Tuple[str, str, str]] = [
         "docs/web.md",
         "dashboard, JSON API routes, and inference endpoints.",
     ),
+    (
+        "Pillars",
+        "praxis/pillars/",
+        "builds the [research paper](research/main.pdf) from the code and its "
+        "runs: config-gated prose, checked proofs, figures. Rebuild with "
+        "`python -m praxis.pillars.build`.",
+    ),
 ]
 
 
@@ -882,7 +889,8 @@ def _render_index(
         lines.append(f"- [{title}]({slug}.md) ({count}) - {description}")
     lines.extend(["", "## Subsystems", ""])
     for title, path, description in SUBSYSTEMS:
-        lines.append(f"- [{title}]({_docs_relative(path)}) - {description}")
+        summary = _reprefix_links(description, "../")
+        lines.append(f"- [{title}]({_docs_relative(path)}) - {summary}")
     lines.extend(["", "## Project layout", ""])
     lines.append(_render_layout_block(repo_root, link_prefix="../"))
     lines.extend(["", "## Core infrastructure", ""])

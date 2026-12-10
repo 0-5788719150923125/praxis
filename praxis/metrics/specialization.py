@@ -203,14 +203,16 @@ def _activation_modules(root) -> Iterator:
     module walk is the only way to reach them. ``nn.Module`` defines no
     ``training_metrics``, so the attribute check alone selects the opted-in
     ones (currently Servant and ActivationMixture); the rest of the registry is
-    skipped. ``DepthActivation`` is included explicitly: it is a wrapper rather
-    than a registry entry, so it is not in ``activation_classes()``, but it is
-    the module that knows whether the passes are specializing.
+    skipped. ``DepthActivation`` and ``LoopHistoryActivation`` are included
+    explicitly: they are wrappers rather than registry entries, so they are not
+    in ``activation_classes()``, but they are the modules that know whether the
+    passes are specializing and whether the previous loop is read.
     """
     from praxis.activations import activation_classes
     from praxis.activations.depth import DepthActivation
+    from praxis.activations.loop_history import LoopHistoryActivation
 
-    classes = tuple(activation_classes()) + (DepthActivation,)
+    classes = tuple(activation_classes()) + (DepthActivation, LoopHistoryActivation)
     for module in root.modules():
         if isinstance(module, classes) and hasattr(module, "training_metrics"):
             yield module

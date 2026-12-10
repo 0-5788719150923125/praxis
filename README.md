@@ -64,7 +64,7 @@ Praxis is organized as 56 registry namespaces. The feature categories below link
 - [Token embeddings](docs/embeddings.md) (15)
 - [Token routers](docs/routers.md) (15)
 - [Tokenizers](docs/tokenizers.md) (8)
-- [Trainers](docs/trainers.md) (3)
+- [Trainers](docs/trainers.md) (2)
 - [Training strategies](docs/strategies.md) (5)
 - [Training-loop governors](docs/governors.md) (1)
 - [Web-spider profiles](docs/spider.md) (2)
@@ -109,6 +109,7 @@ Standalone subsystems, documented outside the registry map.
 
 - [CLI arguments](docs/cli.md) - every `./launch` flag, grouped as in `--help`.
 - [Web stack](docs/web.md) - dashboard, JSON API routes, and inference endpoints.
+- [Pillars](praxis/pillars/) - builds the [research paper](research/main.pdf) from the code and its runs: config-gated prose, checked proofs, figures. Rebuild with `python -m praxis.pillars.build`.
 
 <!-- AUTODOC:SUBSYSTEMS:END -->
 

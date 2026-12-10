@@ -170,6 +170,19 @@ TRAINING_METRIC_REGISTRY: Dict[str, Dict[str, Any]] = {
             "is_validation": True,
         },
     },
+    "val_history_swap": {
+        "description": (
+            "Bits lost when no activation reads its previous loop (activation_type "
+            "loop_history). 0 = the read adds nothing; negative = it costs bits."
+        ),
+        "chart": {
+            "title": "Loop History Swap Cost",
+            "y_label": "bits per token lost",
+            "y_scale": "linear",
+            "order": 54,
+            "is_validation": True,
+        },
+    },
     "val_codec_bpb": {
         "description": (
             "Teacher-forced reconstruction bits/byte for codec encoders (CALM, "

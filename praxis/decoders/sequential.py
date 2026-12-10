@@ -5,6 +5,7 @@ from typing import Any, Dict, List, Optional, Tuple, TypeVar, Union
 import torch
 from torch import Tensor, nn
 
+from praxis.activations.loop_history import begin_solve as begin_history
 from praxis.attention.source_mixing import begin_solve
 from praxis.containers import LossContainer
 from praxis.decoders.base import BaseDecoder
@@ -20,7 +21,7 @@ class SequentialDecoder(BaseDecoder):
     pool when ``meta`` contains ``use_reason``.
     """
 
-    drives_source_mixing = True
+    clears_solve_state = True
 
     def __init__(self, config: ConfigType) -> None:
         # Heuristically determine reasoning steps based on depth and num_experts
@@ -69,6 +70,11 @@ class SequentialDecoder(BaseDecoder):
         head = dev2[usable & (rank < quarter)].mean().sqrt()
         tip = dev2[usable & (rank >= length - quarter)].mean().sqrt()
         return float(tip / head.clamp_min(1e-8))
+
+    def _begin_solve(self) -> None:
+        """Clear what a solve keeps between loops outside the hidden state."""
+        begin_solve(self._source_mixers)
+        begin_history(self._history_activations)
 
     def _loop_once(
         self,
@@ -143,8 +149,9 @@ class SequentialDecoder(BaseDecoder):
         effective_depth = self.halting.get_depth()
         self.halting.seed(hidden_states)
         self.halting.mask(valid)
-        # K/V source mixing reads only this forward's states.
-        begin_solve(self._source_mixers)
+        # K/V source mixing and loop-history activations read only this
+        # forward's states.
+        self._begin_solve()
         # Mono-forward: reset per-forward state and stash the goodness target
         # (labels for token models, the input stream for latent models).
         self.mono.begin(hidden_states, labels)
@@ -300,7 +307,7 @@ class SequentialDecoder(BaseDecoder):
                     lambda state: self._loop_once(
                         state, ordered_experts, attention_mask, block_ids
                     ),
-                    restart=lambda: begin_solve(self._source_mixers),
+                    restart=self._begin_solve,
                 )
 
         self.halting.release()

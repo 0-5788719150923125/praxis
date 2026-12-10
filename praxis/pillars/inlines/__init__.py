@@ -293,8 +293,10 @@ def _harmonic_carriers() -> Optional[str]:
             f"Its rotary position encoding, with {_LEARNED_ROTARY[encoding]}, is "
             "periodic on no fixed lattice, so it is not harmonic in this sense."
         )
-    activation = config.get("activation_type")
-    if isinstance(activation, str) and activation in _PERIODIC_ACTIVATIONS:
+    # One named nonlinearity only: a mixture is not "its nonlinearity, X".
+    names = config.get("activations") or []
+    activation = names[0] if len(names) == 1 else None
+    if activation in _PERIODIC_ACTIVATIONS:
         where = (
             " (Section~\\ref{sec:harmonic} describes it)"
             if activation == "serpent"
@@ -395,6 +397,31 @@ def _source_mixing_reading() -> Optional[str]:
         parts.append(
             "solving ten times tighter moves the answer by "
             f"\\(\\approx {tight:.3f}\\) in relative distance"
+        )
+    return " On the current run, " + ", and ".join(parts) + "."
+
+
+@provider("loop_history_reading")
+def _loop_history_reading() -> Optional[str]:
+    """The loop-history activation's readings for the current run, as one
+    sentence: the mean absolute per-unit weight with the share of units pushing,
+    and bits lost when no unit reads its previous loop. ``None`` (the paragraph
+    ends on its readings' definitions) for a run that logs neither."""
+    size = _latest_metric("loop_history_alpha_abs")
+    pushing = _latest_metric("loop_history_pushing")
+    swap = _latest_metric("val_history_swap")
+    if size is None and swap is None:
+        return None
+    parts = []
+    if size is not None:
+        part = f"the mean \\(|\\alpha|\\) is \\(\\approx {size:.3f}\\)"
+        if pushing is not None:
+            part += f" with {100 * pushing:.0f}\\% of units pushing"
+        parts.append(part)
+    if swap is not None:
+        parts.append(
+            "denying every unit its previous turn costs "
+            f"\\(\\approx {swap:.3f}\\) bits per token"
         )
     return " On the current run, " + ", and ".join(parts) + "."
 

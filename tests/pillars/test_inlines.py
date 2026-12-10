@@ -65,6 +65,20 @@ def test_the_equilibrium_reading_needs_both_neighbor_readings(monkeypatch):
     assert inlines.PROVIDERS["equilibrium_reading"]() is None
 
 
+def test_the_loop_history_reading_reports_what_was_logged(monkeypatch):
+    import praxis.pillars.inlines as inlines
+
+    values = {"loop_history_alpha_abs": 0.0068, "loop_history_pushing": 0.32}
+    monkeypatch.setattr(inlines, "_latest_metric", values.get)
+    sentence = INLINES["loop-history-reading"].resolve()
+    assert sentence.startswith(" On the current run")
+    assert "0.007" in sentence and "32\\%" in sentence and "bits" not in sentence
+    values["val_history_swap"] = 0.0027
+    assert "0.003\\) bits per token" in INLINES["loop-history-reading"].resolve()
+    monkeypatch.setattr(inlines, "_latest_metric", {}.get)
+    assert INLINES["loop-history-reading"].resolve() is None
+
+
 def test_a_solved_loop_gets_a_solve_caption():
     from praxis.pillars.halting import figure_tex
 
@@ -88,6 +102,10 @@ def test_the_carriers_sentence_names_what_the_run_builds(monkeypatch):
     plain = run(encoding_type="rope", activation_type="serpent")
     assert "builds neither" in plain and "rotary" in plain and "Serpent" in plain
     assert "periodic, not harmonic" in plain
+    wrapped = run(activation_type={"type": "loop_history", "values": ["serpent"]})
+    assert "Serpent" in wrapped
+    mixed = run(activation_type={"type": "mix", "values": ["gelu", "serpent"]})
+    assert "nonlinearity" not in mixed  # a mixture is not "its nonlinearity, X"
     field = run(classifier_type="prismatic9", activation_type="gelu", encoding_type="alibi")
     assert "builds the harmonic head's field" in field and "builds neither" not in field
     assert "rotary" not in field and "nonlinearity" not in field

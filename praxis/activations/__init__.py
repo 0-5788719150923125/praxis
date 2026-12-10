@@ -17,7 +17,9 @@ and the ordinary single-activation case is that same shape with one value::
 EVERY VALUE IS A GATE. ``values`` is the list of activations the gating position
 draws from, and ``type`` says how they combine there - one of them (``single``),
 a learned blend (``mix``, ``mix_affine``, ``mix_gated``) or a hard partition
-(``mix_split``). Nothing else in the list means anything else. A gated
+(``mix_split``). ``loop_history`` is ``single`` plus a per-unit read of the
+previous loop (praxis/activations/loop_history.py). Nothing else in the list
+means anything else. A gated
 feedforward holds out half its up-projection to multiply against, but that half
 is a STRUCTURAL choice made by the feedforward, not an activation choice, which
 is why it does not appear here.
@@ -38,13 +40,14 @@ usable as one line instead of needing a scope.
 
 from collections.abc import Mapping
 from functools import partial
-from typing import Any, Optional, Sequence, Tuple, Union
+from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 
 from torch.nn import Module, PReLU
 from transformers.activations import ACT2CLS, ClassInstantier
 
 from praxis import registry
 from praxis.activations.jagged_sine import JaggedSine
+from praxis.activations.loop_history import LoopHistoryActivation
 from praxis.activations.mixture import MIXTURE_MODES, ActivationMixture
 from praxis.activations.nmda import NMDA
 from praxis.activations.ouroboros import Ouroboros
@@ -95,6 +98,7 @@ registry.declare(
 )
 
 SINGLE: str = "single"
+LOOP_HISTORY: str = "loop_history"
 
 # Each value is its own key, so a lookup returns the type's name.
 registry.declare(
@@ -110,6 +114,12 @@ registry.declare(
     ),
     entries={
         SINGLE: Entry(SINGLE, "Use the one activation in `values`. The default."),
+        LOOP_HISTORY: Entry(
+            LOOP_HISTORY,
+            "The one activation in `values`, with each unit's pre-activation "
+            "shifted by a learned weight on its move since the previous loop of a "
+            "recurrent solve (zero at init). Plain `single` wherever nothing loops.",
+        ),
         "mix": Entry(
             "mix",
             "Learned convex blend: softmax coefficients over the whole bank, one "
@@ -202,14 +212,14 @@ def build_activation(spec: ActivationSpec, **kwargs: Any) -> Module:
             f"Unknown activation type {name!r}. Known: "
             f"{', '.join(registry.namespace("activation_types"))}."
         )
-    if name == SINGLE:
+    if name in (SINGLE, LOOP_HISTORY):
         if len(values) != 1:
             raise ValueError(
-                f"`type: single` takes exactly one value, got {list(values)}. "
-                f"Use a mixture type to combine several: "
-                f"{', '.join(n for n in registry.namespace("activation_types") if n != SINGLE)}."
+                f"`type: {name}` takes exactly one value, got {list(values)}. "
+                f"Use a mixture type to combine several: {', '.join(MIXTURE_MODES)}."
             )
-        return _instantiate(values[0], **kwargs)
+        inner = _instantiate(values[0], **kwargs)
+        return inner if name == SINGLE else LoopHistoryActivation(inner)
     return ActivationMixture(
         activations=values, mode=MIXTURE_MODES[name], type_name=name, **kwargs
     )
@@ -227,6 +237,22 @@ def linear_activation(spec: ActivationSpec) -> Optional[Module]:
         return None
     value = _as_spec(spec).get("linear")
     return build_activation(value) if value else None
+
+
+def activation_traits(spec: ActivationSpec) -> Dict[str, Any]:
+    """What a config's activation is, for callers that gate on it without
+    building it: ``type`` (how the values combine) and ``names`` (every
+    activation it holds, nested specs flattened, in order)."""
+    if spec is None or isinstance(spec, Module):
+        return {"type": None, "names": ()}
+    options = _as_spec(spec)
+    names: List[str] = []
+    for value in options["values"]:
+        if isinstance(value, Mapping):
+            names.extend(activation_traits(value)["names"])
+        else:
+            names.append(value)
+    return {"type": options["type"], "names": tuple(names)}
 
 
 def _instantiate(spec: Any, **kwargs: Any) -> Module:
@@ -267,6 +293,8 @@ def harmonic_spectrum(activation: Any) -> Optional[Tuple[Any, Any]]:
     from torch.nn.parameter import UninitializedParameter
 
     candidates = [activation]
+    if isinstance(activation, LoopHistoryActivation):
+        candidates.append(activation.inner)
     branches = getattr(activation, "branches", None)
     if branches is not None:
         candidates.extend(branches)
