@@ -266,7 +266,7 @@ residual_type: standard
 # one of the learned mixtures), ``values`` lists activation names and may nest
 # further specs, and ``linear`` fills the linear half of a GLU or PEER gate.
 #
-# Options: 33 of them, described in docs/activations.md
+# Options: 35 of them, described in docs/activations.md
 # Default: mish
 #
 # serpent: Praxis' extended Snake activation with a second oscillation term:
@@ -751,6 +751,19 @@ embeddings: byte_multihash
 #     counter_attention, neural
 
 # controller_type: base
+
+
+# Remote-expert pool profile: backend sidecar of tiny experts (joinable from the
+# web Stage tab) + a mixing strategy.
+#
+# Pool profiles for the distributed swarm. Each profile bundles whether to spawn
+# the backend sidecar, the starter expert count and the inference mixing
+# strategy, so new variants are entries, not new flags. The expert block types a
+# pool member can wrap are the feedforward experts (the ``dense`` registry).
+#
+# Options: none, swarm, swarm_mean, swarm_wave, swarm_sidecar, frontend_only
+
+# orchestration_type: none
 
 
 # How to route tokens at every layer.
