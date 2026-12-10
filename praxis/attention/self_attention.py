@@ -25,6 +25,9 @@ class SelfAttention(nn.Module):
     bidirectional under a diffusion objective.
     """
 
+    # Every key sequence opens with the zero ghost (praxis.attention.uses_ghostmax).
+    ghostmax = True
+
     # A trunk sequence that is not one causal stream publishes its mask and
     # positions here for one forward (praxis/attention/layout.py). It replaces
     # the causal, window and document masks while set.

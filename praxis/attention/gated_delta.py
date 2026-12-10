@@ -375,6 +375,9 @@ class GatedDeltaHybrid:
 
     supports_bidirectional = False
     places_by_layer = True
+    # Its self-attention layers carry the ghost; the DeltaNet layers have no
+    # softmax to give one to.
+    ghostmax = True
 
     def __new__(cls, config, layer_index: Optional[int] = None, **kwargs):
         if layer_index is None:

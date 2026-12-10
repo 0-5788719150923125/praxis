@@ -234,6 +234,9 @@ _EPS: float = 1e-9
 class KaleidoscopeAttention(nn.Module):
     """N frozen ``[T, T]`` mixing matrices, blended per token by a router."""
 
+    # Ghostmax as one sigmoid on the log-sum-exp (praxis.attention.uses_ghostmax).
+    ghostmax = True
+
     # The TURN routes its own parameters per token, which is the structural
     # exclusion praxis/transforms/targeting.py names: wrap `turn` in a
     # per-EXAMPLE MergedLinear and it is a coarser router around a finer one,

@@ -500,3 +500,21 @@ def patch_attention_config(config: Any, args: Any = None) -> None:
         for key, (_, new) in changed.items():
             if hasattr(args, key):
                 setattr(args, key, new)
+
+
+def uses_ghostmax(attention_type: Optional[str]) -> bool:
+    """Whether a profile normalizes with ghostmax (a zero-valued ghost key),
+    read off the class's ``ghostmax`` trait rather than its name."""
+    entry = registry.namespace("attention").get(attention_type) if attention_type else None
+    if entry is None:
+        return False
+    return bool(getattr(getattr(entry, "func", entry), "ghostmax", False))
+
+
+def uses_dropoff(attention_type: Optional[str]) -> bool:
+    """Whether a profile withholds the causal tip (the dropoff sink), read off
+    its registry keywords rather than its name."""
+    entry = registry.namespace("attention").get(attention_type) if attention_type else None
+    if entry is None:
+        return False
+    return getattr(entry, "keywords", {}).get("dropoff") is not None

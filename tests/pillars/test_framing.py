@@ -271,6 +271,47 @@ def test_harmonic_means_the_strict_sense():
     assert "definitions-carriers" in _fired()
 
 
+def test_attention_sinks_are_claimed_only_where_built():
+    """Ghostmax runs on most attention profiles and dropoff on few, so the
+    ghostmax section, the outer-representation passage and its mask figure
+    gate on switches read off the attention registry, not off profile names."""
+    from praxis.pillars.framing import _augment, render
+
+    base = {"encoder_type": "byte_latent_conv", "classifier_type": "forward"}
+
+    def sinks(attention):
+        config = _augment({**base, "attention_type": attention})
+        lines = render(config)[0].splitlines()
+        section = "attention-sink" in {f.id for f in active_fragments(config)}
+        return lines[1], lines[2], section
+
+    ghost_only = ("\\paperGhostmaxtrue", "\\paperDropofffalse", True)
+    both = ("\\paperGhostmaxtrue", "\\paperDropofftrue", True)
+    neither = ("\\paperGhostmaxfalse", "\\paperDropofffalse", False)
+    # A config spells it self_attention; causal is an alias of the same class.
+    assert sinks("self_attention") == ghost_only
+    assert sinks("causal") == ghost_only
+    assert sinks("kuramoto") == ghost_only
+    assert sinks("kaleido_12_zoom") == ghost_only
+    assert sinks("self_attention_dropoff_always") == both
+    assert sinks("arc_single_dropoff_nomem") == both
+    assert sinks("kaleido_12_zoom_dropoff_always") == both
+    # SSOG declines the ghost on purpose; these never had one.
+    for attention in ("arc_ssog", "ssog", "gated_delta", "modular", "vanilla"):
+        assert sinks(attention) == neither, attention
+
+    main = (REPO_ROOT / "research" / "main.tex").read_text()
+    body = (REPO_ROOT / "research" / "body.tex").read_text()
+    assert "\\newif\\ifpaperGhostmax" in main and "\\newif\\ifpaperDropoff" in main
+    # Every rendered "outer (ours)" sits behind the switch (TeX comments aside).
+    prose = re.sub(r"(?m)^\s*%.*$", "", body)
+    hits = list(re.finditer(r"[Oo]uter \(ours\)", prose))
+    assert hits
+    for match in hits:
+        before = prose[: match.start()].removesuffix("\\textbf{").rstrip()
+        assert before.endswith("\\ifpaperDropoff")
+
+
 def test_the_body_does_not_claim_every_run_or_cite_everything():
     body = (REPO_ROOT / "research" / "body.tex").read_text()
     assert "In Praxis the amplitudes are learned" not in body
