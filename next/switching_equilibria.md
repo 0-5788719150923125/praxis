@@ -1,6 +1,6 @@
 # Switching equilibria: solve to a fixed point, jump networks when it won't settle
 
-> Status: **test 1 running on byte-latent-m (reading in 8.1); byte-latent-n built, not run (Section 9)** (2026-12-09);
+> Status: **test 1 ran on byte-latent-m to step 17,708, stopped 2026-12-09 (last validation 2.14 bits per byte at 17,412; reading in 8.1); byte-latent-n runs as `beta` on the public CPU server (Section 9)** (2026-12-10);
 > scaffolded 2026-12-07: `--halting-type
 > equilibrium` (`praxis/halting/equilibrium.py`), run by
 > `experiments/byte-latent-m.yml`; Section 8 records what was built and the smoke,
@@ -461,6 +461,16 @@ across loop steps. What depends on the path is the size and sign of each mode
 - `experiments/byte-latent-n.yml`: -m plus `kv_mixing: loop_history`. Paper:
   framing `attention-source-mixing` (after halting-equilibrium) with inline
   `paperSourceMixingReading`.
+- **Where it runs (2026-12-10):** as `experiments/beta.yml`, the tracked config
+  of the public server (ARM Ampere, 4 cores, 24 GB, no GPU), because this
+  machine's GPU stays busy. beta = -n with the local data directories dropped
+  (the focused collection only; git_history dropped, the server has no git), discord off, `device: cpu` and Lion instead of
+  AdamW (the user's choice: one moment buffer, a sign update). With data and
+  optimizer both changed, read beta against itself, not against -m: the swap
+  cost, the start gap and the tighter solve are its in-run controls. Measured here on 4 x86 threads:
+  4 to 5 s per microbatch at init (solve about 18 loops), so 35 to 40 s per
+  optimizer step; expect roughly 1 to 2 minutes on Ampere, around 1,000 steps a
+  day. Generation works with the mix (about 0.1 s per byte).
 - Checked on CPU: the mix is exactly plain attention at init; each loop reads
   its previous two inputs, detached; the router trains; the probe restarts the
   history; the swap removes what a perturbed router reads. Not run on GPU yet
@@ -473,5 +483,5 @@ solve moves the answer little: what it reads is geometry, not path. Failure
 modes, each readable in-run: the router stays at the identity (nothing
 learned); the swap cost is positive but the start gap or tight gap rises (it
 learned the path); or the contraction climbs toward 1 (the history destabilized
-the solve). Validation bits can be read against -m at equal steps, since one key
-differs.
+the solve). The private -n's validation bits could be read against -m at equal
+steps, since one key differs; beta's cannot (data and optimizer differ too).

@@ -11,6 +11,16 @@
 # Praxis formats this file: the prose under each key is generated from the flag
 # and the registry, so an edit to it is overwritten. Anything written by hand is
 # kept, folded into the `Note:` paragraph above its key.
+#
+# Note: byte-latent-n on the public server, on CPU. A byte-level equilibrium
+#     model whose solved loop reads its own recent history: one transformer
+#     block applied until its output stops changing (residual 0.01 within 32
+#     loops), with each loop's attention building its keys and values from a
+#     learned, signed mix of its input at that loop and the two loops before
+#     (praxis/attention/source_mixing.py). Same model as the private
+#     byte-latent-n; the run differs in data (the public focused collection
+#     only), optimizer (Lion) and device (CPU). Design, predictions and cards to
+#     read: section 9 of next/switching_equilibria.md.
 
 
 # ==============================================================================
@@ -29,6 +39,22 @@
 device: cpu
 
 
+# Numeric precision for weights, gradients and matmul kernels. Common spellings
+# (fp16, bf16, half, ...) resolve to these names.
+#
+# One setting drives the dtype parameters are built in, how the training step
+# runs (which decides whether gradients are low-precision) and the float32
+# matmul kernel policy, so the three cannot drift apart. A level the hardware
+# cannot honor is downgraded to the nearest one that runs, with a notice.
+#
+# Options: 16 of them, described in docs/precision.md
+# Default: float32
+#
+# float32: fp32 weights and gradients, with TF32 matmul kernels where available.
+
+precision: float32
+
+
 # Batch size to use for training.
 #
 # Rows per microbatch, the unit that has to fit in memory. --target-batch-size
@@ -37,7 +63,7 @@ device: cpu
 #
 # Default: 1
 
-batch_size: 1
+batch_size: 4
 
 
 # --- architecture -------------------------------------------------------------
@@ -60,9 +86,10 @@ batch_size: 1
 # Options: 28 of them, described in docs/encoders.md
 # Default: unset
 #
-# byte_latent_conv_small: byte_latent_conv with two local layers on each side.
+# byte_latent_conv: Byte-latent encoder with three convolutional local layers on
+#     each side of the trunk, space patching and hashed n-gram byte embeddings.
 
-encoder_type: byte_latent_conv_small
+encoder_type: byte_latent_conv
 
 
 # How to process layers in the decoder.
@@ -80,6 +107,20 @@ encoder_type: byte_latent_conv_small
 decoder_type: sequential
 
 
+# The type of block to use for every intermediate decoder layer.
+#
+# Top-level layer types the decoder stacks. Mix attention-based and recurrent
+# designs freely.
+#
+# Options: conv, gru, mru, min, nano, recurrent, ssm, transformer, wavelet
+# Default: transformer
+#
+# transformer: A standard transformer block, with adjustable feedforward
+#     "experts".
+
+block_type: transformer
+
+
 # The feedforward-network implementation to use within each block.
 #
 # How a block's feedforward path is realized: MLP, GLU, KAN, polynomial,
@@ -91,9 +132,9 @@ decoder_type: sequential
 #     peer_glu_single_head, eml_tree, spline, capsule_harmonic
 # Default: glu
 #
-# arc: GLU with per-depth activation specialization.
+# mlp: A multi-layer perceptron mapping ``input_dim -> input_dim``.
 
-ffn_type: arc
+ffn_type: mlp
 
 
 # The base attention implementation to use.
@@ -106,9 +147,28 @@ ffn_type: arc
 # Options: 41 of them, described in docs/attention.md
 # Default: modular
 #
-# arc: InfiniAttention subclass that adds per-depth learned biases.
+# self_attention: Plain self-attention on FlexAttention, with an optional
+#     sliding window. Masking is NOT part of what this entry selects: whether a
+#     causal mask is applied is ``config.causal``, which every entry in this
+#     namespace reads and which ``PraxisForCausalLM`` sets to ``not
+#     diffusion_type``. Under a diffusion objective this runs fully
+#     bidirectional.
 
-attention_type: arc
+attention_type: self_attention
+
+
+# The positional encoding to use for sequence length extrapolation.
+#
+# RoPE, ALiBi, NoPE and friends - the rotational / additive position priors
+# injected into attention.
+#
+# Options: nope, alibi, rope, rope_learned_rates, hope, arc
+# Default: rope
+#
+# rope: An implementation of Rotary Position Embeddings (RoPE). Supports Grouped
+#     Query Attention and odd head dimensions.
+
+encoding_type: rope
 
 
 # Remote-expert pool profile: backend sidecar of tiny experts (joinable from the
@@ -124,13 +184,6 @@ attention_type: arc
 #
 # swarm: An in-process pool of 4 tiny experts, joinable from the web Stage tab,
 #     mixed at inference by the CALM-style expert vote.
-#
-# Note: Bring the remote-expert pool online (praxis.orchestration). The "swarm"
-#     profile spawns a Node sidecar of 4 tiny experts at boot, joinable from the
-#     web Stage tab, and votes through them (CALM-style expert vote, matching
-#     calm's patch-vote decoding) - reporting live capacity + a growing
-#     remote_layers count on both dashboards. Detached, layer-wise
-#     (Mono-Forward) updates, so a slow peer never blocks training.
 
 orchestration_type: swarm
 
@@ -146,11 +199,52 @@ orchestration_type: swarm
 # Options: none, kl, kl_log, equilibrium, kl_log_reinject
 # Default: unset
 #
-# kl: Randomized training depth centred at half the budget - the recurrent-depth
-#     paper's own setting, and the right shape while the budget is small.
-#     KL-based halting at inference.
+# equilibrium: A deep equilibrium loop: ``kl_log_reinject``'s noise start and
+#     input re-read, iterated in training and inference until the state's
+#     relative residual falls below 1e-2 or the budget runs out, with the
+#     Jacobian-free gradient through the last loop only.
+#
+# Note: Solve the block to a fixed point instead of running it depth times; only
+#     the last loop carries gradient.
 
-halting_type: kl
+halting_type: equilibrium
+
+
+# Build attention keys and values from a learned, signed mix of several hidden
+# states instead of each layer's own input (WhiteMatter-style); the profile
+# chooses the states.
+#
+# Keys and values built from a learned, signed mix of several hidden states
+# instead of the layer's own input alone (WhiteMatter, arXiv:2608.18486). A
+# profile chooses the states. Needs plain ``self_attention`` and the sequential
+# decoder, which clears the source bank at every solve.
+#
+# Options: none, loop_history
+# Default: none
+#
+# loop_history: The layer's own input at the current loop and at the two before
+#     it, so every loop of a recurrent solve reads a different set of three.
+#     Earlier loops are stored detached.
+#
+# Note: Every loop's keys and values mix its input now and on the previous two
+#     loops. Starts as plain attention; the Source Mixing cards show what it
+#     learns.
+
+kv_mixing: loop_history
+
+
+# The style of residual connection to use.
+#
+# Standard residuals vs. hyper-connections, the per-depth gains and mixtures
+# between them, and no skip path at all.
+#
+# Options: standard, hyper, rezero, none, smear
+# Default: standard
+#
+# standard: Base class for residual connections that connect hidden states
+#     across layers.
+
+residual_type: standard
 
 
 # The activation function to use. A bare name here; an experiment config may
@@ -184,14 +278,9 @@ activation_type: serpent
 #     hero, hero_inverted
 # Default: rms_norm
 #
-# sandwich_tied: RMSNorm at both positions, sharing a single weight between
-#     them.
-#
-# Note: `sandwich` became untied on 2026-09-09; every arm on this chain ran the
-#     tied version, and their checkpoints only load under it. Move to `sandwich`
-#     as a deliberate one-key arm, not by inheriting the rename.
+# layer_norm: LayerNorm at the pre position only.
 
-norm_type: sandwich_tied
+norm_type: layer_norm
 
 
 # The type of classifier to use.
@@ -205,14 +294,9 @@ norm_type: sandwich_tied
 # Options: 17 of them, described in docs/classifiers.md
 # Default: forward
 #
-# prismatic3: prismatic plus a third, variance-only arm: a ``pure`` field (no
-#     static spectrum; the conditional delta alone, zero at init) with its own
-#     linear readout, the mirror of the bias arm. Every arm carries fast
-#     weights, a bounded test-time overlay on its spectrum. Variance can arrive
-#     in bins the bias arms never occupy; the third arm's strand card starts
-#     empty and grows pure red.
+# forward: Standard next-token prediction classifier.
 
-classifier_type: prismatic3
+classifier_type: forward
 
 
 # The actual batch size to use, including accumulation steps.
@@ -224,7 +308,7 @@ classifier_type: prismatic3
 #
 # Default: 256
 
-target_batch_size: 64
+target_batch_size: 32
 
 
 # The base sequence length to train with.
@@ -236,17 +320,29 @@ target_batch_size: 64
 #
 # Default: 512
 
-block_size: 256
+block_size: 2048
 
 
-# The absolute vocab size to use, though some architectures might scale it
-# differently.
+# Maximum positional capacity (unset = the model config's own default)
 #
-# Options: 1024, 2048, 4096, 8000, 8192, 16000, 16384, 24000, 32000, 32768,
-#     40000, 50256, 65536, 100256
-# Default: 16384
+# Positional capacity for the modules that keep a table or count of positions
+# (learned position embeddings, byte-latent and abstractinator encoders). An
+# explicit value too small for the longest sequence-multiplied batch is raised
+# to fit, with a notice.
+#
+# Default: unset
 
-vocab_size: 4096
+max_position_embeddings: 4096
+
+
+# Buckets per n-gram hash table in the byte-latent input embedding: one value,
+# or one per window size (e.g. 1024 1024 2048 for 3-, 4- and 5-byte windows).
+# Independent of vocab_size, which under a byte tokenizer is a constant 256.
+# Defaults to vocab_size when unset.
+#
+# Default: unset
+
+hash_buckets: [256, 256, 512]
 
 
 # The max number of experts to route through (defaults to num_layers)
@@ -258,7 +354,7 @@ vocab_size: 4096
 #
 # Default: unset
 
-depth: 6
+depth: 32
 
 
 # Number of distinct blocks in the decoder stack.
@@ -269,7 +365,7 @@ depth: 6
 #
 # Default: 2
 
-num_layers: 2
+num_layers: 1
 
 
 # The size of the model's hidden dimensions.
@@ -280,7 +376,7 @@ num_layers: 2
 #
 # Default: 256
 
-hidden_size: 96
+hidden_size: 256
 
 
 # The size of the model's embedding dimension (if applicable)
@@ -291,14 +387,21 @@ hidden_size: 96
 #
 # Default: 192
 
-embed_size: 64
+embed_size: 256
+
+
+# The percentage of neurons to drop-out during training.
+#
+# Default: 0.0
+
+dropout: 0.0
 
 
 # Number of attention heads.
 #
 # Default: 4
 
-num_heads: 6
+num_heads: 8
 
 
 # Number of queries per attention head (for GQA/MQA)
@@ -308,22 +411,64 @@ num_heads: 6
 num_queries: 1
 
 
-# Sliding window size for attention (None = full attention). Only used with hex
-# attention.
-#
-# Default: unset
-
-window_size: 64
-
-
 # Tie embedding and output projection weights to reduce parameters.
 #
 # Default: false
 
-tie_weights: true
+tie_weights: false
+
+
+# Additive representation-shaping losses to apply.
+#
+# Additive representation-shaping losses layered beside the main criterion, each
+# computed from the final hidden states during training; ``--strategy`` decides
+# how the terms combine. The model runs every name listed, so a new option is an
+# entry here rather than a new flag. Listing any names replaces the default
+# rather than adding to it, and passing the flag with no values disables all.
+# The ``*_probe`` variants observe only: they log their metric without
+# contributing to the loss.
+#
+# Options: contrastive_isotropy, isotropy_probe, activation, harmonic_kl,
+#     ouroboros_budget, dissonance, dissonance_probe
+# Default: [contrastive_isotropy]
+
+regularizers: []
+
+
+# --- training -----------------------------------------------------------------
+
+
+# Disable torch.compile of the model (slower, but cleaner stack traces and lower
+# memory)
+#
+# Default: false
+#
+# Note: torch.compile buys little for one small block on CPU and costs a C++
+#     toolchain and minutes of startup.
+
+no_compile: true
 
 
 # --- optimization -------------------------------------------------------------
+
+
+# The optimizer profile to use.
+#
+# Named optimizer presets built on pytorch-optimizer (settings reference:
+# https://pytorch-optimizers.readthedocs.io/en/latest/optimizer). Each entry
+# carries its concrete settings (lr, betas, weight decay, ...). Names are
+# case-insensitive.
+#
+# Options: AdamW, Lion, MARS, Muon, MuonGeo, LionGeo, Prodigy
+# Default: Lion
+#
+# Lion: Lion, a sign update on interpolated momentum, with gradient
+#     centralization, AdaNorm and cautious masking. The default optimizer.
+#
+# Note: Lion over -n's AdamW: one moment buffer instead of two, and a sign
+#     update.
+
+optimizer: Lion
 
 
 # The loss function to use.
@@ -340,23 +485,6 @@ tie_weights: true
 #     per-token ``loss_weights`` for task-weighted training.
 
 loss_func: cross_entropy
-
-
-# The multitask objective strategy to use for loss combination.
-#
-# How a run's loss terms (the main loss, regularizers, encoder and auxiliary
-# losses) fold into one scalar to backpropagate: ``naive`` sums them unweighted;
-# the others reweight each term, by its own magnitude, by learned uncertainty,
-# or (``capped``) by shrinking any term whose gradient at the trunk out-pulls
-# the main loss. A strategy only runs when there is more than one term.
-#
-# Options: naive, real_time, weighted, weighted_clamped, capped
-# Default: naive
-#
-# naive: Sum all per-task losses with equal weight. The baseline strategy: works
-#     fine when tasks are well-scaled, breaks when they aren't.
-
-strategy: naive
 
 
 # Named per-task loss weighting strategy from the task_weights registry. Unset =
@@ -424,21 +552,13 @@ spider: {profile: ghost}
 # --- data ---------------------------------------------------------------------
 
 
-# Paths to directories of files to use as training data (can be specified
-# multiple times)
-#
-# Default: unset
-
-data_path: [/opt/platformer]
-
-
 # Named dataset collections to train on.
 #
 # Options: base, chat, cot, dev, focused, git_history, joke, phi, pile, praxis,
 #     print, rl, slimpajama, tools, validation
 # Default: [base]
 
-train_datasets: [base, chat]
+train_datasets: [focused]
 
 
 # Dataset sampling weighting mode: 'loss' (upsample high-loss datasets via
@@ -459,22 +579,34 @@ train_datasets: [base, chat]
 # Options: novelty, dynamic, static, loss, tasker, uniform
 # Default: loss
 #
-# uniform: Ignore the per-dataset weights from ``DATASET_COLLECTIONS`` - every
-#     sampler is weighted 1.0 (then normalized) and never adapts. If you want
-#     source biasing without changing the data mix, pair this with
-#     ``--task-weights`` to bias at the loss level instead.
+# tasker: Close the loop between sampling and the model's own per-task loss
+#     weighter (``--task-weights``). The trainer pushes the tasker's
+#     ``effective_weights`` via ``InterleaveDataManager.update_task_weights``;
+#     each dataset's sampling weight becomes its configured weight times its
+#     task's learned weight, mixed with a uniform floor and normalized. With
+#     ``difficulty`` task weights a hard task is both upweighted (loss) and
+#     upsampled (data) - the model spends more steps where it is worst. Pair
+#     with a ``difficulty`` weighter; the ``learnable`` variant downweights hard
+#     tasks and would invert the intent.
 
-sampler_mode: uniform
+sampler_mode: tasker
 
 
 # --- logging ------------------------------------------------------------------
+
+
+# Seconds between inference token generation during training.
+#
+# Default: 3
+
+infer_every: 10
 
 
 # Max context length (in tokens/bytes) for inference during training.
 #
 # Default: unset
 
-infer_context: 512
+infer_context: 1024
 
 
 # --- tokenizer ----------------------------------------------------------------
@@ -501,6 +633,25 @@ infer_context: 512
 tokenizer_type: byte_level
 
 
+# Chat format from the chat_formats registry. The entry owns the turn
+# boundaries, the assistant mask, the halting contract and the tool-call layout
+# as one unit. Unset = 'default' (ChatML).
+#
+# A chat format is more than a Jinja string: each entry pairs a chat template
+# with the turn boundaries, assistant mask, halting contract and tool-call
+# layout that have to agree with it, so they move together.
+#
+# Options: default, prose, hf_native
+# Default: unset
+#
+# prose: No control tokens anywhere: a turn ends with the next speaker's name on
+#     its own blank-line-separated line, inside the generated turn's span, so
+#     the model halts on a trained stop string, and a tool call and its result
+#     are turns of their own.
+
+chat_format: prose
+
+
 # --- other --------------------------------------------------------------------
 
 
@@ -508,7 +659,7 @@ tokenizer_type: byte_level
 #
 # Default: drawn fresh each run
 
-seed: 42
+seed: 1
 
 
 # --- keys without a flag ------------------------------------------------------
@@ -518,12 +669,15 @@ seed: 42
 # this checkout does not load.
 
 
-# Positional encoding.
+# Token embeddings.
 #
-# arc: HoPE whose rotary phase is a per-band Serpent warp over (position,
-#     depth).
+# byte_multihash: byte_hash with four independent hashes per window instead of
+#     one, so an n-gram's code is the 4-tuple of buckets and is ambiguous only
+#     when all four collide at once. How many buckets is set by
+#     ``--hash-buckets``, not here. See HashEmbedding for the measurement that
+#     motivates both.
 
-encoding: arc
+embeddings: byte_multihash
 
 
 # ==============================================================================
@@ -536,19 +690,6 @@ encoding: arc
 
 
 # --- hardware -----------------------------------------------------------------
-
-
-# Numeric precision for weights, gradients and matmul kernels. Common spellings
-# (fp16, bf16, half, ...) resolve to these names.
-#
-# One setting drives the dtype parameters are built in, how the training step
-# runs (which decides whether gradients are low-precision) and the float32
-# matmul kernel policy, so the three cannot drift apart. A level the hardware
-# cannot honor is downgraded to the nearest one that runs, with a notice.
-#
-# Options: 16 of them, described in docs/precision.md
-
-# precision: float32
 
 
 # Apply gradient checkpointing every X layers.
@@ -578,16 +719,6 @@ encoding: arc
 # --- architecture -------------------------------------------------------------
 
 
-# The type of block to use for every intermediate decoder layer.
-#
-# Top-level layer types the decoder stacks. Mix attention-based and recurrent
-# designs freely.
-#
-# Options: conv, gru, mru, min, nano, recurrent, ssm, transformer, wavelet
-
-# block_type: transformer
-
-
 # Titans-style long-term memory profile.
 #
 # Titans-style test-time-learned memory modules (Behrouz et al. 2024), surfaced
@@ -601,16 +732,6 @@ encoding: arc
 # Options: 16 of them, described in docs/memory.md
 
 # memory_type: none
-
-
-# The positional encoding to use for sequence length extrapolation.
-#
-# RoPE, ALiBi, NoPE and friends - the rotational / additive position priors
-# injected into attention.
-#
-# Options: nope, alibi, rope, rope_learned_rates, hope, arc
-
-# encoding_type: rope
 
 
 # Various methods used to route inputs through experts in the decoder.
@@ -633,20 +754,6 @@ encoding: arc
 # Options: 15 of them, described in docs/routers.md
 
 # router_type: null
-
-
-# Build attention keys and values from a learned, signed mix of several hidden
-# states instead of each layer's own input (WhiteMatter-style); the profile
-# chooses the states.
-#
-# Keys and values built from a learned, signed mix of several hidden states
-# instead of the layer's own input alone (WhiteMatter, arXiv:2608.18486). A
-# profile chooses the states. Needs plain ``self_attention`` and the sequential
-# decoder, which clears the source bank at every solve.
-#
-# Options: none, loop_history
-
-# kv_mixing: none
 
 
 # Train as a non-autoregressive diffusion model: the sequence is corrupted and
@@ -701,16 +808,6 @@ encoding: arc
 # transform_type: none
 
 
-# The style of residual connection to use.
-#
-# Standard residuals vs. hyper-connections, and the per-depth gains and mixtures
-# between them.
-#
-# Options: standard, hyper, rezero, smear
-
-# residual_type: standard
-
-
 # The type of sequence compression to use.
 #
 # Strategies for reducing sequence length between layers.
@@ -732,22 +829,13 @@ encoding: arc
 # sorting_type: none
 
 
-# Maximum positional capacity (unset = the model config's own default)
+# The absolute vocab size to use, though some architectures might scale it
+# differently.
 #
-# Positional capacity for the modules that keep a table or count of positions
-# (learned position embeddings, byte-latent and abstractinator encoders). An
-# explicit value too small for the longest sequence-multiplied batch is raised
-# to fit, with a notice.
+# Options: 1024, 2048, 4096, 8000, 8192, 16000, 16384, 24000, 32000, 32768,
+#     40000, 50256, 65536, 100256
 
-# max_position_embeddings: null
-
-
-# Buckets per n-gram hash table in the byte-latent input embedding: one value,
-# or one per window size (e.g. 1024 1024 2048 for 3-, 4- and 5-byte windows).
-# Independent of vocab_size, which under a byte tokenizer is a constant 256.
-# Defaults to vocab_size when unset.
-
-# hash_buckets: null
+# vocab_size: 16384
 
 
 # Entries in the encoder's VQ codebook (abstractinator bottleneck). Defaults to
@@ -766,11 +854,6 @@ encoding: arc
 # num_experts: 1
 
 
-# The percentage of neurons to drop-out during training.
-
-# dropout: 0.0
-
-
 # Specify the inner head dimension.
 
 # head_size: null
@@ -786,6 +869,12 @@ encoding: arc
 # value of 1 is lowest.
 
 # kv_rank: null
+
+
+# Sliding window size for attention (None = full attention). Only used with hex
+# attention.
+
+# window_size: null
 
 
 # Use a Linear (O(n)) attention mechanism.
@@ -841,22 +930,6 @@ encoding: arc
 # Enable bidirectional language modeling (forward and backward prediction)
 
 # bidirectional: false
-
-
-# Additive representation-shaping losses to apply.
-#
-# Additive representation-shaping losses layered beside the main criterion, each
-# computed from the final hidden states during training; ``--strategy`` decides
-# how the terms combine. The model runs every name listed, so a new option is an
-# entry here rather than a new flag. Listing any names replaces the default
-# rather than adding to it, and passing the flag with no values disables all.
-# The ``*_probe`` variants observe only: they log their metric without
-# contributing to the loss.
-#
-# Options: contrastive_isotropy, isotropy_probe, activation, harmonic_kl,
-#     ouroboros_budget, dissonance, dissonance_probe
-
-# regularizers: [contrastive_isotropy]
 
 
 # MTP module type (omit to disable MTP)
@@ -1001,12 +1074,6 @@ encoding: arc
 # warmup_steps: null
 
 
-# Disable torch.compile of the model (slower, but cleaner stack traces and lower
-# memory)
-
-# no_compile: false
-
-
 # Run validation every N optimizer steps, whatever the accumulation factor.
 # Lower values like 64 or 128 give faster feedback at the cost of more
 # validation overhead. Can also be set in experiment YAML as 'val_every'.
@@ -1017,16 +1084,17 @@ encoding: arc
 # --- optimization -------------------------------------------------------------
 
 
-# The optimizer profile to use.
+# The multitask objective strategy to use for loss combination.
 #
-# Named optimizer presets built on pytorch-optimizer (settings reference:
-# https://pytorch-optimizers.readthedocs.io/en/latest/optimizer). Each entry
-# carries its concrete settings (lr, betas, weight decay, ...). Names are
-# case-insensitive.
+# How a run's loss terms (the main loss, regularizers, encoder and auxiliary
+# losses) fold into one scalar to backpropagate: ``naive`` sums them unweighted;
+# the others reweight each term, by its own magnitude, by learned uncertainty,
+# or (``capped``) by shrinking any term whose gradient at the trunk out-pulls
+# the main loss. A strategy only runs when there is more than one term.
 #
-# Options: AdamW, Lion, MARS, Muon, MuonGeo, LionGeo, Prodigy
+# Options: naive, real_time, weighted, weighted_clamped, capped
 
-# optimizer: Lion
+# strategy: naive
 
 
 # Drop the assistant_mask before composing loss weights so every token
@@ -1095,6 +1163,12 @@ encoding: arc
 # --- data ---------------------------------------------------------------------
 
 
+# Paths to directories of files to use as training data (can be specified
+# multiple times)
+
+# data_path: null
+
+
 # Named dataset collections to use for validation. Same format as
 # --train-datasets.
 
@@ -1146,19 +1220,6 @@ encoding: arc
 
 
 # --- tokenizer ----------------------------------------------------------------
-
-
-# Chat format from the chat_formats registry. The entry owns the turn
-# boundaries, the assistant mask, the halting contract and the tool-call layout
-# as one unit. Unset = 'default' (ChatML).
-#
-# A chat format is more than a Jinja string: each entry pairs a chat template
-# with the turn boundaries, assistant mask, halting contract and tool-call
-# layout that have to agree with it, so they move together.
-#
-# Options: default, prose, hf_native
-
-# chat_format: null
 
 
 # Train a new tokenizer and exit (shortcut mode)
