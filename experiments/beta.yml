@@ -20,11 +20,7 @@
 #     (praxis/attention/source_mixing.py). Same model as the private
 #     byte-latent-n; the run differs in data (the public focused collection
 #     only), optimizer (Lion) and device (CPU). Design, predictions and cards to
-#     read: section 9 of next/switching_equilibria.md. Restarted 2026-12-10 with
-#     vision: a small ViT trained with the model reads the Cauldron images of
-#     the vision collection through a gated cross-attention on the trunk's input
-#     (praxis/vision). Read the Vision cards on the Dynamics tab: the gate, the
-#     patch reconstruction, and Image Gain (own image vs another document's).
+#     read: section 9 of next/switching_equilibria.md.
 
 
 # ==============================================================================
@@ -235,27 +231,6 @@ halting_type: equilibrium
 #     learns.
 
 kv_mixing: loop_history
-
-
-# Condition the model on images with a vision encoder trained alongside it; the
-# profile names the encoder, how the sequence reads it, and the encoder's own
-# loss.
-#
-# Image conditioning, selected with ``--vision-type``. Every part trains from
-# scratch with the model: an encoder turns each image into one token per patch,
-# a fusion lets the sequence read those tokens, and an optional objective gives
-# the encoder a loss of its own. Sized by ``--image-size``,
-# ``--image-patch-size`` and ``--vision-depth``, at ``--hidden-size`` width.
-# Train on a collection whose documents carry images (``vision``); the web chat
-# takes pasted images.
-#
-# Options: none, vit, vit_text_only, conv
-# Default: none
-#
-# vit: A small ViT, read through gated cross-attention on the decoder's input,
-#     with masked-patch reconstruction (60% hidden) as the encoder's own loss.
-
-vision_type: vit
 
 
 # The style of residual connection to use.
@@ -583,7 +558,7 @@ spider: {profile: ghost}
 #     print, rl, slimpajama, tools, validation, vision
 # Default: [base]
 
-train_datasets: [focused, vision]
+train_datasets: [focused]
 
 
 # Dataset sampling weighting mode: 'loss' (upsample high-loss datasets via
