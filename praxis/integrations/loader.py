@@ -428,7 +428,7 @@ class IntegrationLoader:
         return merged
 
     def get_callbacks(self, args: Any, run_dir: str) -> List:
-        """Lightning callbacks from every loaded integration, in load order."""
+        """Training callbacks from every loaded integration, in load order."""
         callbacks: List = []
         for integration in self.loaded_integrations.values():
             try:

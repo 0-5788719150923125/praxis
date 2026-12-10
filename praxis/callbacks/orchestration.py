@@ -26,9 +26,9 @@ from __future__ import annotations
 from typing import Optional
 
 import torch
-from lightning.pytorch.callbacks import Callback
 from torch import nn
 
+from praxis.callbacks.base import Callback
 from praxis.orchestration import ExpertPool, LocalExpert, SidecarManager
 from praxis.orchestration import status as pool_status
 

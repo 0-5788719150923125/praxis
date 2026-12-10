@@ -63,12 +63,12 @@ _RAY_MISSING_MSG = (
 class MonoForwardTrainer:
     """Framework-agnostic trainer that drives distributed Mono-Forward.
 
-    Unlike :class:`BackpropagationTrainer` (a Lightning module), this trainer is
-    itself the trainer: it exposes ``.fit`` matching the call contract in
-    ``main.py`` and owns the full training loop. ``praxis/trainers/factory.py``
-    constructs it directly and returns ``(trainer, model)``, bypassing Lightning's
-    ``Trainer``. Lightning-specific kwargs in ``trainer_params`` are accepted but
-    largely ignored.
+    Unlike :class:`BackpropagationTrainer` (a module driven by
+    ``praxis.trainers.trainer.Trainer``), this trainer is itself the trainer: it
+    exposes ``.fit`` matching the call contract in ``main.py`` and owns the full
+    training loop. ``praxis/trainers/factory.py`` constructs it directly and
+    returns ``(trainer, model)``. The loop's other kwargs in ``trainer_params``
+    are accepted but largely ignored.
 
     Feature parity with BackpropagationTrainer - keep this list current, so drift is
     caught at review time.
@@ -104,8 +104,8 @@ class MonoForwardTrainer:
         # override ``fit`` (e.g. the in-process backend) can inherit
         # ``__init__`` without forcing Ray into their dependency graph.
 
-        # Ingest the Lightning-flavoured params dict. ``-1`` / ``None``
-        # mean "unbounded" in Lightning conventions; we normalize to a
+        # Ingest the training loop's params dict. ``-1`` / ``None``
+        # mean "unbounded"; we normalize to a
         # non-negative integer or ``None`` for our own loop.
         raw_max_steps = trainer_params.get("max_steps")
         if raw_max_steps is None or raw_max_steps < 0:
@@ -160,8 +160,8 @@ class MonoForwardTrainer:
         # Phase 6: bridge training state into the LiveMetrics singleton
         # so the web dashboard's Terminal tab (and anyone else reading
         # the /realtime WebSocket) sees live batch/loss/status
-        # updates. Under backprop this is populated by the Lightning
-        # TerminalInterface callback; MF bypasses Lightning entirely,
+        # updates. Under backprop this is populated by the
+        # TerminalInterface callback; MF receives no callbacks,
         # so we mirror the same state pushes ourselves inside the
         # pipeline loop. ``model_info`` is the static training config
         # main.py already builds to hand to TerminalInterface; we
@@ -175,7 +175,7 @@ class MonoForwardTrainer:
         # the hood), but the dashboard UX treats ``step`` as an
         # effective-update counter - ``batch // accumulate_grad_batches``
         # - so the user sees the same "N batches per step" ratio the
-        # Lightning backprop path shows. Defaults to 1 (no scaling).
+        # backprop path shows. Defaults to 1 (no scaling).
         self.accumulate_grad_batches: int = max(
             int(trainer_params.get("accumulate_grad_batches") or 1), 1
         )
@@ -203,8 +203,7 @@ class MonoForwardTrainer:
         # Validation and dynamics logging cadences - mirroring the
         # backprop path so a dashboard client sees the same columns
         # populated at the same step rhythm. ``val_check_interval``
-        # defaults to None (disabled); main.py passes the Lightning
-        # default ``1024 * target_batch_size // batch_size``.
+        # defaults to None (disabled); main.py passes ``--val-every``.
         # ``dynamics_log_freq`` defaults to 10 - same as
         # DynamicsLoggerCallback - which logs every 10th completed
         # batch. ``num_experts`` is only non-zero if the blocked
@@ -938,7 +937,7 @@ class MonoForwardTrainer:
 
             # Only write to metrics.db at accumulation boundaries -
             # one row per effective step, not per raw batch. This
-            # matches Lightning's ``global_step`` convention where the
+            # matches the trainer's ``global_step`` convention where the
             # backprop MetricsLoggerCallback writes once per optimizer
             # step, not once per micro-batch. The ``step`` key is the
             # effective step number so the Research tab charts align
@@ -1454,7 +1453,7 @@ class MonoForwardTrainer:
         the failure instead of raising.
         """
         try:
-            from praxis.interface.state.live_metrics import LiveMetrics
+            from praxis.metrics.live import LiveMetrics
         except Exception as exc:  # pragma: no cover - defensive
             print(f"[MF] LiveMetrics bridge unavailable: {exc}")
             return
@@ -1552,8 +1551,8 @@ class MonoForwardTrainer:
             # ``step`` is the effective-update counter. Under MF every
             # batch is a real per-layer optimizer step, but we report
             # step = completed_batches // accumulate_grad_batches to
-            # match the Lightning TerminalInterface math (see
-            # praxis/callbacks/lightning/terminal.py). The divisor is
+            # match the TerminalInterface math (see
+            # praxis/callbacks/terminal.py). The divisor is
             # 1 unless main.py passed a real ratio from --target-batch-size
             # / --batch-size.
             state.update_batch(completed_batches)

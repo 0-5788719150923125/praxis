@@ -188,7 +188,7 @@ def get_datamodules(
     if skipped_datasets:
         names = ", ".join(p for p, _ in skipped_datasets)
         try:
-            from praxis.interface.state.live_metrics import LiveMetrics
+            from praxis.metrics.live import LiveMetrics
 
             LiveMetrics().add_event(
                 f"{len(skipped_datasets)} dataset(s) skipped (couldn't load; "

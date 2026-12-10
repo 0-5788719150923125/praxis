@@ -20,6 +20,14 @@ class LoggingGroup:
         )
 
         group.add_argument(
+            "--no-web",
+            action="store_true",
+            default=False,
+            help="Do not build the frontend or start the web server",
+            exclude_hash=True,
+        )
+
+        group.add_argument(
             "--quiet",
             action="store_true",
             default=False,
@@ -31,7 +39,7 @@ class LoggingGroup:
             "--headless",
             action="store_true",
             default=False,
-            help="Server mode: disables progress bar and terminal inference output, but keeps web streaming active",
+            help="Server mode: disables progress bar and terminal inference output, but keeps web streaming active (unless --no-web)",
             exclude_hash=True,
         )
 

@@ -8,8 +8,7 @@ the worker thread stays the sole writer of spider.db.
 
 import sqlite3
 
-from lightning.pytorch.callbacks import Callback
-
+from praxis.callbacks.base import Callback
 from praxis.spider.store import DEFAULT_SPIDER_DB
 
 

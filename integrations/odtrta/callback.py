@@ -24,7 +24,7 @@ import json
 import os
 from typing import Dict, List
 
-from lightning.pytorch.callbacks import Callback
+from praxis.callbacks.base import Callback
 
 from .documents import encode, praxis_messages, task_type
 from .session import Session, after_answer

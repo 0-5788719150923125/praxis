@@ -9,9 +9,13 @@ Selected with ``--trainer-type`` (default: ``backpropagation``).
 
 ## `backpropagation` - BackpropagationTrainer
 
-A standard backpropagation training module with automatic torch.compile support.
+The training module for standard backpropagation.
 
-Source: [praxis/trainers/backpropagation.py:21](../praxis/trainers/backpropagation.py#L21)
+Holds the model, optimizer and scheduler, and defines the training and validation steps;
+``praxis.trainers.trainer.Trainer`` runs the loop and calls the ``on_*`` hooks here
+after the callbacks' hooks of the same name.
+
+Source: [praxis/trainers/backpropagation.py:30](../praxis/trainers/backpropagation.py#L30)
 
 ## `mono_forward`
 

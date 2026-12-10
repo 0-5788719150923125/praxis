@@ -91,10 +91,8 @@ class TrainingGroup:
             type=int,
             default=1024,
             help=(
-                "Run validation every N effective steps (multiplied by "
-                "target_batch_size / batch_size internally to get the "
-                "raw-batch cadence). Default 1024 matches the historical "
-                "Lightning default. Lower values like 64 or 128 give "
+                "Run validation every N optimizer steps, whatever the "
+                "accumulation factor. Lower values like 64 or 128 give "
                 "faster feedback at the cost of more validation overhead. "
                 "Can also be set in experiment YAML as 'val_every'."
             ),

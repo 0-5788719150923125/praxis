@@ -80,7 +80,7 @@ Five Praxis interfaces, all usable by any dataset or integration:
 
 - **`doc_key`** in a document's metadata: the packer carries it on every token as the `doc_keys` channel, and never splits a keyed document across rows.
 - **`BackpropagationTrainer.scored_tokens`**: per-token loss and argmax hits on keyed documents' targets, computed in the training step whenever a batch carries `doc_keys` and the model's logits are next-token predictions (`scores_next_token`).
-- **`provide_callbacks`** on an integration: Lightning callbacks, added before the metrics logger.
+- **`provide_callbacks`** on an integration: training callbacks (`praxis.callbacks.base.Callback`), added before the metrics logger.
 - **`provide_metric_charts`** on an integration: Research-tab cards in the shape of `COMPOSITE_METRIC_REGISTRY` entries, served alongside the core ones.
 - **`MessageQueueManager.encode`**: a document's tokens exactly as packing emits them, so a dataset can map results back onto its own spans.
 

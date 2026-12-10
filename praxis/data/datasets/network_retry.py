@@ -114,7 +114,7 @@ def enter_offline_mode(reason: str) -> None:
     )
     # Surface on the web app's notification bell - a reminder to retry later.
     try:
-        from praxis.interface.state.live_metrics import LiveMetrics
+        from praxis.metrics.live import LiveMetrics
 
         LiveMetrics().add_event(
             f"Training in OFFLINE mode: hub unreachable ({reason}). Datasets "

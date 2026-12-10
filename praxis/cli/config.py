@@ -48,7 +48,7 @@ class RunConfig:
     target_batch_size: int
 
     # ``precision`` key (or alias). The profile it resolves to drives the
-    # model dtype, the Lightning precision plugin and the matmul policy
+    # model dtype, how the training step runs and the matmul policy
     # together; read it through `precision_profile`, never by name.
     precision: str = DEFAULT_PRECISION
 
@@ -99,6 +99,7 @@ class RunConfig:
     max_steps: Optional[int] = None
     val_every: int = 1024
     use_dashboard: bool = False
+    no_web: bool = False
     headless: bool = False
     quiet: bool = False
     reset: bool = False
@@ -106,6 +107,7 @@ class RunConfig:
     preserve: bool = False
     keep: Optional[int] = None  # runs to keep at launch; None = all
     no_checkpoints: bool = False
+    no_paper: bool = False
     save_every: int = 256
     no_compile: bool = False
     dropout: float = 0.0
@@ -206,6 +208,7 @@ class RunConfig:
             max_steps=get("max_steps"),
             val_every=get("val_every", 1024),
             use_dashboard=get("use_dashboard", False),
+            no_web=get("no_web", False),
             headless=get("headless", False),
             quiet=get("quiet", False),
             reset=get("reset", False),
@@ -213,6 +216,7 @@ class RunConfig:
             preserve=get("preserve", False),
             keep=get("keep"),
             no_checkpoints=get("no_checkpoints", False),
+            no_paper=get("no_paper", False),
             save_every=int(get("save_every", 256)),
             no_compile=get("no_compile", False),
             dropout=get("dropout", 0.0),
@@ -262,8 +266,8 @@ class RunConfig:
         return resolve_precision(self.precision, self.device, verbose=False)
 
     def apply_distributed_env(self) -> None:
-        """Export distributed env vars before Lightning builds the process
-        group. Only touched for multi-node runs so single-node is untouched.
+        """Export distributed env vars for a multi-node launch. Only touched for
+        multi-node runs so single-node is untouched.
         """
         if self.num_nodes > 1:
             os.environ["MASTER_ADDR"] = self.master_addr

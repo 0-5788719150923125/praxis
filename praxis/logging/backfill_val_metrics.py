@@ -1,7 +1,7 @@
 """Null out redundant val_loss / val_perplexity rows in historical metrics.db files.
 
 Older training runs logged val_* metrics on every training batch because
-Lightning's callback_metrics retains them after validation ends. The result:
+the trainer's callback_metrics retained them after validation ended. The result:
 the same validation value sits on ~1000 consecutive rows, which flattens the
 Research-tab charts and also trips the API's SQL sampling.
 

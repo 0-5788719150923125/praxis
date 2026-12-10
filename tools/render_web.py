@@ -209,7 +209,7 @@ CONTEXTS = [
 
 # The dashboard's SYSTEM panel. These are the REAL keys a live run streams, in
 # the order the producer inserts them: PraxisTrainerCallback._build_info_dict in
-# praxis/callbacks/lightning/terminal.py, which feeds both the CLI dashboard and
+# praxis/callbacks/terminal.py, which feeds both the CLI dashboard and
 # the web stream. Nothing else belongs here - the run's architecture choices
 # (encoder, attention, halting, sampler, ...) are the Customs tab's job and reach
 # the frontend through /api/spec (SPEC_ARGS), not through live metrics.

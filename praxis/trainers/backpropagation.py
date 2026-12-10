@@ -6,7 +6,6 @@ import time
 
 import torch
 import torch.nn.functional as F
-from lightning.pytorch import LightningModule
 from torcheval.metrics.functional import perplexity
 
 from praxis.data.datasets.manager import InterleaveDataManager
@@ -18,17 +17,31 @@ from praxis.metrics.trunk_probe import trunk_swap_cost
 from praxis.trainers.compile import try_compile
 
 
-class BackpropagationTrainer(LightningModule):
-    """
-    A standard backpropagation training module with automatic torch.compile support.
+class _AttributeDict(dict):
+    """A dict whose keys also read as attributes (``module.hparams.byte_level``)."""
+
+    def __getattr__(self, name):
+        try:
+            return self[name]
+        except KeyError as e:
+            raise AttributeError(name) from e
+
+
+class BackpropagationTrainer(torch.nn.Module):
+    """The training module for standard backpropagation.
+
+    Holds the model, optimizer and scheduler, and defines the training and
+    validation steps; ``praxis.trainers.trainer.Trainer`` runs the loop and
+    calls the ``on_*`` hooks here after the callbacks' hooks of the same name.
     """
 
     def __init__(
         self, model, optimizer, scheduler, hparams, tokenizer=None, byte_level=False
     ):
-        super(BackpropagationTrainer, self).__init__()
+        super().__init__()
+        # Set by Trainer.fit.
+        self.trainer = None
         self.scheduler = scheduler
-        self.automatic_optimization = True
         self.num_tokens = 0
         self.last_train_step_time = None
         self.train_step_ema = None
@@ -58,28 +71,37 @@ class BackpropagationTrainer(LightningModule):
         # Per-token results on keyed documents' targets, for callbacks; see
         # _score_keyed_tokens. Replaced every training step.
         self.scored_tokens = None
-        self.save_hyperparameters(
-            ignore=["model", "optimizer", "scheduler", "tokenizer"]
-        )
+        # Written into every checkpoint as ``hyper_parameters``.
+        self.hparams = _AttributeDict(hparams=hparams, byte_level=byte_level)
 
         # A model whose checkpoints hold only part of its weights (an adapter
         # over frozen foreign weights) cannot satisfy a strict load: the base
         # comes back from the hub, not from the checkpoint.
-        if getattr(model, "partial_checkpoint", False):
-            self.strict_loading = False
+        self.strict_loading = not getattr(model, "partial_checkpoint", False)
 
         # Try to compile the model automatically with fallback
         self.model = try_compile(model, hparams)
 
-        # Don't compile the optimizer. ``torch.compile`` on the
-        # optimizer's step() drags Lightning's post-closure callbacks
-        # (gradient clipping, on_before_optimizer_step, etc.) into
-        # the dynamo trace, and dynamo can't guard on Lightning's
-        # ``GradClipAlgorithmType.lower()`` or other framework
-        # internals. The model compilation is where the real forward/
-        # backward speedup lives; optimizer step is just param updates
-        # and doesn't benefit meaningfully from compilation.
+        # The optimizer is left uncompiled: the forward and backward are where
+        # compilation pays, and the step is parameter updates.
         self.optimizer = optimizer
+
+    @property
+    def device(self) -> torch.device:
+        """The device the model's parameters are on."""
+        for p in self.parameters():
+            return p.device
+        return torch.device("cpu")
+
+    def log(self, name, value, **kwargs):
+        """Record a metric with the trainer; see ``Trainer.log``."""
+        if self.trainer is not None:
+            self.trainer.log(name, value, **kwargs)
+
+    def log_dict(self, metrics, **kwargs):
+        """Record several metrics with the trainer; see ``Trainer.log``."""
+        if self.trainer is not None:
+            self.trainer.log_dict(metrics, **kwargs)
 
     def forward(self, **kwargs):
         """Forward pass that accepts keyword arguments directly."""
@@ -92,7 +114,6 @@ class BackpropagationTrainer(LightningModule):
         return {}
 
     def on_train_start(self):
-        super().on_train_start()
         self.last_train_step_time = time.monotonic()
         # A resumed schedule-free optimizer is in the mode it was saved in.
         if hasattr(self.optimizer, "train"):
@@ -202,16 +223,11 @@ class BackpropagationTrainer(LightningModule):
             # self._log_training_document(input_ids, batch_idx)
             self.last_logged_step = batch_idx
 
-        # Prepare metrics dict. ``batch`` is the fit-wide batch counter
-        # (restored from the checkpoint's loop state), NOT the hook's
-        # ``batch_idx``, which is per-epoch and restarts at 0 on resume.
-        try:
-            total_batch_idx = int(self.trainer.fit_loop.epoch_loop.total_batch_idx)
-        except (AttributeError, TypeError):
-            total_batch_idx = int(batch_idx)
+        # ``batch`` is the fit-wide index of this microbatch, which a resume
+        # continues from the checkpoint.
         metrics = {
             "loss": loss,
-            "batch": total_batch_idx,
+            "batch": int(batch_idx),
             "learning_rate": self.scheduler.get_last_lr()[0],
             "num_tokens": self.num_tokens / 1_000_000_000,  # convert to billions
             "avg_step_time": self.train_step_ema,
@@ -247,7 +263,6 @@ class BackpropagationTrainer(LightningModule):
             logger=True,
             batch_size=batch_size,
             prog_bar=True,
-            sync_dist=True,
         )
 
         return loss
@@ -531,7 +546,6 @@ class BackpropagationTrainer(LightningModule):
         )
 
     def on_validation_start(self):
-        super().on_validation_start()
         # ScheduleFreeWrapper uses eval mode to expose its internally
         # averaged parameters, giving more stable validation metrics.
         if hasattr(self.optimizer, "eval"):
@@ -655,7 +669,6 @@ class BackpropagationTrainer(LightningModule):
             logger=True,
             batch_size=input_ids.size(0),
             prog_bar=True,
-            sync_dist=False,  # Disable sync during validation to prevent deadlocks in multi-node setups
         )
 
         # Does loss keep falling as context grows? Read off this same forward,
@@ -676,11 +689,9 @@ class BackpropagationTrainer(LightningModule):
                     logger=True,
                     batch_size=rows,
                     prog_bar=True,
-                    sync_dist=False,
                 )
 
     def on_validation_end(self):
-        super().on_validation_end()
         self.last_train_step_time = time.monotonic()
         if self.val_padding_batches:
             total = self.val_padding_batches + self.val_scored_batches
@@ -690,7 +701,7 @@ class BackpropagationTrainer(LightningModule):
             )
             print(f"[VALIDATION] {message}")
             try:
-                from praxis.interface.state.live_metrics import LiveMetrics
+                from praxis.metrics.live import LiveMetrics
 
                 LiveMetrics().add_event(message, level="warning")
             except Exception:
@@ -704,28 +715,13 @@ class BackpropagationTrainer(LightningModule):
             torch.cuda.empty_cache()
 
     def configure_optimizers(self):
-        "Create optimizer and scheduler"
-        return {
-            "optimizer": self.optimizer,
-            "lr_scheduler": {
-                "scheduler": self.scheduler,
-                "interval": "step",
-                "frequency": 1,
-            },
-        }
+        """The optimizer and the scheduler the trainer steps once per optimizer step."""
+        return self.optimizer, self.scheduler
 
     def on_save_checkpoint(self, checkpoint):
-        super().on_save_checkpoint(checkpoint)
         checkpoint["num_tokens"] = self.num_tokens
 
-        # Explicitly save DataModule state if it exists
-        if hasattr(self.trainer, "datamodule") and self.trainer.datamodule is not None:
-            if hasattr(self.trainer.datamodule, "state_dict"):
-                checkpoint["datamodule_state"] = self.trainer.datamodule.state_dict()
-                print("[Checkpoint] Saved DataModule state including dataset positions")
-
     def on_load_checkpoint(self, checkpoint):
-        super().on_load_checkpoint(checkpoint)
         self.num_tokens = checkpoint.get("num_tokens", 0)
 
         # Pad any vocab-sized weights in the checkpoint to match the
@@ -736,16 +732,6 @@ class BackpropagationTrainer(LightningModule):
         # normal noise so they start untrained but don't blow up.
         self._pad_vocab_weights(checkpoint)
 
-        # Explicitly load DataModule state if it exists
-        if hasattr(self.trainer, "datamodule") and self.trainer.datamodule is not None:
-            if "datamodule_state" in checkpoint and hasattr(
-                self.trainer.datamodule, "load_state_dict"
-            ):
-                self.trainer.datamodule.load_state_dict(checkpoint["datamodule_state"])
-                print(
-                    "[Checkpoint] Restored DataModule state including dataset positions"
-                )
-
     def _pad_vocab_weights(self, checkpoint: dict) -> None:
         """Grow too-small checkpoint tensors to match current model shapes.
 
@@ -753,8 +739,8 @@ class BackpropagationTrainer(LightningModule):
         the current ``self.state_dict()``. When a checkpoint tensor has
         the same number of non-leading dimensions but strictly fewer
         rows than the live model, the missing rows are appended with
-        small random noise. Other shape mismatches are left for Lightning
-        / PyTorch to surface as the usual load error.
+        small random noise. Other shape mismatches are left for
+        ``load_state_dict`` to surface as the usual load error.
         """
         ckpt_sd = checkpoint.get("state_dict")
         if not isinstance(ckpt_sd, dict):

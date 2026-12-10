@@ -767,8 +767,8 @@ class CALMEncoder(BaseEncoder):
 
     def freeze_after_pretraining(self) -> None:
         """One-shot codec freeze at the phase transition. ``_set_codec_mode``
-        re-applies the VAE freeze every step in phase 2 (surviving Lightning's
-        per-step train() and checkpoint resume). We eval() only the VAE (the
+        re-applies the VAE freeze every step in phase 2 (surviving the
+        mode restore after validation and checkpoint resume). We eval() only the VAE (the
         recon-path dropout lives there); calling classifier.eval() would recurse into
         this encoder via the back-ref and wrongly eval the global transformer."""
         self.vae.eval()
@@ -1343,8 +1343,8 @@ class CALMEncoder(BaseEncoder):
         """Apply the stage gate during training; return True iff frozen.
 
         Runs eager (param/eval mutation breaks dynamo). Re-applied every
-        step so it survives Lightning's per-step ``model.train()`` (which
-        would otherwise re-enable codec dropout) and checkpoint resume
+        step so it survives a ``model.train()`` anywhere (which would
+        otherwise re-enable codec dropout) and checkpoint resume
         (``requires_grad`` is not part of the state dict).
         """
         # Seam for a soft landing: today this is a step-function freeze at the

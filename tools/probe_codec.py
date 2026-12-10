@@ -42,7 +42,7 @@ def _load_checkpoint(model, ckpt_path):
 
     state = torch.load(ckpt_path, map_location="cpu", weights_only=False)
     state = state.get("state_dict", state)
-    # Strip the Lightning wrapper's prefix ("model.", possibly with
+    # Strip the training module's prefix ("model.", possibly with
     # torch.compile's "_orig_mod." inside).
     cleaned = {}
     for k, v in state.items():

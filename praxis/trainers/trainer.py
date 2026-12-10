@@ -1,140 +1,578 @@
-"""Framework-agnostic trainer implementation."""
+"""The training loop: plain PyTorch, counted in optimizer steps.
 
-import logging
-from typing import Any, Dict, List, Optional, Union
+One ``Trainer`` drives one training module (``BackpropagationTrainer``) over an
+endless stream of microbatches. It accumulates gradients over
+``accumulate_grad_batches`` microbatches, steps the optimizer and the scheduler,
+validates every ``val_every`` optimizer steps, and calls the callbacks in list
+order at each hook (callbacks first, then the module's hook of the same name).
 
-from praxis.trainers.base import BaseTrainer, TrainerConfig
+Two choices shape the rest:
+
+* **The accumulation factor is read when a cycle opens.** A callback may change
+  ``trainer.accumulate_grad_batches`` at any time (the batch governor does); the
+  new factor takes effect at the next cycle, so every cycle is full-length and
+  every microbatch loss in it is divided by the same factor.
+* **A batch is fetched only when it is about to be trained.** No microbatch is
+  built ahead of the hooks that run for the one before it, so data-side state a
+  callback sets in ``on_train_batch_end`` applies to the very next batch.
+
+Device topology sits behind ``praxis.trainers.strategy``; numeric precision
+behind ``praxis.trainers.precision``.
+"""
+
+import contextlib
+import os
+from typing import Any, Dict, List, Optional
+
+import torch
+
+from praxis.trainers.precision import (
+    convert_input,
+    grad_scaler,
+    resolve_precision,
+    step_context,
+)
+from praxis.trainers.strategy import resolve_strategy
+
+
+def move_to_device(batch: Any, device: torch.device) -> Any:
+    """Every tensor in a (nested) batch, on ``device``."""
+    if torch.is_tensor(batch):
+        return batch.to(device, non_blocking=device.type == "cuda")
+    if isinstance(batch, dict):
+        return {k: move_to_device(v, device) for k, v in batch.items()}
+    if isinstance(batch, (list, tuple)) and not hasattr(batch, "_fields"):
+        return type(batch)(move_to_device(v, device) for v in batch)
+    return batch
+
+
+def batch_rows(batch: Any) -> Optional[int]:
+    """Row count of a batch, whatever container the pipeline used."""
+    if torch.is_tensor(batch):
+        return int(batch.size(0)) if batch.dim() else None
+    if isinstance(batch, dict):
+        return batch_rows(batch.get("input_ids"))
+    if isinstance(batch, (list, tuple)) and batch:
+        return batch_rows(batch[0])
+    return None
+
+
+def _as_metric(value: Any) -> Optional[torch.Tensor]:
+    """A logged value as a detached float scalar tensor, or None if it is not one."""
+    if torch.is_tensor(value):
+        if value.numel() != 1:
+            return None
+        return value.detach().reshape(()).float()
+    try:
+        return torch.tensor(float(value))
+    except (TypeError, ValueError):
+        return None
+
+
+def _capture_modes(module: torch.nn.Module) -> Dict[str, bool]:
+    return {name: m.training for name, m in module.named_modules()}
+
+
+def _restore_modes(module: torch.nn.Module, modes: Dict[str, bool]) -> None:
+    for name, m in module.named_modules():
+        if name in modes:
+            m.training = modes[name]
 
 
 class Trainer:
-    """Framework-agnostic trainer that delegates to specific implementations.
+    """Owns the fit: the loop, validation, logging and checkpoint state."""
 
-    This class provides a unified interface for training that works with
-    different backend frameworks (Lightning, etc.).
-    """
+    def __init__(
+        self,
+        *,
+        device: str = "cpu",
+        precision=None,
+        max_steps: Optional[int] = None,
+        accumulate_grad_batches: int = 1,
+        gradient_clip_val: Optional[float] = None,
+        val_every: Optional[int] = None,
+        limit_val_batches: Optional[int] = None,
+        log_every_n_steps: int = 10,
+        logger: Any = None,
+        callbacks: Optional[List[Any]] = None,
+        detect_anomaly: bool = False,
+        benchmark: bool = True,
+        num_nodes: int = 1,
+    ):
+        self.strategy = resolve_strategy(device, num_nodes)
+        self.precision = precision or resolve_precision(None, device, verbose=False)
+        self.max_steps = int(max_steps) if max_steps and max_steps > 0 else None
+        self.accumulate_grad_batches = max(1, int(accumulate_grad_batches or 1))
+        self.gradient_clip_val = gradient_clip_val or None
+        self.val_every = int(val_every) if val_every else None
+        self.limit_val_batches = limit_val_batches
+        self.log_every_n_steps = max(1, int(log_every_n_steps))
+        self.logger = logger
+        self.callbacks = list(callbacks or [])
+        self.detect_anomaly = bool(detect_anomaly)
+        self.benchmark = bool(benchmark)
 
-    def __init__(self, config: Optional[TrainerConfig] = None, **kwargs):
-        """Initialize the trainer.
+        # Optimizer steps taken, and microbatches trained, over the whole fit.
+        self.global_step = 0
+        self.batch_count = 0
+        # Latest value of every logged metric; validation values are the mean
+        # over the last validation run.
+        self.callback_metrics: Dict[str, torch.Tensor] = {}
+        self.progress_bar_metrics: Dict[str, torch.Tensor] = {}
+        self.should_stop = False
+        # The signal number that stopped the fit, if one did.
+        self.stop_signal: Optional[int] = None
+        self.training = False
+        self.validating = False
+        self.sanity_checking = False
 
-        Args:
-            config: TrainerConfig with training settings
-            **kwargs: Additional framework-specific arguments
+        self.module = None
+        self.datamodule = None
+        self.optimizers: List[Any] = []
+        self.lr_schedulers: List[Any] = []
+        self.scaler = None
+        self._train_loader = None
+        self._train_iter = None
+        self._val_loader = None
+        self._pending_log: Dict[str, torch.Tensor] = {}
+        self._val_sums: Dict[str, torch.Tensor] = {}
+        self._val_weights: Dict[str, float] = {}
+        self._val_flags: Dict[str, tuple] = {}
+        self._val_batch_rows: Optional[int] = None
+
+    # ── topology ───────────────────────────────────────────────────────────
+
+    @property
+    def device(self) -> torch.device:
+        return self.strategy.device
+
+    @property
+    def is_global_zero(self) -> bool:
+        return self.strategy.is_global_zero
+
+    @property
+    def global_rank(self) -> int:
+        return self.strategy.global_rank
+
+    @property
+    def local_rank(self) -> int:
+        return self.strategy.local_rank
+
+    @property
+    def node_rank(self) -> int:
+        return self.strategy.node_rank
+
+    @property
+    def world_size(self) -> int:
+        return self.strategy.world_size
+
+    @property
+    def num_nodes(self) -> int:
+        return self.strategy.num_nodes
+
+    # ── hooks ──────────────────────────────────────────────────────────────
+
+    def _call(self, hook: str, *args) -> None:
+        """Run ``hook`` on every callback in order, then on the module."""
+        for callback in self.callbacks:
+            getattr(callback, hook)(self, self.module, *args)
+        method = getattr(self.module, hook, None)
+        if callable(method):
+            method(*args)
+
+    def _call_callbacks(self, hook: str, *args) -> None:
+        for callback in self.callbacks:
+            getattr(callback, hook)(self, self.module, *args)
+
+    def _keyed_callbacks(self):
+        """``(state key, callback)`` pairs; repeated classes get ``#n`` suffixes."""
+        seen: Dict[str, int] = {}
+        for callback in self.callbacks:
+            key = getattr(callback, "state_key", type(callback).__qualname__)
+            n = seen.get(key, 0)
+            seen[key] = n + 1
+            yield (key if n == 0 else f"{key}#{n}"), callback
+
+    # ── logging ────────────────────────────────────────────────────────────
+
+    def log(
+        self,
+        name: str,
+        value: Any,
+        *,
+        on_step: Optional[bool] = None,
+        on_epoch: Optional[bool] = None,
+        logger: bool = True,
+        batch_size: Optional[int] = None,
+        prog_bar: bool = False,
+        **_ignored,
+    ) -> None:
+        """Record one metric.
+
+        During validation a value is averaged over the run, weighted by
+        ``batch_size`` (the current batch's rows when not given), and published
+        when the run ends. Anywhere else it replaces the previous value at once.
+        ``on_step`` and ``on_epoch`` keep their usual meaning: ``on_epoch=False``
+        during validation publishes at once, ``on_epoch=True`` outside it is a
+        plain value, since this loop has no epochs.
         """
-        self.config = config or TrainerConfig()
-        self.backend = None
-        self._initialize_backend(**kwargs)
-
-    def _initialize_backend(self, **kwargs):
-        """Initialize the backend trainer based on available frameworks."""
-        # Try Lightning first
-        try:
-            from lightning.pytorch import Trainer as LightningTrainer
-
-            # Convert config to Lightning trainer kwargs
-            trainer_kwargs = self._config_to_lightning_kwargs(self.config)
-            trainer_kwargs.update(kwargs)
-            self.backend = LightningTrainer(**trainer_kwargs)
-            self.framework = "lightning"
+        metric = _as_metric(value)
+        if metric is None:
             return
-        except ImportError:
-            pass
+        averaged = self.validating and (on_epoch if on_epoch is not None else True)
+        if averaged:
+            weight = batch_size if batch_size else (self._val_batch_rows or 1)
+            weight = float(weight)
+            if name in self._val_sums:
+                self._val_sums[name] = self._val_sums[name] + metric * weight
+                self._val_weights[name] += weight
+            else:
+                self._val_sums[name] = metric * weight
+                self._val_weights[name] = weight
+            self._val_flags[name] = (logger, prog_bar)
+            return
+        self.callback_metrics[name] = metric
+        if prog_bar:
+            self.progress_bar_metrics[name] = metric
+        if logger:
+            self._pending_log[name] = metric
 
-        # If no backend available, raise error
-        raise RuntimeError(
-            "No training backend available. Please install PyTorch Lightning: "
-            "pip install lightning"
+    def log_dict(self, metrics: Dict[str, Any], **kwargs) -> None:
+        for name, value in metrics.items():
+            self.log(name, value, **kwargs)
+
+    def _publish_validation(self) -> Dict[str, torch.Tensor]:
+        """Write the validation means into ``callback_metrics``; returns the
+        ones logged for the logger."""
+        logged = {}
+        for name, total in self._val_sums.items():
+            weight = self._val_weights.get(name) or 1.0
+            mean = total / weight
+            self.callback_metrics[name] = mean
+            to_logger, to_bar = self._val_flags.get(name, (True, False))
+            if to_bar:
+                self.progress_bar_metrics[name] = mean
+            if to_logger:
+                logged[name] = mean
+        return logged
+
+    def _flush_logger(self) -> None:
+        if self.logger is None or not self._pending_log or not self.is_global_zero:
+            self._pending_log = {}
+            return
+        metrics = {k: float(v) for k, v in self._pending_log.items()}
+        self._pending_log = {}
+        self.logger.log_metrics(metrics, step=self.global_step)
+
+    # ── fit ────────────────────────────────────────────────────────────────
+
+    def fit(self, module, datamodule=None, ckpt_path: Optional[str] = None) -> None:
+        """Train ``module`` on ``datamodule``'s stream, resuming from ``ckpt_path``."""
+        self.module = module
+        module.trainer = self
+        for callback in self.callbacks:
+            callback._trainer = self
+        self.datamodule = datamodule
+        optimizer, scheduler = module.configure_optimizers()
+        self.optimizers = [optimizer]
+        self.lr_schedulers = [scheduler] if scheduler is not None else []
+        self.scaler = grad_scaler(self.precision, self.device)
+        torch.backends.cudnn.benchmark = self.benchmark
+
+        anomaly = (
+            torch.autograd.set_detect_anomaly(True)
+            if self.detect_anomaly
+            else contextlib.nullcontext()
         )
+        try:
+            with anomaly:
+                checkpoint = self._load(ckpt_path) if ckpt_path else None
+                self.strategy.setup(module)
+                if checkpoint is not None:
+                    self._restore_modules_and_callbacks(checkpoint)
+                self._call("on_fit_start")
+                if self.logger is not None and self.is_global_zero:
+                    log_hyperparams = getattr(self.logger, "log_hyperparams", None)
+                    if callable(log_hyperparams):
+                        log_hyperparams(dict(getattr(module, "hparams", {}) or {}))
+                if checkpoint is not None:
+                    self._restore_training_state(checkpoint)
+                    print(
+                        f"[Checkpoint] Resumed at step {self.global_step} "
+                        f"(batch {self.batch_count}) from {ckpt_path}"
+                    )
+                del checkpoint
+                self._run_training()
+        except BaseException as exception:
+            self._call_callbacks("on_exception", exception)
+            self._finalize_logger("failed")
+            self._release_loaders()
+            self._teardown_hooks()
+            raise
+        self._release_loaders()
+        self._call("on_fit_end")
+        self._finalize_logger("success")
+        self._teardown_hooks()
 
-    def _config_to_lightning_kwargs(self, config: TrainerConfig) -> Dict[str, Any]:
-        """Convert TrainerConfig to Lightning Trainer kwargs."""
-        return {
-            "max_epochs": config.max_epochs if config.max_epochs is not None else -1,
-            "max_steps": config.max_steps if config.max_steps is not None else -1,
-            "val_check_interval": config.val_check_interval,
-            "log_every_n_steps": config.log_every_n_steps,
-            "gradient_clip_val": config.gradient_clip_val,
-            "accumulate_grad_batches": config.accumulate_grad_batches,
-            "precision": config.precision,
-            "devices": config.devices,
-            "accelerator": config.accelerator,
-            "strategy": config.strategy,
-            "num_nodes": config.num_nodes,
-            "enable_checkpointing": config.enable_checkpointing,
-            "enable_progress_bar": config.enable_progress_bar,
-            "enable_model_summary": config.enable_model_summary,
-            "default_root_dir": config.default_root_dir,
-            "fast_dev_run": config.fast_dev_run,
-            "limit_train_batches": config.limit_train_batches,
-            "limit_val_batches": config.limit_val_batches,
-            "limit_test_batches": config.limit_test_batches,
-            "overfit_batches": config.overfit_batches,
-            "check_val_every_n_epoch": config.check_val_every_n_epoch,
-            "profiler": config.profiler,
-            "detect_anomaly": config.detect_anomaly,
-            "barebones": config.barebones,
-            "plugins": config.plugins,
-            "sync_batchnorm": config.sync_batchnorm,
-            "reload_dataloaders_every_n_epochs": config.reload_dataloaders_every_n_epochs,
-            "use_distributed_sampler": config.use_distributed_sampler,
+    def _finalize_logger(self, status: str) -> None:
+        finalize = getattr(self.logger, "finalize", None)
+        if callable(finalize):
+            try:
+                finalize(status)
+            except Exception as e:
+                print(f"[Warning] Logger finalize failed: {e}")
+
+    def _teardown_hooks(self) -> None:
+        for callback in self.callbacks:
+            try:
+                callback.teardown(self, self.module, "fit")
+            except Exception as e:
+                print(f"[Warning] {type(callback).__name__}.teardown failed: {e}")
+
+    def _release_loaders(self) -> None:
+        self._train_iter = None
+        self._train_loader = None
+        self._val_loader = None
+
+    def _done(self) -> bool:
+        if self.should_stop:
+            return True
+        return self.max_steps is not None and self.global_step >= self.max_steps
+
+    def _prepare(self, batch: Any) -> Any:
+        return move_to_device(convert_input(batch, self.precision), self.device)
+
+    def _run_training(self) -> None:
+        module = self.module
+        optimizer = self.optimizers[0]
+        scheduler = self.lr_schedulers[0] if self.lr_schedulers else None
+
+        self.training = True
+        self._call("on_train_start")
+        self._call("on_train_epoch_start")
+
+        loader = self.datamodule.train_dataloader()
+        self._train_loader = loader
+        self._train_iter = iter(loader)
+        produced = False  # whether the current pass over the loader yielded a batch
+        micro = 0
+        accum = self.accumulate_grad_batches
+
+        while not self._done():
+            try:
+                batch = next(self._train_iter)
+            except StopIteration:
+                if not produced:
+                    print("[TRAIN] The training stream yielded no batches; stopping.")
+                    break
+                # A finite stream: start another pass, as an epoch would.
+                produced = False
+                self._train_iter = iter(loader)
+                self._call("on_train_epoch_start")
+                continue
+            produced = True
+
+            batch_idx = self.batch_count
+            batch = self._prepare(batch)
+            self._call("on_train_batch_start", batch, batch_idx)
+            if self.should_stop:
+                break
+
+            if micro == 0:
+                accum = max(1, int(self.accumulate_grad_batches))
+                optimizer.zero_grad(set_to_none=True)
+            stepping = micro + 1 >= accum
+
+            sync = (
+                contextlib.nullcontext()
+                if stepping
+                else self.strategy.accumulating(module)
+            )
+            with sync:
+                with step_context(self.precision, self.device):
+                    loss = module.training_step(batch, batch_idx)
+                if loss is not None:
+                    scaled = loss / accum
+                    if self.scaler is not None:
+                        scaled = self.scaler.scale(scaled)
+                    scaled.backward()
+            self._call("on_after_backward")
+            micro += 1
+
+            if stepping:
+                self._optimizer_step(optimizer, scheduler)
+                micro = 0
+
+            self.batch_count += 1
+            outputs = {"loss": loss.detach()} if torch.is_tensor(loss) else None
+            self._call("on_train_batch_end", outputs, batch, batch_idx)
+
+            if stepping:
+                if self.global_step % self.log_every_n_steps == 0:
+                    self._flush_logger()
+                if (
+                    self.val_every
+                    and self.global_step % self.val_every == 0
+                    and not self.should_stop
+                ):
+                    self._validate()
+
+        self._call("on_train_end")
+        self.training = False
+
+    def _optimizer_step(self, optimizer, scheduler) -> None:
+        """Unscale (fp16), hooks, clip, step: callbacks see unclipped gradients."""
+        if self.scaler is not None:
+            self.scaler.unscale_(optimizer)
+        self._call("on_before_optimizer_step", optimizer)
+        if self.gradient_clip_val:
+            torch.nn.utils.clip_grad_norm_(
+                self._optimizer_params(optimizer), self.gradient_clip_val
+            )
+        if self.scaler is not None:
+            self.scaler.step(optimizer)
+            self.scaler.update()
+        else:
+            optimizer.step()
+        self.global_step += 1
+        if scheduler is not None:
+            scheduler.step()
+
+    def _optimizer_params(self, optimizer) -> List[torch.Tensor]:
+        groups = getattr(optimizer, "param_groups", None)
+        if groups:
+            return [p for group in groups for p in group["params"]]
+        return [p for p in self.module.parameters() if p.requires_grad]
+
+    # ── validation ─────────────────────────────────────────────────────────
+
+    def _validation_loader(self):
+        """The validation loader, built once; None when there is none.
+
+        Never truth-tested: a loader over an ``IterableDataset`` has no length.
+        """
+        if self._val_loader is None:
+            loader = self.datamodule.val_dataloader() if self.datamodule else None
+            empty = loader is None or (isinstance(loader, (list, tuple)) and not loader)
+            self._val_loader = False if empty else loader
+        return None if self._val_loader is False else self._val_loader
+
+    def _validate(self) -> None:
+        loader = self._validation_loader()
+        if loader is None:
+            return
+        module = self.module
+        # Gradients are spent at a step boundary; free them for the run.
+        for optimizer in self.optimizers:
+            optimizer.zero_grad(set_to_none=True)
+
+        self.training = False
+        self.validating = True
+        self._val_sums, self._val_weights, self._val_flags = {}, {}, {}
+        modes = _capture_modes(module)
+        try:
+            with torch.inference_mode():
+                module.eval()
+                self._call("on_validation_start")
+                for batch_idx, batch in enumerate(loader):
+                    if self.should_stop:
+                        break
+                    if (
+                        self.limit_val_batches is not None
+                        and batch_idx >= self.limit_val_batches
+                    ):
+                        break
+                    batch = self._prepare(batch)
+                    self._val_batch_rows = batch_rows(batch)
+                    self._call("on_validation_batch_start", batch, batch_idx)
+                    with step_context(self.precision, self.device):
+                        outputs = module.validation_step(batch, batch_idx)
+                    self._call("on_validation_batch_end", outputs, batch, batch_idx)
+                self._publish_validation()
+                self._call("on_validation_epoch_end")
+                logged = self._publish_validation()
+                if logged and self.logger is not None and self.is_global_zero:
+                    self.logger.log_metrics(
+                        {k: float(v) for k, v in logged.items()},
+                        step=self.global_step,
+                    )
+                self._call("on_validation_end")
+        finally:
+            _restore_modes(module, modes)
+            self._val_batch_rows = None
+            self.validating = False
+            self.training = True
+
+    # ── checkpoints ────────────────────────────────────────────────────────
+
+    def dump_checkpoint(self) -> Dict[str, Any]:
+        """Everything a resume needs, as one dict."""
+        module = self.module
+        checkpoint: Dict[str, Any] = {
+            "global_step": self.global_step,
+            "batch_count": self.batch_count,
+            "state_dict": module.state_dict(),
+            "hyper_parameters": dict(getattr(module, "hparams", {}) or {}),
+            "optimizer": self.optimizers[0].state_dict() if self.optimizers else None,
+            "scheduler": (
+                self.lr_schedulers[0].state_dict() if self.lr_schedulers else None
+            ),
+            "callbacks": {},
         }
+        if self.scaler is not None:
+            checkpoint["scaler"] = self.scaler.state_dict()
+        for key, callback in self._keyed_callbacks():
+            state = callback.state_dict()
+            if state:
+                checkpoint["callbacks"][key] = state
+        state_dict = getattr(self.datamodule, "state_dict", None)
+        if callable(state_dict):
+            checkpoint["datamodule_state"] = state_dict()
+        self._call_callbacks("on_save_checkpoint", checkpoint)
+        on_save = getattr(module, "on_save_checkpoint", None)
+        if callable(on_save):
+            on_save(checkpoint)
+        return checkpoint
 
-    def fit(self, model: Any, datamodule: Any, **kwargs) -> None:
-        """Train the model.
+    def save_checkpoint(self, filepath: str) -> None:
+        """Write the checkpoint to ``filepath``, atomically, on rank zero."""
+        if not self.is_global_zero:
+            return
+        checkpoint = self.dump_checkpoint()
+        os.makedirs(os.path.dirname(os.path.abspath(filepath)), exist_ok=True)
+        partial = f"{filepath}.partial"
+        torch.save(checkpoint, partial)
+        os.replace(partial, filepath)
 
-        Args:
-            model: Model to train (BaseTrainingModule or Lightning module)
-            datamodule: Data module (BaseDataModule or Lightning data module)
-            **kwargs: Additional training arguments
-        """
-        if self.backend is None:
-            raise RuntimeError("No backend initialized")
+    @staticmethod
+    def _load(ckpt_path: str) -> Dict[str, Any]:
+        return torch.load(ckpt_path, map_location="cpu", weights_only=False)
 
-        return self.backend.fit(model, datamodule, **kwargs)
+    def _restore_modules_and_callbacks(self, checkpoint: Dict[str, Any]) -> None:
+        module = self.module
+        on_load = getattr(module, "on_load_checkpoint", None)
+        if callable(on_load):
+            on_load(checkpoint)
+        module.load_state_dict(
+            checkpoint["state_dict"], strict=getattr(module, "strict_loading", True)
+        )
+        state = checkpoint.get("datamodule_state")
+        load_state = getattr(self.datamodule, "load_state_dict", None)
+        if state is not None and callable(load_state):
+            load_state(state)
+            print("[Checkpoint] Restored dataset positions")
+        self._call_callbacks("on_load_checkpoint", checkpoint)
+        states = checkpoint.get("callbacks") or {}
+        for key, callback in self._keyed_callbacks():
+            if key in states:
+                callback.load_state_dict(states[key])
 
-    def validate(self, model: Any, datamodule: Any, **kwargs) -> Any:
-        """Validate the model.
-
-        Args:
-            model: Model to validate
-            datamodule: Data module
-            **kwargs: Additional validation arguments
-
-        Returns:
-            Validation metrics
-        """
-        if self.backend is None:
-            raise RuntimeError("No backend initialized")
-
-        return self.backend.validate(model, datamodule, **kwargs)
-
-    def test(self, model: Any, datamodule: Any, **kwargs) -> Any:
-        """Test the model.
-
-        Args:
-            model: Model to test
-            datamodule: Data module
-            **kwargs: Additional test arguments
-
-        Returns:
-            Test metrics
-        """
-        if self.backend is None:
-            raise RuntimeError("No backend initialized")
-
-        return self.backend.test(model, datamodule, **kwargs)
-
-    def predict(self, model: Any, datamodule: Any, **kwargs) -> Any:
-        """Generate predictions.
-
-        Args:
-            model: Model for predictions
-            datamodule: Data module
-            **kwargs: Additional prediction arguments
-
-        Returns:
-            Predictions
-        """
-        if self.backend is None:
-            raise RuntimeError("No backend initialized")
-
-        return self.backend.predict(model, datamodule, **kwargs)
+    def _restore_training_state(self, checkpoint: Dict[str, Any]) -> None:
+        self.global_step = int(checkpoint.get("global_step", 0))
+        self.batch_count = int(checkpoint.get("batch_count", 0))
+        if self.optimizers and checkpoint.get("optimizer") is not None:
+            self.optimizers[0].load_state_dict(checkpoint["optimizer"])
+        if self.lr_schedulers and checkpoint.get("scheduler") is not None:
+            self.lr_schedulers[0].load_state_dict(checkpoint["scheduler"])
+        if self.scaler is not None and checkpoint.get("scaler") is not None:
+            self.scaler.load_state_dict(checkpoint["scaler"])

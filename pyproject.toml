@@ -11,27 +11,19 @@ urls = { label = "https://src.eco" }
 license = { text = "MIT" }
 requires-python = ">=3.7"
 dependencies = [
-    "asciichartpy",
-    "blessed",
     "datasets",
-    "flask",
-    "flask-cors",
-    "flask-socketio",
     "isort",
     # "lighteval[math]",
-    "lightning",
     "matplotlib",
-    "playwright",
     "psutil",
     "pytest",
     "pytorch_optimizer",
     "setuptools",
     "torch",
     "torcheval",
+    "tqdm",
     "transformers",
-    "watchdog",
     "pyyaml",
-    "werkzeug",
 ]
 
 [project.optional-dependencies]
@@ -46,6 +38,14 @@ ray = ["ray[default]>=2.30"]
 # profile is actually selected, so a run that never finetunes one never pays
 # for it.
 peft = ["peft>=0.14"]
+# The web server (on unless --no-web) and the terminal dashboard (on unless
+# --no-dashboard). Installed at runtime by praxis.services.ensure_service_extras
+# the first time a run uses them; keep in step with SERVICE_EXTRAS there. The
+# test suite needs both.
+web = ["flask", "flask-cors", "flask-socketio", "werkzeug", "watchdog"]
+terminal = ["blessed", "asciichartpy"]
+# Playwright drives a headless browser for tools/render_web.py only.
+render = ["playwright"]
 
 [tool.setuptools]
 packages = ["praxis"]

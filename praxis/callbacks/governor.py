@@ -1,30 +1,29 @@
-"""Lightning wiring for the gradient-noise-scale batch governor.
+"""Training-loop wiring for the gradient-noise-scale batch governor.
 
-Replaces the static ``AccumulationSchedule`` when ``governor: gns_batch`` is set.
+Replaces the trainer's static accumulation factor when ``governor: gns_batch``
+is set.
 The governed quantity is the EFFECTIVE BATCH in rows per optimizer step,
 tracking the measured gradient noise scale (``praxis/governors/gns.py``);
 ``praxis/data/batch_schedule.py`` factorizes it into rows-per-microbatch and an
 accumulation factor. ``target_batch_size`` is the ceiling on the effective batch,
 ``batch_size`` the ceiling on one microbatch - neither is a floor.
 
-Timing contract with Lightning 2.x automatic optimization:
+Timing contract with the training loop (``praxis.trainers.trainer``):
 
 * ``on_after_backward`` fires once per microbatch. After the FIRST microbatch,
   ``.grad`` holds exactly that microbatch's gradient scaled by 1/K, because
-  Lightning divides each microbatch loss by ``accumulate_grad_batches``. We
+  the loop divides each microbatch loss by the cycle's accumulation factor. We
   record its squared norm and undo the scaling (x K^2) at estimation time.
 * ``on_before_optimizer_step`` fires once per completed cycle, pre-clip, which
   is exactly the accumulated gradient the estimator wants.
-* Lightning steps when ``batch_progress.current.ready % factor == 0``, so a
-  factor change only produces correctly-scaled full cycles if it lands on a
-  boundary aligned to the NEW factor. Down-moves are always aligned; up-moves
-  may wait one extra cycle. The commit logic defers until ``ready % new == 0``.
+* The loop reads ``accumulate_grad_batches`` when a cycle opens, so a factor
+  committed in ``on_train_batch_end`` after a step governs the next cycle in
+  full: every cycle is full-length and uniformly scaled.
 
 The accumulation factor is the minimum the ceiling requires, EXCEPT on the
 measuring windows that buy the estimator its second point (see
-``MEASURE_EVERY``). The measuring flag travels through the same aligned-commit
-path as a tier change, because it moves the factor and Lightning cares about
-nothing else.
+``MEASURE_EVERY``). The measuring flag commits together with a tier change,
+because it moves the factor too.
 
 Row counts feeding the estimator are read from the batches that actually
 arrived, never from the plan: the plan is shared state the data pipeline may lag
@@ -40,8 +39,8 @@ import math
 from typing import Any, Dict, Optional, Tuple
 
 import torch
-from lightning.pytorch.callbacks import Callback
 
+from praxis.callbacks.base import Callback
 from praxis.data.batch_schedule import (
     MIN_MICRO_BATCHES,
     BatchPlan,
@@ -89,32 +88,16 @@ class GNSBatchGovernor(Callback):
     # move that fast.
     MEASURE_EVERY = 4
 
-    # Initial placeholder for Lightning's batch-modulo validation check,
-    # in force only until the first batch ends and per-batch repointing takes
-    # over. A huge int (not float("inf"): inf flips Lightning's
-    # is_infinite_dataset branch, which validates on epoch's last batch).
-    VAL_PARKED = 1_000_000_000
-
     def __init__(
         self,
         batch_size: int,
         target_batch_size: int,
-        val_every: Optional[int] = None,
         sequence_multiplier_tiers=(),
     ) -> None:
         super().__init__()
         # Rows per microbatch, at most. Sized to what the GPU holds; it no
         # longer bounds the governed range in either direction.
         self.row_ceiling = max(1, int(batch_size))
-        # Validation cadence in OPTIMIZER steps. The static trainer setup
-        # converts val_every to raw batches with the fixed factor, which a
-        # dynamic factor breaks (target/batch=32 put validation ~5000 steps
-        # apart while the governor ran at factor 2-4). The governor owns the
-        # cadence instead, AccumulationSchedule-style: every batch end it
-        # repoints ``trainer.val_check_batch`` at the raw-batch index where
-        # the next val_every boundary of global_step lands, so val points
-        # fall on the same steps as every static run.
-        self.val_every = int(val_every) if val_every else None
         self.controller = BatchTierController(max_rows=int(target_batch_size))
         self.estimator = GradientNoiseEstimator()
         # Start where one microbatch fills the ceiling: the smallest effective
@@ -196,21 +179,12 @@ class GNSBatchGovernor(Callback):
                 "rank-inconsistent; holding the initial batch."
             )
         self._publish(trainer)
-        if self.val_every:
-            trainer.val_check_batch = self.VAL_PARKED
-            step = int(getattr(trainer, "global_step", 0) or 0)
-            next_boundary = (step // self.val_every + 1) * self.val_every
-            print(
-                f"[Governor] validation every {self.val_every} optimizer "
-                f"steps; resuming at step {step}, next boundary at step "
-                f"{next_boundary}"
-            )
         self._reset_cycle()
         self._stash(pl_module, noise_scale=None)
 
     def on_train_epoch_start(self, trainer, pl_module) -> None:
-        # ``ready`` resets each epoch; a stale partial cycle must not pair a
-        # first-microbatch norm with the wrong accumulated gradient.
+        # A new pass over a finite stream: a stale partial cycle must not pair
+        # a first-microbatch norm with the wrong accumulated gradient.
         self._reset_cycle()
         self._stepped = False
 
@@ -221,10 +195,10 @@ class GNSBatchGovernor(Callback):
         self._small_sq = None
 
     def _publish(self, trainer) -> None:
-        """Push the governed row count into the shared plan and Lightning.
+        """Push the governed row count into the shared plan and the trainer.
 
         Both sides read from the same factorization, so the accumulation factor
-        Lightning steps on and the microbatch rows the data pipeline builds can
+        the trainer steps on and the microbatch rows the data pipeline builds can
         never disagree about how many rows a step contains.
         """
         BatchSchedule.set_effective_rows(
@@ -240,8 +214,7 @@ class GNSBatchGovernor(Callback):
 
         The estimator's ``b_small``/``b_big`` must be true row counts. Reading
         them here rather than assuming the plan's value keeps the estimate
-        correct even when the data pipeline is a cycle behind (a forked worker,
-        or the dataloader's one-batch lead).
+        correct even when the data pipeline is a cycle behind (a forked worker).
 
         Also the one place that knows a produced microbatch has become a
         trained one, so it advances the schedule's consumption pointer - see
@@ -279,7 +252,7 @@ class GNSBatchGovernor(Callback):
             # rather than fold a mismatched measurement into the EMA.
             homogeneous = self._cycle_rows == self._micro_rows * k
             if big_sq is not None and homogeneous:
-                # Undo Lightning's 1/K loss scaling on the first microbatch.
+                # Undo the loop's 1/K loss scaling on the first microbatch.
                 self.estimator.update(
                     small_sq=self._small_sq * (k * k),
                     big_sq=big_sq,
@@ -304,7 +277,7 @@ class GNSBatchGovernor(Callback):
                 else self._rows
             )
             # The window's measuring mode is part of the plan, so a change in it
-            # alone still has to go through the aligned commit - it moves accum.
+            # alone still has to be committed - it moves accum.
             measuring = self._should_measure(desired)
             self._pending = (
                 (desired, measuring)
@@ -323,66 +296,20 @@ class GNSBatchGovernor(Callback):
     # ── actuation ─────────────────────────────────────────────────────────
 
     def on_train_batch_end(self, trainer, pl_module, outputs, batch, batch_idx):
-        # Runs on EVERY batch (before the stepped-only bookkeeping, which
-        # still consumes the pre-reset ``_stepped``/``_micro_count`` state).
-        self._patch_val_cadence(trainer, batch_idx)
         if not self._stepped:
             return
         self._stepped = False
         last_cycle_rows = self._cycle_rows
         self._reset_cycle()
         if self._pending is not None:
-            rows, measuring = self._pending
-            accum = self._plan(rows, measuring).accum
-            if self._aligned(trainer, accum):
-                self._rows, self._measuring = rows, measuring
-                self._pending = None
-                self._publish(trainer)
-                self._stash(
-                    pl_module,
-                    noise_scale=self.estimator.noise_scale(),
-                    delivered=last_cycle_rows,
-                )
-
-    def _patch_val_cadence(self, trainer, batch_idx) -> None:
-        """Live-repoint Lightning's validation trigger every batch.
-
-        Lightning fires validation when ``(batch_idx + 1) %
-        trainer.val_check_batch == 0``, checked right AFTER this hook - so
-        keeping ``val_check_batch`` equal to the absolute raw-batch index of
-        the next ``val_every`` optimizer-step boundary makes the modulo hit
-        exactly there (never at a multiple: the target always sits at most
-        one interval ahead). Stateless: recomputed each batch from
-        ``global_step`` and the live factor, so tier changes just move the
-        target, checkpoint resume needs no special handling, and the value
-        is always readable as "the batch validation will run on".
-        """
-        if not self.val_every:
-            return
-        step = int(getattr(trainer, "global_step", 0) or 0)
-        done = batch_idx + 1  # raw batches completed this epoch
-        if self._stepped and step > 0 and step % self.val_every == 0:
-            trainer.val_check_batch = done  # boundary lands on this batch
-            return
-        # Predict the boundary batch: remaining optimizer steps x current
-        # factor, minus the microbatches already consumed of the open cycle.
-        remaining = self.val_every - (step % self.val_every)
-        factor = max(int(trainer.accumulate_grad_batches or 1), 1)
-        into_cycle = 0 if self._stepped else self._micro_count
-        target = done + remaining * factor - into_cycle
-        # Strictly future: a stale estimate must never fire early.
-        trainer.val_check_batch = max(target, done + 1)
-
-    @staticmethod
-    def _aligned(trainer, factor: int) -> bool:
-        """True when Lightning's within-epoch batch counter sits on a
-        boundary of the NEW factor, so every future cycle is full-length and
-        correctly loss-scaled."""
-        try:
-            ready = int(trainer.fit_loop.epoch_loop.batch_progress.current.ready)
-        except AttributeError:
-            return True  # exotic trainer; take the boundary we know we're on
-        return ready % int(factor) == 0
+            self._rows, self._measuring = self._pending
+            self._pending = None
+            self._publish(trainer)
+            self._stash(
+                pl_module,
+                noise_scale=self.estimator.noise_scale(),
+                delivered=last_cycle_rows,
+            )
 
     # ── internals ─────────────────────────────────────────────────────────
 

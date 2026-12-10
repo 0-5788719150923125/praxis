@@ -163,7 +163,7 @@ halting_type: kl
 # one of the learned mixtures), ``values`` lists activation names and may nest
 # further specs, and ``linear`` fills the linear half of a GLU or PEER gate.
 #
-# Options: 35 of them, described in docs/activations.md
+# Options: 33 of them, described in docs/activations.md
 # Default: mish
 #
 # serpent: Praxis' extended Snake activation with a second oscillation term:
@@ -540,8 +540,8 @@ encoding: arc
 # Numeric precision for weights, gradients and matmul kernels. Common spellings
 # (fp16, bf16, half, ...) resolve to these names.
 #
-# One setting drives the dtype parameters are built in, the precision Lightning
-# steps at (which decides whether gradients are low-precision) and the float32
+# One setting drives the dtype parameters are built in, how the training step
+# runs (which decides whether gradients are low-precision) and the float32
 # matmul kernel policy, so the three cannot drift apart. A level the hardware
 # cannot honor is downgraded to the nearest one that runs, with a notice.
 #
@@ -988,9 +988,8 @@ encoding: arc
 #
 # Feedback controllers over loop-level knobs, each driven by an endogenous
 # signal native to its knob - a feedback device, not a search. Each entry is a
-# builder ``(batch_size, target_batch_size, val_every,
-# sequence_multiplier_tiers) -> Callback``. Unset keeps the static accumulation
-# factor.
+# builder ``(batch_size, target_batch_size, sequence_multiplier_tiers) ->
+# Callback``. Unset keeps the static accumulation factor.
 #
 # Options: gns_batch
 
@@ -1014,11 +1013,9 @@ encoding: arc
 # no_compile: false
 
 
-# Run validation every N effective steps (multiplied by target_batch_size /
-# batch_size internally to get the raw-batch cadence). Default 1024 matches the
-# historical Lightning default. Lower values like 64 or 128 give faster feedback
-# at the cost of more validation overhead. Can also be set in experiment YAML as
-# 'val_every'.
+# Run validation every N optimizer steps, whatever the accumulation factor.
+# Lower values like 64 or 128 give faster feedback at the cost of more
+# validation overhead. Can also be set in experiment YAML as 'val_every'.
 
 # val_every: 1024
 
@@ -1103,7 +1100,7 @@ encoding: arc
 # document, and which content generators run. See the threads registry in
 # praxis/pillars/thread.py.
 #
-# Layouts of the living paper, one per yaml document under
+# Layouts of the living paper, one per document under
 # ``praxis/pillars/threads/``: the title block, which content generators run,
 # and the prose components the unified ``research/body.tex`` plugs in at its
 # hooks. Unset builds ``blind_watchmaking``.

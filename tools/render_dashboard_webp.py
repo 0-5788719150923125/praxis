@@ -3,7 +3,7 @@
 
 Drives ``TerminalDashboard`` headlessly with a scripted, periodic sequence of
 the same signals the real training callback feeds it (see
-praxis/callbacks/lightning/terminal.py), rasterizes each frame with a vendored
+praxis/callbacks/terminal.py), rasterizes each frame with a vendored
 monospace font, and writes an animated webp. Because every input is seeded and
 periodic, the output is byte-stable: it only churns when the dashboard's own
 rendering changes.

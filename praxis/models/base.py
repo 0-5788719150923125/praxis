@@ -254,8 +254,8 @@ class ForeignModel(PreTrainedModel):
         Filtered IN PLACE rather than by returning a new mapping: a parent
         module's ``state_dict`` hands its own ``destination`` down and then
         ignores what the child returns, so a copy would be silently discarded
-        the moment this model is nested inside anything - which, under
-        Lightning, it always is.
+        the moment this model is nested inside anything - which, inside the
+        training module, it always is.
         """
         state = super().state_dict(*args, **kwargs)
         if not self.partial_checkpoint:

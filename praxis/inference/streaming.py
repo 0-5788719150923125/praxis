@@ -1,7 +1,7 @@
 """Streaming-generation context with degeneracy detection.
 
 Shared utility for trainers that emit incremental decoded text during
-training. Both the Lightning ``TerminalInterface`` callback (backprop
+training. Both the ``TerminalInterface`` callback (backprop
 path) and the Ray Mono-Forward ``_maybe_run_inference_hook`` want the
 same loop:
 
@@ -15,7 +15,7 @@ same loop:
        pattern, all-whitespace) and reset to the seed, rather than
        letting the buffer lock into a pathological loop.
 
-Both trainers now use this shared helper: the Lightning
+Both trainers now use this shared helper: the
 ``TerminalInterface`` callback (backprop path) and the Ray
 Mono-Forward ``_maybe_run_inference_hook`` delegate stuck-output
 tracking and degeneracy detection to :class:`StreamingContext`.

@@ -1,4 +1,10 @@
-"""Lightning callback for graceful signal handling."""
+"""Graceful stop on SIGINT and SIGTERM.
+
+The first signal sets ``trainer.should_stop`` and ``trainer.stop_signal``; the
+loop checks the flag between batches (training and validation) and returns, and
+``run_training`` exits ``128 + signal``. A second signal exits at once, a third
+hard.
+"""
 
 import os
 import signal
@@ -6,8 +12,8 @@ import sys
 import threading
 
 import torch
-from lightning.pytorch.callbacks import Callback
 
+from praxis.callbacks.base import Callback
 from praxis.data.datamodule import PraxisDataModule
 from praxis.utils.cuda_shutdown import get_cuda_shutdown_manager
 
@@ -145,6 +151,7 @@ class SignalHandlerCallback(Callback):
             try:
                 if self.trainer_ref is not None:
                     self.trainer_ref.should_stop = True
+                    self.trainer_ref.stop_signal = int(signum)
             except Exception:
                 pass
             self._emit("\n🛑 Gracefully stopping training...\n")
@@ -153,8 +160,7 @@ class SignalHandlerCallback(Callback):
                 threading.Thread(target=self._deferred_cleanup, daemon=True).start()
             except Exception:
                 pass
-            # DON'T re-send the signal - just return and let Lightning handle
-            # shutdown.
+            # Don't re-send the signal: the loop sees the flag and returns.
             return
 
         if count == 2:
@@ -245,12 +251,12 @@ class SignalHandlerCallback(Callback):
         except:
             pass
 
-        # 5. Start a watchdog timer to force exit if Lightning doesn't stop
+        # 5. Start a watchdog timer to force exit if the loop doesn't stop
         def force_exit_watchdog():
-            """Force exit if Lightning doesn't stop within timeout."""
+            """Force exit if the loop doesn't stop within the timeout."""
             import time
 
-            time.sleep(5.0)  # Give Lightning 5 seconds to stop gracefully
+            time.sleep(5.0)  # Give the loop 5 seconds to stop gracefully
             if self.signal_count == 1:  # Only if still on first signal
                 # Nothing runs after os._exit, so the screen has to be handed
                 # back here or the dashboard's last frame is what the user is
@@ -259,18 +265,11 @@ class SignalHandlerCallback(Callback):
                 self._emit(
                     "\n⏱️  Timeout waiting for graceful shutdown, forcing exit...\n"
                 )
-                os._exit(130)
+                signum = getattr(self.trainer_ref, "stop_signal", None)
+                os._exit(128 + signum if signum else 130)
 
         watchdog = threading.Thread(target=force_exit_watchdog, daemon=True)
         watchdog.start()
-
-    def on_train_end(self, trainer, pl_module):
-        """Called when training ends, before final validation."""
-        if self.signal_count > 0:
-            # Skip final validation if we're shutting down
-            print("   Skipping final validation due to shutdown...")
-            trainer.limit_val_batches = 0  # This is writable
-            trainer.num_sanity_val_steps = 0  # This is also writable
 
     def on_fit_end(self, trainer, pl_module):
         """Restore original signal handlers."""
@@ -284,8 +283,7 @@ class SignalHandlerCallback(Callback):
             signal.signal(signal.SIGTERM, self.original_sigterm)
 
     def on_exception(self, trainer, pl_module, exception):
-        """Handle exceptions including KeyboardInterrupt for proper cleanup."""
-        # Perform cleanup when Lightning catches an exception
+        """Clean up after an exception escapes the fit, KeyboardInterrupt included."""
         if isinstance(exception, KeyboardInterrupt):
             print("   Performing cleanup after interrupt...")
             # Run our deferred cleanup if it hasn't run yet
@@ -294,49 +292,3 @@ class SignalHandlerCallback(Callback):
 
         # Always restore handlers
         self.on_fit_end(trainer, pl_module)
-
-    def on_validation_batch_start(
-        self, trainer, pl_module, batch, batch_idx, dataloader_idx=0
-    ):
-        """Check if we should stop validation."""
-        if self.signal_count > 0:
-            # Skip remaining validation batches immediately
-            trainer.limit_val_batches = batch_idx  # Stop after current batch
-            trainer.should_stop = True
-
-    def on_train_batch_start(self, trainer, pl_module, batch, batch_idx):
-        """Check if we should stop training."""
-        if self.signal_count > 0:
-            # Force Lightning to check should_stop immediately
-            if not trainer.should_stop:
-                trainer.should_stop = True
-            # Ensure no validation will run after stopping
-            trainer.limit_val_batches = 0
-            trainer.check_val_every_n_epoch = float("inf")  # Never validate
-            # Return -1 to signal Lightning to stop this batch
-            return -1
-
-    def on_train_batch_end(self, trainer, pl_module, outputs, batch, batch_idx):
-        """Check for shutdown after each batch."""
-        if self.signal_count > 0:
-            if not trainer.should_stop:
-                trainer.should_stop = True
-            # Force Lightning to check the flag immediately
-            return -1
-
-    def on_before_optimizer_step(self, trainer, pl_module, optimizer):
-        """Check for shutdown before optimizer step (most frequent check)."""
-        if self.signal_count > 0:
-            if not trainer.should_stop:
-                trainer.should_stop = True
-            # Skip this optimizer step by returning -1
-            return -1
-
-    def on_validation_start(self, trainer, pl_module):
-        """Check if we should skip validation entirely."""
-        if self.signal_count > 0:
-            # Skip validation if shutting down
-            print("   Skipping validation due to shutdown...")
-            trainer.limit_val_batches = 0
-            # Also set sanity check to 0
-            trainer.num_sanity_val_steps = 0

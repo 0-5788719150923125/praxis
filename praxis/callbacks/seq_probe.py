@@ -1,4 +1,4 @@
-"""Lightning wiring for the probe-attribution sequence curriculum.
+"""Training-loop wiring for the probe-attribution sequence curriculum.
 
 Owns the measurement half of :mod:`praxis.data.seq_probe`: it builds a fixed
 held-out probe, re-scores it every ``window`` optimizer steps, and hands the
@@ -23,8 +23,8 @@ track the objective where self-prediction gain chases the least-converged arm.
 from typing import Any, Dict, List, Optional, Tuple
 
 import torch
-from lightning.pytorch.callbacks import Callback
 
+from praxis.callbacks.base import Callback
 from praxis.data.seq_probe import SequenceProbe
 
 

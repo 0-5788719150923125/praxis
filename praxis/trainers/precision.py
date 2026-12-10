@@ -3,8 +3,8 @@
 A single ``--precision`` flag drives three knobs that otherwise drift apart:
 
 1. the dtype the model's parameters and buffers are built in,
-2. the precision string Lightning runs the step at (which is what actually
-   decides whether gradients are low-precision),
+2. how the training step runs (which is what actually decides whether
+   gradients are low-precision),
 3. the float32 matmul kernel policy torch uses for whatever stays in fp32.
 
 Profiles live in a registry rather than as branches at the call sites, so a
@@ -13,7 +13,7 @@ device heuristics - a request the hardware cannot honor is downgraded to the
 nearest thing that runs, loudly, instead of dying mid-run.
 """
 
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass
 from typing import Any, Optional
 
@@ -28,10 +28,6 @@ class PrecisionProfile:
     """One coherent (model dtype, trainer precision, matmul policy) triple."""
 
     name: str
-    # Lightning ``Trainer(precision=...)``. The "-true" variants put weights,
-    # activations and gradients in that dtype; "-mixed" keeps fp32 master
-    # weights and autocasts the forward.
-    lightning: str
     # torch.set_float32_matmul_precision(...) - governs the ops that remain
     # fp32 regardless of the above (TF32 kernels on Ampere+).
     #
@@ -45,6 +41,10 @@ class PrecisionProfile:
     # Cast the assembled model here. None leaves it in fp32, which is correct
     # for the mixed-precision profiles: their master weights are fp32.
     param_dtype: Optional[str] = None
+    # Autocast the training and validation steps to this dtype, over fp32
+    # master weights, with a GradScaler on the loss. None runs the step in the
+    # parameters' own dtype.
+    autocast_dtype: Optional[str] = None
 
     @property
     def torch_dtype(self) -> Optional[Any]:
@@ -53,6 +53,13 @@ class PrecisionProfile:
 
         return None if self.param_dtype is None else getattr(torch, self.param_dtype)
 
+    @property
+    def step_mode(self) -> str:
+        """How the training step runs, for the startup line."""
+        if self.autocast_dtype is not None:
+            return f"{self.autocast_dtype} autocast, fp32 master weights, loss scaling"
+        return f"{self.param_dtype or 'float32'} throughout"
+
 
 registry.declare(
     "precision",
@@ -60,7 +67,7 @@ registry.declare(
     doc=(
         (
             "Numeric precision for weights, gradients and matmul kernels. One setting "
-            "drives the dtype parameters are built in, the precision Lightning steps at "
+            "drives the dtype parameters are built in, how the training step runs "
             "(which decides whether gradients are low-precision) and the float32 matmul "
             "kernel policy, so the three cannot drift apart. A level the hardware cannot "
             "honor is downgraded to the nearest one that runs, with a notice."
@@ -70,7 +77,6 @@ registry.declare(
         "float64": Entry(
             PrecisionProfile(
                 name="float64",
-                lightning="64-true",
                 matmul="highest",
                 param_dtype="float64",
             ),
@@ -82,7 +88,6 @@ registry.declare(
         "float32": Entry(
             PrecisionProfile(
                 name="float32",
-                lightning="32-true",
                 matmul="high",
             ),
             "fp32 weights and gradients, with TF32 matmul kernels where available.",
@@ -90,7 +95,6 @@ registry.declare(
         "bfloat16": Entry(
             PrecisionProfile(
                 name="bfloat16",
-                lightning="bf16-true",
                 matmul="high",
                 param_dtype="bfloat16",
             ),
@@ -102,13 +106,13 @@ registry.declare(
         "float16": Entry(
             PrecisionProfile(
                 name="float16",
-                # Deliberately not "16-true": fp16 has no exponent headroom for
-                # gradients, so pure fp16 training needs loss scaling to survive.
-                # The mixed plugin gives fp16 compute with an fp32 master copy and a
-                # GradScaler; bf16 is the profile to reach for if you want the weights
-                # themselves halved.
-                lightning="16-mixed",
+                # Deliberately not fp16 parameters: fp16 has no exponent headroom
+                # for gradients, so pure fp16 training needs loss scaling to
+                # survive. Autocast gives fp16 compute with an fp32 master copy and
+                # a GradScaler; bf16 is the profile to reach for if you want the
+                # weights themselves halved.
                 matmul="high",
+                autocast_dtype="float16",
             ),
             (
                 "fp16 compute with fp32 master weights and loss scaling. Off CUDA it "
@@ -201,7 +205,7 @@ def apply_precision(profile: PrecisionProfile, verbose: bool = True) -> None:
     if verbose:
         print(
             f"[INIT] Precision: {profile.name} "
-            f"(trainer={profile.lightning}, matmul={profile.matmul}) - "
+            f"(step: {profile.step_mode}; matmul={profile.matmul}) - "
             f"{registry.namespace("precision").describe(profile.name)}"
         )
 
@@ -212,8 +216,8 @@ def init_context(profile: PrecisionProfile):
 
     Scoped rather than global on purpose: parameters and buffers created inside
     modules should follow the profile, but the loss containers, metrics and
-    dataset tensors built elsewhere are fp32/int by intent. Lightning's own
-    precision plugin re-enters the same dtype around each forward, so nothing
+    dataset tensors built elsewhere are fp32/int by intent. The training loop
+    re-enters the same dtype around each step (``step_context``), so nothing
     downstream depends on this staying set.
     """
     import torch
@@ -234,12 +238,58 @@ def init_context(profile: PrecisionProfile):
 def cast_module(model: Any, profile: PrecisionProfile) -> Any:
     """Put an assembled model in the profile's parameter dtype.
 
-    Lightning's true-precision plugins would do this at setup time anyway, but
-    doing it here means the optimizer is built against the dtype the model will
-    actually train in, and that inference paths which never touch the Lightning
-    trainer (the Generator, mono_forward) see the same model.
+    Done at assembly so the optimizer is built against the dtype the model will
+    actually train in, and so inference paths that never touch the training
+    loop (the Generator, mono_forward) see the same model.
     """
     dtype = profile.torch_dtype
     if dtype is None:
         return model
     return model.to(dtype)
+
+
+def step_context(profile: PrecisionProfile, device: Any):
+    """The context one training or validation step runs in.
+
+    An autocast profile autocasts. A profile with its own parameter dtype makes
+    that the default dtype for the step, so a tensor the forward creates without
+    naming a dtype matches the weights it meets.
+    """
+    import torch
+
+    if profile.autocast_dtype is not None:
+        return torch.autocast(
+            device_type=torch.device(device).type,
+            dtype=getattr(torch, profile.autocast_dtype),
+        )
+    if profile.torch_dtype is not None:
+        return init_context(profile)
+    return nullcontext()
+
+
+def convert_input(batch: Any, profile: PrecisionProfile) -> Any:
+    """Floating-point tensors in a batch, in the profile's parameter dtype.
+
+    Integer tensors (token ids) and everything else pass through unchanged.
+    """
+    import torch
+
+    dtype = profile.torch_dtype
+    if dtype is None:
+        return batch
+    if torch.is_tensor(batch):
+        return batch.to(dtype) if batch.is_floating_point() else batch
+    if isinstance(batch, dict):
+        return {k: convert_input(v, profile) for k, v in batch.items()}
+    if isinstance(batch, (list, tuple)) and not hasattr(batch, "_fields"):
+        return type(batch)(convert_input(v, profile) for v in batch)
+    return batch
+
+
+def grad_scaler(profile: PrecisionProfile, device: Any) -> Optional[Any]:
+    """The loss scaler an fp16 autocast profile needs, or None."""
+    import torch
+
+    if profile.autocast_dtype != "float16":
+        return None
+    return torch.amp.GradScaler(torch.device(device).type)

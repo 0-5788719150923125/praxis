@@ -58,7 +58,7 @@ def test_a_resumed_run_continues_as_an_uninterrupted_one(key, saved_in_eval):
         optimizer.train()
     _steps(model, optimizer, 6, start=7)
 
-    # Resume as Lightning does: modules, then optimizer, then on_train_start.
+    # Resume as the trainer does: modules, then optimizer, then on_train_start.
     resumed, again = _build(key, seed=1)
     resumed.load_state_dict(checkpoint["model"])
     again.load_state_dict(checkpoint["optimizer"])

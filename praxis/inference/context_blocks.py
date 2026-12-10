@@ -7,7 +7,7 @@ per-step ``chance`` of running inference. The chance throttles cost: the default
 0.5/0.7/1.0 blocks fire at 1.0/0.1/0.01, so the two hotter contexts tick over
 rarely and add little to the training forward pass.
 
-Producers (the Lightning ``TerminalInterface`` callback and the mono-forward
+Producers (the ``TerminalInterface`` callback and the mono-forward
 hook) share one :class:`ContextStreams` manager and supply a
 ``generate_fn(prompt, temperature) -> str`` so the temperature-experiment schema
 stays decoupled from how any given trainer actually runs generation. Override the

@@ -340,7 +340,7 @@ class ExpertBank(nn.Module):
         """Restore the routing bias, tolerating checkpoints written before it
         existed.
 
-        Lightning loads with ``strict=True``, so a buffer added after a
+        A resume loads with ``strict=True``, so a buffer added after a
         checkpoint was written aborts the resume on a missing key. Seeding the
         default into ``state_dict`` before delegating means the key is present,
         the load is clean, and an older checkpoint simply starts the balancer

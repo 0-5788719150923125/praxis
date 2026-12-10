@@ -1,6 +1,6 @@
 """``StreamingContext``: the growing text buffer with reset-on-degeneracy.
 
-Shared by the Lightning ``TerminalInterface`` callback and the Mono-Forward
+Shared by the ``TerminalInterface`` callback and the Mono-Forward
 live-inference hook. These tests cover the degeneracy
 heuristics, the stuck-output reset, and the display copy the web renders.
 """

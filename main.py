@@ -61,6 +61,11 @@ def main():
     # Ray is an optional runtime install (like integrations): only fetched when
     # the selected trainer actually needs it, before anything imports `ray`.
     ensure_ray(cfg.trainer_type)
+    # The web server and the terminal dashboard are extras, fetched the same
+    # way the first time a run uses them.
+    from praxis.services import ensure_service_extras
+
+    ensure_service_extras(cfg)
 
     cfg.apply_distributed_env()
     run = setup_training_run(cfg)
@@ -97,9 +102,9 @@ def main():
     generator.backend.warmup()
     param_stats = safe_parameter_stats(bundle.model)
 
-    # Web services first (so dataset loading can log to them), then init hooks.
-    from praxis.web import start_services
-    from praxis.web.spec_data import snapshot_run_spec
+    # Services first (so dataset loading can log to them), then init hooks.
+    from praxis.data.run_spec import snapshot_run_spec
+    from praxis.services import start_services
 
     services = start_services(
         cfg, run, generator, tokenizer, integration_loader, param_stats, ckpt_path

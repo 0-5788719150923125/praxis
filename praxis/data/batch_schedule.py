@@ -18,9 +18,10 @@ is governed independently and factorized against that ceiling:
 
 Three properties the rest of the class exists to hold:
 
-1. **``accum`` depends only on ``B_eff``, never on ``m``.** Lightning steps when
-   ``ready % accum == 0``, so an ``accum`` that moved with the curriculum's dice
-   would land mid-cycle and produce short, mis-scaled cycles.
+1. **``accum`` depends only on ``B_eff``, never on ``m``.** The trainer's cycle
+   length is fixed when the cycle opens, so an ``accum`` that moved with the
+   curriculum's dice would disagree with it mid-cycle and produce short,
+   mis-scaled cycles.
 
 2. **At least two microbatches, always.** The noise-scale estimator is a
    two-point method: it needs a first-microbatch gradient AND an accumulated
@@ -29,7 +30,7 @@ Three properties the rest of the class exists to hold:
 
 3. **``m`` is fixed for a whole accumulation cycle.** It divides rows by
    ``m**2``, so per-microbatch sampling makes the microbatches within one cycle
-   different sizes - and Lightning divides every microbatch loss by ``accum``
+   different sizes - and the trainer divides every microbatch loss by ``accum``
    uniformly, which only averages correctly when they match. It also gives the
    curriculum a clean unit: one arm visit per optimizer step.
 
@@ -46,14 +47,14 @@ iterates in the same process and sees writes immediately. The governor measures
 rows from the batch it actually received, so a stale plan can degrade throughput
 but cannot corrupt the estimator.
 
-PRODUCTION RUNS AHEAD OF CONSUMPTION. Lightning's ``_PrefetchDataFetcher``
-refills the moment it hands a batch over, and an infinite streaming
-``IterableDataset`` has no length, so the pipeline builds microbatch N+1 - which
-may roll a new multiplier and open a new cycle - before the hooks for N run:
+PRODUCTION MAY RUN AHEAD OF CONSUMPTION. The training loop fetches a batch only
+when it is about to train on it, but a dataloader worker prefetches, and then
+the pipeline builds microbatch N+1 - which may roll a new multiplier and open a
+new cycle - before the hooks for N run:
 
     produce b0, produce b1, [hooks b0], produce b2, [hooks b1], ...
 
-Hence two things:
+The lead is measured, never assumed (it is 0 in-process). Hence two things:
 
 * ``current()`` means "the plan of the microbatch being trained on", not "the
   last plan produced"; ``consume()`` advances that pointer once per training
@@ -61,7 +62,7 @@ Hence two things:
 * ``restart_cycle()`` carries the in-flight microbatch count into the fresh
   cycle's budget. Truncating instead would shift the production phase by one
   microbatch permanently, so every later optimizer step would straddle two
-  production cycles that Lightning scales uniformly by 1/accum.
+  production cycles that the trainer scales uniformly by 1/accum.
 """
 
 import random
@@ -332,7 +333,7 @@ class BatchSchedule:
         left production one microbatch out of phase with the trainer for the
         rest of the run - every subsequent step straddling two cycles, hence
         two sequence multipliers and two row counts inside a step whose loss
-        Lightning divides by one uniform 1/accum.
+        the trainer divides by one uniform 1/accum.
         """
         cls._plan = None
         cls._micro_index = 0

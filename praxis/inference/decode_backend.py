@@ -108,7 +108,7 @@ class ModelBackend(DecodeBackend):
     def __init__(self, model, tokenizer) -> None:
         # Decode on the UNCOMPILED module, deliberately. Whole-model compile is
         # ruinous here (see eval_mode), and today the Generator is handed
-        # `bundle.model` while the LightningModule keeps the `try_compile`
+        # `bundle.model` while the training module keeps the `try_compile`
         # wrapper, so this is already what happens - unwrapping just stops that
         # from being an accident of wiring that a future caller could undo.
         self.model = getattr(model, "_orig_mod", model)

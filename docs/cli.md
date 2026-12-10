@@ -123,7 +123,7 @@ Handled by the `./launch` wrapper itself (before Python), so they do not appear 
 | `--ray-num-replicas-per-layer` | int | `1` | Number of LayerActor replicas to spawn per Mono-Forward layer. Phase 3 keeps this at 1; replica-level data parallelism is a Phase 5+ concern. |
 | `--ray-pipeline-api` | str | `manual` | Whether to drive the Mono-Forward pipeline with Ray's experimental_compile() DAG API ('compiled') or with a manual ray.wait()-based driver loop ('manual'). Default is 'manual' because it only uses stable Ray APIs. Only applies to --trainer-type mono_forward_ray. (choices: compiled, manual) |
 | `--trainer-type` | str | `backpropagation` | Training strategy to use. 'backpropagation' is standard gradient descent. The Mono-Forward profiles share the same training math (each layer trains locally against a per-layer projection matrix, O(1) activation memory in depth) and differ only in worker backend: 'mono_forward' runs every layer in the driver process under a single CUDA context (single host, low VRAM overhead), while 'mono_forward_ray' spawns one Ray actor per layer (multi-host capable, ~300-500 MB CUDA context per actor). (choices: backpropagation, mono_forward, mono_forward_ray) |
-| `--val-every` | int | `1024` | Run validation every N effective steps (multiplied by target_batch_size / batch_size internally to get the raw-batch cadence). Default 1024 matches the historical Lightning default. Lower values like 64 or 128 give faster feedback at the cost of more validation overhead. Can also be set in experiment YAML as 'val_every'. |
+| `--val-every` | int | `1024` | Run validation every N optimizer steps, whatever the accumulation factor. Lower values like 64 or 128 give faster feedback at the cost of more validation overhead. Can also be set in experiment YAML as 'val_every'. |
 | `--warmup-steps` | int | `None` | LR warmup horizon in optimizer steps. Also gates the CALM KL anneal and codec-freeze floor. Default: target_batch_size * 4. |
 
 ### inference
@@ -174,10 +174,11 @@ Handled by the `./launch` wrapper itself (before Python), so they do not appear 
 | Flag | Type | Default | Description |
 | --- | --- | --- | --- |
 | `--debug` | bool | `False` | Print debug logs to the terminal |
-| `--headless` | bool | `False` | Server mode: disables progress bar and terminal inference output, but keeps web streaming active |
+| `--headless` | bool | `False` | Server mode: disables progress bar and terminal inference output, but keeps web streaming active (unless --no-web) |
 | `--infer-context` | int | `None` | Max context length (in tokens/bytes) for inference during training |
 | `--infer-every` | int | `3` | Seconds between inference token generation during training |
 | `--no-dashboard` | bool | `False` | Disable the terminal dashboard |
+| `--no-web` | bool | `False` | Do not build the frontend or start the web server |
 | `--profile-memory` | bool | `False` | Record a CUDA memory snapshot over a step window (load at https://pytorch.org/memory_viz) |
 | `--profile-memory-max-entries` | int | `5000000` | Max allocation events retained in the trace ring buffer. Larger spans more steps but grows the pickle |
 | `--profile-memory-start` | int | `0` | Global step to begin memory recording, to skip warmup (default: 0). The first batch of the process is always skipped so torch.compile is never recorded |

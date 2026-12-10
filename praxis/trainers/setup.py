@@ -144,9 +144,9 @@ def assemble_model(cfg, config) -> ModelBundle:
 
     # Build under the run's dtype, then cast what the default dtype didn't
     # reach - buffers registered from an explicit `dtype=torch.float32`,
-    # submodules that hardcode one. Doing it here rather than leaving it to
-    # Lightning's plugin means the optimizer is constructed against the dtype
-    # the model will actually train in.
+    # submodules that hardcode one. Doing it here, before the optimizer exists,
+    # means the optimizer is constructed against the dtype the model will
+    # actually train in.
     #
     # The cast has to happen BEFORE initialize_lazy_modules, which runs a dummy
     # forward: a model half in the profile's dtype and half in fp32 will fault

@@ -30,7 +30,7 @@ def setup_realtime_namespace(socketio: SocketIO) -> None:
         def on_connect(self):
             """Send immediate snapshot on connect."""
             try:
-                from praxis.interface.state.live_metrics import LiveMetrics
+                from praxis.metrics.live import LiveMetrics
 
                 lm = LiveMetrics()
                 emit("metrics_snapshot", lm.snapshot())
@@ -50,7 +50,7 @@ def _start_emitter(socketio: SocketIO) -> None:
     """Background thread that emits metrics snapshots at 2 Hz."""
 
     def emitter_loop():
-        from praxis.interface.state.live_metrics import LiveMetrics
+        from praxis.metrics.live import LiveMetrics
 
         lm = LiveMetrics()
         last_update_count = -1

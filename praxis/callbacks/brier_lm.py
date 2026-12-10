@@ -1,4 +1,4 @@
-"""Lightning callback that computes BrierLM periodically during validation.
+"""Callback that computes BrierLM periodically during validation.
 
 BrierLM (arXiv 2510.27688, section 3.5) is a sample-based proper
 scoring rule. Computing it requires drawing paired model samples,
@@ -14,9 +14,9 @@ between BrierLM and CE loss is the motivation).
 from typing import List, Optional, Sequence
 
 import torch
-from lightning.pytorch.callbacks import Callback
 from transformers import GenerationConfig
 
+from praxis.callbacks.base import Callback
 from praxis.metrics.brier import BRIERLM_SCALE, compute_brier_lm_with_orders
 
 
@@ -52,8 +52,8 @@ class BrierLMCallback(Callback):
 
     def on_validation_end(self, trainer, pl_module) -> None:
         # Write directly to trainer.callback_metrics instead of calling
-        # pl_module.log(): Lightning forbids log() in on_validation_end,
-        # and MetricsLoggerCallback drains callback_metrics in its own
+        # pl_module.log(): validation means are published before
+        # on_validation_end runs, and MetricsLoggerCallback drains callback_metrics in its own
         # on_validation_end. Must be registered before MetricsLoggerCallback
         # so val_brierlm lands in the dict before it is iterated.
         self._counter += 1

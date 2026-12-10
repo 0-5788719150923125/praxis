@@ -92,7 +92,7 @@ class _FixedBatchDataset(IterableDataset):
 
 
 class _SyntheticDataModule:
-    """Minimal stand-in for a Lightning DataModule.
+    """Minimal stand-in for a PraxisDataModule.
 
     ``MonoForwardTrainer.fit`` only calls ``train_dataloader()`` and
     iterates what it gets, so the real Praxis datamodule is overkill

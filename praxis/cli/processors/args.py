@@ -86,6 +86,13 @@ class ArgumentProcessor:
         # Set use_dashboard
         processed["use_dashboard"] = not processed.get("no_dashboard", False)
 
+        # --no-train only serves the model, through the web server.
+        if processed.get("no_web") and processed.get("no_train"):
+            raise SystemExit(
+                "--no-web and --no-train cannot be combined: --no-train serves "
+                "the model through the web server."
+            )
+
         # Set local_rank
         processed["local_rank"] = int(os.environ.get("LOCAL_RANK", 0))
 

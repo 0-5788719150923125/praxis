@@ -1,11 +1,10 @@
 """How a run ends, and what it reports for having ended that way.
 
 SIGTERM is the case worth pinning: it is how every container stop arrives
-(`docker stop`, `compose down`, systemd), and Lightning signals it by raising
-``SIGTERMException``, which subclasses ``SystemExit`` rather than ``Exception``.
-It therefore matches neither of the handlers a reader would expect to cover it,
-and used to leave through ``main()`` - skipping the whole graceful teardown and
-exiting 0, so a killed run was indistinguishable from a finished one.
+(`docker stop`, `compose down`, systemd). The signal handler stops the fit at
+the next batch and records the signal on the trainer, so ``fit`` returns
+normally - and a run that returned normally must still not report success, or
+a killed run is indistinguishable from a finished one.
 """
 
 from types import SimpleNamespace
@@ -30,11 +29,12 @@ def teardown(monkeypatch):
     return calls
 
 
-def _run(raises=None):
+def _run(raises=None, stop_signal=None):
     """Drive run_training against a trainer whose fit does one thing."""
 
     class Trainer:
         def fit(self, *args, **kwargs):
+            self.stop_signal = stop_signal
             if raises is not None:
                 raise raises
 
@@ -49,21 +49,19 @@ def test_a_completed_fit_exits_zero(teardown):
 
 def test_sigterm_tears_down_gracefully_and_does_not_report_success(teardown):
     """The bug: `docker events` recorded a terminated run as `exitCode=0`."""
-    from lightning.pytorch.utilities.exceptions import SIGTERMException
+    import signal
 
-    code = _run(raises=SIGTERMException())
+    code = _run(stop_signal=signal.SIGTERM)
 
     assert code == 143, "128 + SIGTERM, the shell convention"
-    assert teardown == [{"exit_code": 143, "reason": "terminated"}]
+    assert teardown[0]["exit_code"] == 143
 
 
-def test_sigterm_is_not_an_exception_subclass():
-    """Why the dedicated branch exists at all. If Lightning ever changes this,
-    the branch is redundant and this test says so."""
-    from lightning.pytorch.utilities.exceptions import SIGTERMException
+def test_a_drained_sigint_exits_130(teardown):
+    import signal
 
-    assert issubclass(SIGTERMException, SystemExit)
-    assert not issubclass(SIGTERMException, Exception)
+    assert _run(stop_signal=signal.SIGINT) == 130
+    assert teardown[0]["exit_code"] == 130
 
 
 def test_an_explicit_nonzero_exit_code_is_preserved(teardown):

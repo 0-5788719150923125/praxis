@@ -8,10 +8,9 @@ the learning-progress bandit inside the data pipeline): one controller per
 knob, each driven by the signal native to that knob, registered here.
 
 Entries are selected by the ``governor`` experiment key. Each registry value
-is a builder ``(batch_size, target_batch_size, val_every,
-sequence_multiplier_tiers) -> Callback`` invoked by the training callback
-assembly; builders import their Lightning callback lazily so this package stays
-importable without Lightning.
+is a builder ``(batch_size, target_batch_size, sequence_multiplier_tiers) ->
+Callback`` invoked by the training callback assembly; builders import their
+callback lazily so this package stays importable without the callbacks.
 
 ``gns_batch`` - governs the effective batch (rows per optimizer step) by
 tracking the measured gradient noise scale. ``batch_size`` and
@@ -32,15 +31,13 @@ from praxis.registry import Entry
 def _build_gns_batch(
     batch_size: int,
     target_batch_size: int,
-    val_every=None,
     sequence_multiplier_tiers=(),
 ):
-    from praxis.callbacks.lightning.governor import GNSBatchGovernor
+    from praxis.callbacks.governor import GNSBatchGovernor
 
     return GNSBatchGovernor(
         batch_size=batch_size,
         target_batch_size=target_batch_size,
-        val_every=val_every,
         sequence_multiplier_tiers=sequence_multiplier_tiers,
     )
 
@@ -52,8 +49,8 @@ registry.declare(
         (
             "Feedback controllers over loop-level knobs, each driven by an endogenous "
             "signal native to its knob - a feedback device, not a search. Each entry is a "
-            "builder ``(batch_size, target_batch_size, val_every, "
-            "sequence_multiplier_tiers) -> Callback``. Unset keeps the static accumulation "
+            "builder ``(batch_size, target_batch_size, sequence_multiplier_tiers) -> "
+            "Callback``. Unset keeps the static accumulation "
             "factor."
         )
     ),

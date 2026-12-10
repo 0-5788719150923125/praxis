@@ -119,7 +119,7 @@ def test_sampling_respects_the_row_budget():
 
 
 def test_enable_is_idempotent_so_a_resume_keeps_its_fit():
-    """Lightning restores callback state BEFORE on_train_start, so re-arming
+    """The trainer restores callback state BEFORE on_train_start, so re-arming
     must not wipe the restored regression."""
     SequenceProbe.enable(64, TIERS)
     feed({1: 1.0, 2: 3.0, 4: 0.0}, windows=50)

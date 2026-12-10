@@ -16,7 +16,7 @@ snapshot of the layer weights.
 
 Ray is the current distributed backend for hosting workers, but the
 trainer surface and the math are framework-agnostic; a future port to
-Lightning, native ``torch.distributed``, Hivemind, or monarch would
+native ``torch.distributed``, Hivemind, or monarch would
 replace this module without touching the trainer. Ray is imported at
 module load time here because this module is only imported when the
 Ray backend is actually in use - the trainer's ``fit`` method does

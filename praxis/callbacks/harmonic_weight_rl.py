@@ -18,8 +18,8 @@ import math
 from typing import Optional
 
 import torch
-from lightning.pytorch.callbacks import Callback
 
+from praxis.callbacks.base import Callback
 from praxis.policies.harmonic_weight_rl import build_gate_mask
 
 # Per-episode EMA for the kept-fraction chart (~10-episode memory). Fixed, not
@@ -90,7 +90,7 @@ class HarmonicWeightRLCallback(Callback):
 
         for opt in getattr(trainer, "optimizers", None) or []:
             o, depth = opt, 0
-            while o is not None and depth < 6:  # unwrap Lightning/other wrappers
+            while o is not None and depth < 6:  # unwrap optimizer wrappers
                 # isinstance catches GatedScheduleFree/WaveScheduleFree subclasses;
                 # set_wave catches HalfLion (a frozen-anchor wave, not schedule-free).
                 if isinstance(o, ScheduleFreeWrapper) or hasattr(o, "set_wave"):

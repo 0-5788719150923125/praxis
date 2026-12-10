@@ -16,11 +16,56 @@ import contextlib
 import os
 import shutil
 import subprocess
+import sys
 import threading
 
-from lightning.pytorch.callbacks import Callback
+from praxis.callbacks.base import Callback
 
-# praxis/callbacks/lightning/paper.py -> repo root is parents[3].
+
+class _ThreadRoutedStream:
+    """A ``sys.stdout``/``sys.stderr`` stand-in that sends one thread's writes
+    elsewhere and every other thread's to the stream it wraps.
+
+    ``contextlib.redirect_stdout`` swaps a process-wide object, so a build
+    redirected from a background thread used to swallow the main thread's
+    output too - progress bars, and the traceback of a crash.
+    """
+
+    def __init__(self, base):
+        self._base = base
+        self._routes = {}
+
+    def _target(self):
+        return self._routes.get(threading.get_ident(), self._base)
+
+    def write(self, text):
+        return self._target().write(text)
+
+    def flush(self):
+        return self._target().flush()
+
+    def __getattr__(self, name):
+        return getattr(self._target(), name)
+
+
+@contextlib.contextmanager
+def _route_this_thread(stream):
+    """Send this thread's ``print`` output (stdout and stderr) to ``stream``."""
+    routers = []
+    for name in ("stdout", "stderr"):
+        current = getattr(sys, name)
+        if not isinstance(current, _ThreadRoutedStream):
+            current = _ThreadRoutedStream(current)
+            setattr(sys, name, current)
+        current._routes[threading.get_ident()] = stream
+        routers.append(current)
+    try:
+        yield
+    finally:
+        for router in routers:
+            router._routes.pop(threading.get_ident(), None)
+
+# praxis/callbacks/paper.py -> repo root is parents[3].
 REPO_ROOT = os.path.dirname(
     os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 )
@@ -112,9 +157,7 @@ class PaperBuildCallback(Callback):
                 with open(self.log_path, "w") as log:
                     log.write(f"# paper rebuild at step {step}\n")
                     log.flush()
-                    with contextlib.redirect_stdout(log), contextlib.redirect_stderr(
-                        log
-                    ):
+                    with _route_this_thread(log):
                         from praxis.pillars.build import build_all
 
                         build_all(

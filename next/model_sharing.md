@@ -196,7 +196,7 @@ is gitignored. A repo name is per-invocation configuration, not an environment.
 
 Two seams, doing two different jobs:
 
-- **Export: a Lightning callback** in `praxis/callbacks/lightning/`, registered
+- **Export: a Lightning callback** in `praxis/callbacks/`, registered
   in `CALLBACK_REGISTRY`. It fires **after a checkpoint is fully written**, which
   is the only way to avoid the torn-write hazard, and it is also the layer that
   knows the step count and the metrics. It writes `run.json` and stages the
@@ -349,7 +349,7 @@ Nothing here ships until deserialization is safe. Two candidate targets:
    whole job: existing checkpoints fail under `weights_only=True` with
    `Unsupported global: collections.defaultdict`, and the payload also carries a
    `datetime.datetime` written by
-   `praxis/callbacks/lightning/terminal.py:585-589`. So it needs an
+   `praxis/callbacks/terminal.py:585-589`. So it needs an
    `add_safe_globals` allowlist plus dropping those from the payload. Cheap,
    preserves optimizer and loop state, and improves safety for *local* resumes
    too, which is worth doing on its own merits.

@@ -101,7 +101,7 @@ def create_logger(cache_dir, ckpt_path=None, truncated_hash=None, **kwargs):
     # Initialize wandb if needed
     init_result = initialize(args, cache_dir, ckpt_path, truncated_hash)
     if init_result and "wandb_opts" in init_result:
-        return CustomWandbLogger(**init_result["wandb_opts"])
+        return WandbLogger(**init_result["wandb_opts"])
 
     return None
 
@@ -185,28 +185,68 @@ def find_latest_wandb_run(cache_dir, cleanup_old_runs=True):
     return None
 
 
-class CustomWandbLogger:
-    """Custom WandB logger that handles hyperparameter logging properly."""
+class WandbLogger:
+    """Sends training metrics to a W&B run.
+
+    The run starts on first use, so a launch that fails before training opens
+    no run. Metrics carry the optimizer step as ``trainer/global_step``, which
+    every chart uses as its x-axis; W&B's own step counter is left alone so a
+    resumed run never logs "backwards".
+    """
+
+    STEP_KEY = "trainer/global_step"
 
     def __init__(self, **wandb_opts):
-        from lightning.pytorch.loggers import WandbLogger
+        self._opts = dict(wandb_opts)
+        self._run = None
 
-        self._wandb_logger = WandbLogger(**wandb_opts)
+    @property
+    def experiment(self):
+        """The live ``wandb`` run, started on first access."""
+        if self._run is None:
+            import wandb
 
-    def __getattr__(self, name):
-        """Delegate all other attributes to the wrapped logger."""
-        return getattr(self._wandb_logger, name)
+            opts = dict(self._opts)
+            # W&B calls the directory ``dir``; the options keep their old name.
+            if "save_dir" in opts:
+                opts["dir"] = opts.pop("save_dir")
+            opts.pop("log_model", None)
+            self._run = wandb.run or wandb.init(**opts)
+            self._run.define_metric(self.STEP_KEY)
+            self._run.define_metric("*", step_metric=self.STEP_KEY, step_sync=False)
+        return self._run
+
+    def log_metrics(self, metrics, step=None):
+        payload = dict(metrics)
+        if step is not None:
+            payload[self.STEP_KEY] = step
+        self.experiment.log(payload)
 
     def log_hyperparams(self, params):
-        """Custom hyperparameter logging that flattens hparams."""
-        # Create new dict with all non-hparams entries
-        cleaned_params = {k: v for k, v in params.items() if k != "hparams"}
+        """Log the run's hyperparameters, with the nested ``hparams`` flattened."""
+        cleaned = {k: v for k, v in params.items() if k != "hparams"}
+        cleaned.update(params.get("hparams") or {})
+        self.experiment.config.update(_sanitize(cleaned), allow_val_change=True)
 
-        # Update with contents of hparams dict if it exists
-        if "hparams" in params:
-            cleaned_params.update(params["hparams"])
+    def finalize(self, status):
+        """Leave the run open: the integration's cleanup hook finishes it."""
 
-        self._wandb_logger.log_hyperparams(cleaned_params)
+
+def _sanitize(params):
+    """Hyperparameters W&B can store: plain values, with the rest as strings."""
+    out = {}
+    for key, value in params.items():
+        if isinstance(value, (str, int, float, bool)) or value is None:
+            out[key] = value
+        elif isinstance(value, (list, tuple)) and all(
+            isinstance(v, (str, int, float, bool)) or v is None for v in value
+        ):
+            out[key] = list(value)
+        elif isinstance(value, dict):
+            out[key] = _sanitize(value)
+        else:
+            out[key] = str(value)
+    return out
 
 
 class Integration(BaseIntegration):

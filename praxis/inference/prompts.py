@@ -20,7 +20,7 @@ instead, which is the closest thing the format actually has.
 
 The Terminal tab's rolling contexts do NOT come through here. They decode from
 their own static arguments against their own temperatures
-(``callbacks/lightning/terminal.py``), and that is deliberate: they are a
+(``callbacks/terminal.py``), and that is deliberate: they are a
 fixed probe of the model's unguided behaviour, not a chat.
 """
 

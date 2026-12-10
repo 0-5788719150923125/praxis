@@ -29,30 +29,29 @@ class TrainerCapabilities:
     requires_custom_init: bool = False
     requires_optimizer_config: bool = False
 
-    # Lightning-specific
-    is_lightning_module: bool = False  # If the trainer itself is a LightningModule
+    # Whether ``praxis.trainers.trainer.Trainer`` drives the trainer's module,
+    # and so whether the per-batch callbacks that read the module apply.
+    uses_training_loop: bool = False
     uses_manual_optimization: bool = False
 
 
 # Registry of trainer capabilities
 TRAINER_CAPABILITIES: Dict[str, TrainerCapabilities] = {
     "backpropagation": TrainerCapabilities(
-        is_lightning_module=True,
+        uses_training_loop=True,
     ),
     "mono_forward": TrainerCapabilities(
-        # MF runs its own per-worker optimizers and explicitly does not
-        # use Lightning's automatic optimization or gradient clipping.
+        # MF runs its own per-worker optimizers and does not use the
+        # training loop's optimizer stepping or gradient clipping.
         supports_automatic_optimization=False,
         supports_gradient_clipping=False,
         supports_accumulation_schedule=False,
         # ``requires_custom_init=True`` signals main.py/factory callers
-        # that this trainer type wants special handling rather than the
-        # generic LightningModule wrap. We read it in factory.py above.
+        # that this trainer type is constructed directly rather than
+        # wrapped in a training module.
         requires_custom_init=True,
         requires_optimizer_config=False,
-        # Framework-agnostic; not a LightningModule and does not use
-        # Lightning's manual optimization hooks either.
-        is_lightning_module=False,
+        uses_training_loop=False,
         uses_manual_optimization=False,
     ),
     "mono_forward_ray": TrainerCapabilities(
@@ -63,7 +62,7 @@ TRAINER_CAPABILITIES: Dict[str, TrainerCapabilities] = {
         supports_accumulation_schedule=False,
         requires_custom_init=True,
         requires_optimizer_config=False,
-        is_lightning_module=False,
+        uses_training_loop=False,
         uses_manual_optimization=False,
     ),
     "pipeline": TrainerCapabilities(

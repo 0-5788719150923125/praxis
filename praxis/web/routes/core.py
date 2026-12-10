@@ -18,11 +18,11 @@ from flask import (
 
 from praxis.cli.annotated_config import reference_parser, render_annotated_config
 from praxis.cli.loaders.experiments import load_rendered_config
+from praxis.data.run_spec import build_spec_payload, load_run_spec
 from praxis.optimization import get_parameter_stats
 from praxis.utils import mask_git_url
 
 from ..config import build_csp_policy
-from ..spec_data import build_spec_payload, load_run_spec
 
 core_bp = Blueprint("core", __name__)
 

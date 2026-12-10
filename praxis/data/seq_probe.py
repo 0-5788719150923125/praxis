@@ -81,7 +81,7 @@ class SequenceProbe:
         """Arm the controller. ``arms`` = {1} plus every tier multiplier.
 
         Idempotent: re-arming with the same shape keeps the accumulated fit.
-        Lightning restores callback state BEFORE ``on_train_start``, so a reset
+        The trainer restores callback state BEFORE ``on_train_start``, so a reset
         here would discard a resumed regression.
         """
         arms = sorted({1} | {int(m) for m, _ in tiers})

@@ -111,7 +111,7 @@ def _checkpoint_signature(run_dir: Path) -> str:
     checkpoint every launch) is distinguishable from healthy progress (it
     advanced). Returns "none" when there's nothing to resume from."""
     candidates = [
-        run_dir / "model" / "last.ckpt",  # Lightning resume symlink
+        run_dir / "model" / "last.ckpt",  # resume symlink
         run_dir / "mono_forward.pt",  # Mono-Forward trainer checkpoint
     ]
     for path in candidates:

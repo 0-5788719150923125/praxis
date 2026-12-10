@@ -53,7 +53,7 @@ import time
 import traceback
 from pathlib import Path
 
-from lightning.pytorch.callbacks import Callback
+from praxis.callbacks.base import Callback
 
 # Long enough that a slow first step, a torch.compile, or an inference tick
 # never trips it; short enough that a wedged run is caught within the hour.

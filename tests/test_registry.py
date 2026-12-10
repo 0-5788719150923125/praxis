@@ -139,14 +139,13 @@ def test_no_module_keeps_its_own_registry_constant():
 
 
 def test_no_background_thread_redirects_stdout():
-    """redirect_stdout must not reappear off the main thread.
-
-    paper.py is the known remaining offender - ``_build`` runs in a daemon
-    thread and holds the global for an entire LaTeX build - so it is listed
-    explicitly rather than silently tolerated.
+    """redirect_stdout must not reappear off the main thread: it swaps a
+    process-wide object, so a background thread holding it swallows the main
+    thread's output - progress bars, and the traceback of a crash. paper.py
+    routes only its own thread (``_route_this_thread``) instead.
     """
-    known = {"praxis/callbacks/lightning/paper.py"}
-    # CALLS only - the fix in spec_data.py names the hazard in a comment, and
+    known = set()
+    # CALLS only - the fix in run_spec.py names the hazard in a comment, and
     # matching prose would make this test un-passable by documenting itself.
     call = re.compile(r"^(?!\s*#).*\bredirect_std(out|err)\s*\(", re.M)
     offenders = {
@@ -156,5 +155,5 @@ def test_no_background_thread_redirects_stdout():
     }
     assert offenders <= known, (
         f"new global-stdout redirect(s): {sorted(offenders - known)}. "
-        "Render to a string instead; see praxis/web/spec_data.py."
+        "Render to a string instead; see praxis/data/run_spec.py."
     )

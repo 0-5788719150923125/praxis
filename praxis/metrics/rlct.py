@@ -13,7 +13,7 @@ dashboard cards (the co-locate-metrics convention). It exposes:
 * :func:`probe_landscape` - the one entry point a callback calls each probe. It
   evaluates a 2D loss slice through the live weights (the terrain) and, best
   effort, an SGLD estimate of the scalar coefficient lambda-hat (the headline
-  number). Pure of any Lightning/batch specifics: the caller hands in two loss
+  number). Pure of any training-loop/batch specifics: the caller hands in two loss
   closures and the module drives the weight perturbation + exact restore.
 * :data:`RLCT_METRIC_DESCRIPTIONS` - the universal (not model-attached) chart +
   snapshot hints, folded into ``get_metric_descriptions`` like the optimizer

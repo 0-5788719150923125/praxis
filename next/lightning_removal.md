@@ -1,6 +1,19 @@
 # Removing Lightning: own the training loop in plain PyTorch, add a framework only for a named use
 
-> Status: **plan, nothing built, nothing run** (2026-12-09). The audit below was
+> Status: **built, 2026-12-09.** Lightning is gone: `praxis/trainers/trainer.py`
+> is the loop, `praxis/callbacks/base.py` the callback contract,
+> `praxis/trainers/strategy.py` the single-device seam (more than one process
+> is a named error; Section 4 stays the plan for DDP). Steps 1-8 are done; step 9
+> (mono-forward on the shared callbacks) is not. Parity: on identical data the
+> new loop matches the Lightning reference's per-step learning rate and tracks
+> its loss within about 0.005; the gap is the old `AccumulationSchedule`, whose
+> `{1: factor}` schedule ran the first two optimizer steps on one microbatch
+> each (the second at half scale), shifting every later cycle by one batch. Two
+> fresh runs give bit-identical weights; a resume restores step, schedule and
+> optimizer state exactly, and differs only where the data pipeline already did
+> (the HF shuffle buffer refills on resume). SIGTERM exits 143, SIGINT 130.
+>
+> The plan as written follows. The audit below was
 > taken at commit `0b9829ce` with `lightning 2.6.1` installed. Opened from a
 > question about how much Praxis still gains from PyTorch Lightning. The
 > impression behind the question: Praxis uses Lightning for the shape of a

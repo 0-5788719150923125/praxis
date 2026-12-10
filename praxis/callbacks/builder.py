@@ -32,15 +32,12 @@ def build_training_callbacks(
     progress_bar,
     model_info,
 ):
-    """Build the ordered list of Lightning callbacks for training.
+    """Build the ordered list of training callbacks.
 
     Ordering matters: BrierLM must precede MetricsLogger so ``val_brierlm``
     is in ``callback_metrics`` when MetricsLogger drains them.
     """
-    from lightning.pytorch.callbacks import ModelCheckpoint
-
-    from praxis.callbacks.lightning import (
-        AccumulationSchedule,
+    from praxis.callbacks import (
         BrierLMCallback,
         ComputeProfilerCallback,
         DynamicsLoggerCallback,
@@ -49,12 +46,13 @@ def build_training_callbacks(
         HostMemoryCallback,
         MemoryProfilerCallback,
         MetricsLoggerCallback,
+        ModelCheckpoint,
         PaperBuildCallback,
         PeriodicEvaluation,
+        SignalHandlerCallback,
         StallWatchdogCallback,
         TerminalInterface,
     )
-    from praxis.callbacks.lightning.signal_handler import SignalHandlerCallback
     from praxis.trainers.capabilities import get_trainer_capabilities
     from praxis.utils import get_memory_info
 
@@ -67,7 +65,7 @@ def build_training_callbacks(
     # validation data manager) and the model (to score the probe), so it lives
     # here rather than being armed in the data pipeline like `adaptive`.
     if getattr(cfg, "seq_curriculum", None) == "probe":
-        from praxis.callbacks.lightning.seq_probe import SequenceProbeCallback
+        from praxis.callbacks.seq_probe import SequenceProbeCallback
 
         callbacks.append(
             SequenceProbeCallback(
@@ -79,47 +77,32 @@ def build_training_callbacks(
     if not cfg.no_checkpoints:
         callbacks.append(
             ModelCheckpoint(
+                dirpath=os.path.join(cache_dir, "model"),
                 every_n_train_steps=cfg.save_every,
                 save_top_k=3,
-                save_last="link",
-                monitor="batch",
-                mode="max",
-                dirpath=os.path.join(cache_dir, "model"),
-                filename="model-{batch}",
-                enable_version_counter=False,
             )
         )
 
-    if get_trainer_capabilities(cfg.trainer_type).supports_accumulation_schedule:
-        # A governor replaces the static accumulation factor with a feedback
-        # controller (e.g. gns_batch tracks the measured gradient noise
-        # scale; target_batch_size becomes the ceiling). Exactly one of the
-        # two owns trainer.accumulate_grad_batches.
-        governor = getattr(cfg, "governor", None)
-        if governor:
-
-            callbacks.append(
-                registry.lookup("governors", governor)(
-                    batch_size=hparams["batch_size"] * cfg.num_nodes,
-                    target_batch_size=hparams["target_batch_size"],
-                    # Validation cadence in optimizer steps: the governor owns
-                    # it (the static raw-batch conversion below assumes a
-                    # fixed accumulation factor).
-                    val_every=cfg.val_every,
-                    # The governor owns the whole batch shape, so it also rolls
-                    # the sequence multiplier - once per accumulation cycle
-                    # rather than per microbatch, which is what makes the
-                    # microbatches within a cycle the same size.
-                    sequence_multiplier_tiers=hparams["sequence_multiplier_tiers"],
-                )
+    # A governor replaces the trainer's static accumulation factor with a
+    # feedback controller (e.g. gns_batch tracks the measured gradient noise
+    # scale; target_batch_size becomes the ceiling). Without one, the factor
+    # the trainer was built with stays.
+    governor = getattr(cfg, "governor", None)
+    if (
+        governor
+        and get_trainer_capabilities(cfg.trainer_type).supports_accumulation_schedule
+    ):
+        callbacks.append(
+            registry.lookup("governors", governor)(
+                batch_size=hparams["batch_size"],
+                target_batch_size=hparams["target_batch_size"],
+                # The governor owns the whole batch shape, so it also rolls
+                # the sequence multiplier - once per accumulation cycle
+                # rather than per microbatch, which is what makes the
+                # microbatches within a cycle the same size.
+                sequence_multiplier_tiers=hparams["sequence_multiplier_tiers"],
             )
-        else:
-            callbacks.append(
-                AccumulationSchedule(
-                    hparams["batch_size"] * cfg.num_nodes,
-                    hparams["target_batch_size"],
-                )
-            )
+        )
 
     callbacks.append(
         PeriodicEvaluation(
@@ -224,7 +207,7 @@ def build_training_callbacks(
     # Inductor's fusion misattributes the kernels anyway.
     #
     # Ordered BEFORE the dynamics logger deliberately: both act on
-    # on_before_optimizer_step and Lightning runs callbacks in list order, so
+    # on_before_optimizer_step and the trainer runs callbacks in list order, so
     # the profiler must close its window and stash first or the logger drains
     # a stale value and the card lags a full log_freq behind.
     callbacks.append(ComputeProfilerCallback())
@@ -239,11 +222,11 @@ def build_training_callbacks(
     # fixed 2D slice (the terrain) + a best-effort SGLD lambda-hat. Stashes onto
     # the model; DynamicsLoggerCallback drains the scalars and the snapshot
     # route serves the grid. Constants are model-agnostic (no per-run tuning).
-    # Needs Lightning's training-step hooks + pl_module._handle_batch_format, so
-    # it only applies to the standard backprop trainer (not Mono-Forward, which
-    # runs its own per-worker loop and isn't a LightningModule).
-    if get_trainer_capabilities(cfg.trainer_type).is_lightning_module:
-        from praxis.callbacks.lightning import RLCTLandscapeCallback
+    # Needs the training loop's hooks + module._handle_batch_format, so it only
+    # applies to the standard backprop trainer (not Mono-Forward, which runs
+    # its own per-worker loop).
+    if get_trainer_capabilities(cfg.trainer_type).uses_training_loop:
+        from praxis.callbacks import RLCTLandscapeCallback
 
         callbacks.append(RLCTLandscapeCallback())
 
@@ -269,7 +252,7 @@ def build_training_callbacks(
     # See praxis/web/snapshots.py.
     _producer = getattr(api_server, "snapshot_producer", None)
     if _producer is not None:
-        from praxis.callbacks.lightning import SnapshotPumpCallback
+        from praxis.callbacks import SnapshotPumpCallback
 
         callbacks.append(SnapshotPumpCallback(_producer))
 
@@ -302,7 +285,7 @@ def build_training_callbacks(
 
     _orch = get_orchestration_profile(getattr(config, "orchestration_type", "none"))
     if _orch:
-        from praxis.callbacks.lightning import ExpertPoolCallback
+        from praxis.callbacks import ExpertPoolCallback
 
         callbacks.append(
             ExpertPoolCallback(
@@ -315,11 +298,11 @@ def build_training_callbacks(
 
     # Spider telemetry: mirrors spider.db counters into the metrics stream so
     # the crawl charts on the Research tab. Gated on --spider, same flag that
-    # starts the worker (praxis/web/services.py).
+    # starts the worker (praxis/services.py).
     from praxis.spider import spider_settings
 
     if spider_settings(getattr(cfg.args, "spider", None)) is not None:
-        from praxis.callbacks.lightning import SpiderCallback
+        from praxis.callbacks import SpiderCallback
 
         callbacks.append(SpiderCallback())
 
@@ -328,7 +311,7 @@ def build_training_callbacks(
     # terminal spends its own turn generating, and so that it runs whether or
     # not the terminal is drawing (--quiet).
     if generator is not None:
-        from praxis.callbacks.lightning import GenerationQueueCallback
+        from praxis.callbacks import GenerationQueueCallback
 
         callbacks.append(GenerationQueueCallback(generator))
 

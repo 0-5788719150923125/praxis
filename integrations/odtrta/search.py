@@ -78,7 +78,7 @@ def shift_optimizer_state(optimizer, param: nn.Parameter, delta: torch.Tensor) -
     Schedule-free keeps its ``z`` iterate beside the parameter and swaps
     between them by interpolation, which preserves a shift applied to both, so
     a kept step survives the swap back to training weights. Walks wrapper
-    chains (``.optimizer``) and Lightning's wrapper (``._optimizer``).
+    chains (``.optimizer``, ``.optimizers``).
     """
     seen, todo = set(), [optimizer]
     while todo:
@@ -91,7 +91,7 @@ def shift_optimizer_state(optimizer, param: nn.Parameter, delta: torch.Tensor) -
             z = state[param].get("z")
             if torch.is_tensor(z) and z.shape == param.shape:
                 z.add_(delta.to(z.dtype))
-        todo += [getattr(opt, "optimizer", None), getattr(opt, "_optimizer", None)]
+        todo.append(getattr(opt, "optimizer", None))
         todo += list(getattr(opt, "optimizers", None) or [])
 
 

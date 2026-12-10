@@ -914,7 +914,7 @@ class HarmonicField(nn.Module):
 
     def _load_from_state_dict(self, state_dict, prefix, *args, **kwargs):
         """Restore the dual state, tolerating checkpoints written before it
-        existed. Same reasoning as SMEAR._load_from_state_dict: Lightning loads
+        existed. Same reasoning as SMEAR._load_from_state_dict: a resume loads
         strictly, so an added persistent buffer must seed its own default or it
         makes every earlier checkpoint unloadable."""
         for name in ("_smooth_rho_buf", "_smooth_target_buf"):

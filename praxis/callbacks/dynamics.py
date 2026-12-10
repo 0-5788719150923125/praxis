@@ -1,9 +1,8 @@
-"""Lightning callback to integrate with DynamicsLogger."""
+"""Callback to integrate with DynamicsLogger."""
 
 import traceback
 
-from lightning.pytorch.callbacks import Callback
-
+from praxis.callbacks.base import Callback
 from praxis.logging.dynamics_logger import DynamicsLogger
 from praxis.metrics import extract_layer_dynamics
 
@@ -34,7 +33,7 @@ def _report(source: str, error: Exception) -> None:
 
 
 class DynamicsLoggerCallback(Callback):
-    """PyTorch Lightning callback that logs gradient dynamics to DynamicsLogger.
+    """Logs gradient dynamics to DynamicsLogger.
 
     Logs two categories of dynamics:
       1. **Universal** (always available): per-layer gradient norms, variance,
@@ -78,7 +77,7 @@ class DynamicsLoggerCallback(Callback):
         """
         try:
             # Every step, before the log-frequency gate: the gradients here are
-            # pre-clip (Lightning clips after this hook), so this is where clip
+            # pre-clip (the trainer clips after this hook), so this is where clip
             # behavior is observable. Accumulating every step is what lets the
             # interval-max norm and clip rate catch spikes between logged steps.
             self._accumulate_clip_stats(optimizer, trainer)

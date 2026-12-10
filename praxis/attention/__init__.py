@@ -457,7 +457,7 @@ def patch_attention_config(config: Any, args: Any = None) -> None:
     Pass ``args`` (the parsed CLI namespace) to carry the same correction back
     there. It is a SECOND record of the same numbers, not a copy of the config:
     the Arguments card on the Architecture tab serializes the namespace
-    directly (praxis/web/spec_data.py::_serialise_args), so a config-only fix
+    directly (praxis/data/run_spec.py::_serialise_args), so a config-only fix
     leaves that card reporting the head count the run did not use. Only keys
     the patch actually changed are written back, and only when the namespace
     already carries them, so nothing is invented on it. The run hash is

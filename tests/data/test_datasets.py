@@ -20,7 +20,7 @@ from praxis.data.datasets.manager import InterleaveDataManager
 from praxis.data.datasets.message_queue import MessageQueueManager
 from praxis.data.datasets.novelty import CountMinSketch, NoveltyTracker
 from praxis.data.datasets.weighted import WeightedIterableDataset
-from praxis.interface.state.live_metrics import LiveMetrics
+from praxis.metrics.live import LiveMetrics
 from praxis.tasks import TaskType
 from praxis.tasks.weighter import DifficultyTaskLossWeighter
 from praxis.tokenizers.chat_templates import chat_format_of

@@ -751,7 +751,7 @@ class SSOGAttention(nn.Module):
         the training stream, and any device sync in that thread can block on it
         indefinitely. That is not hypothetical: it wedged a run for six hours,
         every watchdog dump showing the producer parked on the CUDA softmax
-        this method used to run (praxis/callbacks/lightning/stall_watchdog.py).
+        this method used to run (praxis/callbacks/stall_watchdog.py).
         The field is a few dozen floats, so one host copy costs nothing and the
         rest of the geometry math is plain CPU tensors.
         """

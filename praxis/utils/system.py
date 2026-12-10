@@ -200,12 +200,12 @@ class ShutdownManager:
                 pass
 
     def _signal_handler(self, signum, frame):
-        """Deprecated - Let Lightning handle signals."""
+        """Deprecated - SignalHandlerCallback handles signals."""
         # DO NOT handle signals here
         pass
 
     def _delayed_shutdown(self):
-        """Deprecated - Let Lightning handle shutdown."""
+        """Deprecated - SignalHandlerCallback handles shutdown."""
         # DO NOT perform delayed shutdown
         pass
 
@@ -215,7 +215,7 @@ shutdown_manager = ShutdownManager()
 
 
 def sigint_handler(signum, frame):
-    """Deprecated - Let Lightning handle signals."""
+    """Deprecated - SignalHandlerCallback handles signals."""
     # DO NOT handle signals here
     pass
 
@@ -317,9 +317,9 @@ def checkpoint_readable(path):
 def resolve_resume_checkpoint(cache_dir, reset=False):
     """Find a checkpoint to resume from, or None to start fresh.
 
-    Prefers Lightning's ``last.ckpt`` symlink, then batch checkpoints
+    Prefers the ``last.ckpt`` symlink, then batch checkpoints
     newest-first, then a Mono-Forward ``mono_forward.pt`` (saved to a
-    different path than Lightning). Corrupt candidates are skipped with
+    different path than the backprop checkpoints). Corrupt candidates are skipped with
     a warning instead of crashing the launch. Honors --reset and the
     force_reset environment feature.
     """

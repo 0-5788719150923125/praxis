@@ -1,4 +1,4 @@
-"""Lightning callback that samples per-module compute time during training.
+"""Callback that samples per-module compute time during training.
 
 Arms :class:`~praxis.metrics.compute.ComputeProfiler` around ONE microbatch
 every ``interval`` steps - entering at ``on_train_batch_start`` and leaving at
@@ -22,8 +22,7 @@ The callback detects that case and disables itself with an actionable message
 rather than reporting something untrue.
 """
 
-from lightning.pytorch.callbacks import Callback
-
+from praxis.callbacks.base import Callback
 from praxis.metrics.compute import COMPUTE_DEFAULTS, ComputeProfiler
 
 
@@ -33,7 +32,7 @@ def _log_quietly(message: str) -> None:
     Every message this callback produces is optional telemetry commentary, and
     ``print`` is not safe for it: another thread can swap the process-global
     ``sys.stdout`` for a buffer of its own and close it (see
-    praxis/web/spec_data.py), after which ``print`` raises ``ValueError: I/O
+    praxis/data/run_spec.py), after which ``print`` raises ``ValueError: I/O
     operation on closed file``. Inside an ``except`` block that re-raises out of
     the handler and kills the run - which is precisely what happened on
     abstractinator-m, where a profiler that had already failed safely was made

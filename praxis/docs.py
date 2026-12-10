@@ -16,6 +16,7 @@ To skip generation: ``./launch --no-docs``.
 from __future__ import annotations
 
 import functools
+import importlib.util
 import inspect
 import os
 import re
@@ -49,7 +50,7 @@ def page_slug(ns: Namespace) -> str:
 INFRASTRUCTURE_PACKAGES: List[Tuple[str, str]] = [
     (
         "callbacks",
-        "Lightning callbacks (terminal interface, dynamics logging, periodic eval, ...).",
+        "Training callbacks (terminal interface, dynamics logging, periodic eval, ...).",
     ),
     (
         "cli",
@@ -131,7 +132,7 @@ INFRASTRUCTURE_PACKAGES: List[Tuple[str, str]] = [
     ),
     (
         "trainers",
-        "Lightning training loop construction (backprop, layer-wise, mono-forward, ...).",
+        "The training loop and its trainers (backprop, mono-forward, ...).",
     ),
     ("utils", "Misc helpers (system info, launch animation, lazy-module init, ...)."),
     ("web", "Flask + SocketIO dashboard and ``/input`` / ``/messages`` inference API."),
@@ -197,7 +198,10 @@ def regenerate_docs(repo_root: Optional[Path] = None) -> None:
         _render_integrations_doc(integration_specs, repo_root),
     )
 
-    _write_if_changed(docs_dir / "web.md", _render_web_doc(repo_root))
+    # The route table is read off a live Flask app; without the web extra the
+    # page would be committed as an error, so it keeps its last good render.
+    if importlib.util.find_spec("flask") is not None:
+        _write_if_changed(docs_dir / "web.md", _render_web_doc(repo_root))
     _write_if_changed(docs_dir / "cli.md", _render_cli_doc())
     _write_if_changed(
         docs_dir / "index.md", _render_index(written, integration_specs, repo_root)
@@ -336,6 +340,9 @@ def _regenerate_web_webps(repo_root: Path) -> None:
     Same shape as the terminal webp: detached background process (this one
     boots the API server and a headless browser), claim via mtime bump."""
     if not _web_webps_stale(repo_root):
+        return
+    if importlib.util.find_spec("playwright") is None:
+        print("[DOCS] Skipped web webps: install the 'render' extra (playwright).")
         return
 
     # Claim every output now so rapid re-launches during the render don't each

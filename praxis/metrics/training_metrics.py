@@ -16,7 +16,7 @@ classifier-side metrics. Each entry's ``chart`` hint may carry:
 * ``order``: integer ordering within the Research tab
 * ``is_validation``: bool. Validation rows are sparse (one point every
   N steps) so the LTTB downsampler force-preserves them and the
-  frontend dedups consecutive-equal values that Lightning's
+  frontend dedups consecutive-equal values that the trainer's
   ``callback_metrics`` persistence smears across training rows.
 * ``y_clip_percentile``: float. Bound the y axis at this percentile of
   the plotted values instead of at the maximum, so a startup transient

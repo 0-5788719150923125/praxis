@@ -13,8 +13,8 @@ to ``trainer.callback_metrics`` so MetricsLogger drains them; order before it.
 """
 
 import torch
-from lightning.pytorch.callbacks import Callback
 
+from praxis.callbacks.base import Callback
 from praxis.policies.engagement_channel import LIVE_ENGAGEMENT
 
 

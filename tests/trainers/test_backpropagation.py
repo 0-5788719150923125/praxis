@@ -1,5 +1,5 @@
 """BackpropagationTrainer (praxis/trainers/backpropagation.py): the forward, the
-Lightning train/validation step on a real packed byte batch, and the per-byte
+train/validation step on a real packed byte batch, and the per-byte
 NLL metric the validation step reports."""
 
 import math
@@ -106,7 +106,7 @@ class TestTrainingStepRunsEndToEnd:
         trainer = BackpropagationTrainer(
             model, optimizer, scheduler, {"batch_size": 2}, tokenizer, byte_level=True
         )
-        # Lightning attributes the step touches but that no Trainer supplies here.
+        # Trainer attributes the step touches, with no Trainer driving it here.
         trainer.trainer = type("_Stub", (), {"should_stop": False})()
         trainer.log_dict = lambda *a, **k: None
         trainer.log = lambda *a, **k: None
@@ -159,7 +159,7 @@ class TestTrainingStepRunsEndToEnd:
 # ── val_byte_nll_bits ────────────────────────────────────────────────────────
 # `_byte_nll_bits` (what `_compute_byte_nll_bits` reads the logits with) only
 # reads `self.outputs_are_aligned` and the tokenizer's pad id, so a namespace
-# stub stands in for the Lightning module.
+# stub stands in for the training module.
 
 
 def _byte_nll_bits(aligned, logits, labels, pad_token_id=None):

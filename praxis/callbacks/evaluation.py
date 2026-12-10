@@ -1,6 +1,6 @@
 """Periodic evaluation callback for Praxis training."""
 
-from lightning.pytorch.callbacks import Callback
+from praxis.callbacks.base import Callback
 
 
 class PeriodicEvaluation(Callback):
@@ -27,9 +27,9 @@ class PeriodicEvaluation(Callback):
     def on_validation_end(self, trainer, lm):
         super().on_validation_end(trainer, lm)
         self.counter += 1
-        self._run_evaluation_suites()
+        self._run_evaluation_suites(trainer)
 
-    def _run_evaluation_suites(self):
+    def _run_evaluation_suites(self, trainer):
         if self.eval_every is None or self.counter % self.eval_every != 0:
             return
 
@@ -71,19 +71,20 @@ class PeriodicEvaluation(Callback):
                     # Add to collected metrics dictionary
                     all_metrics[metric_name] = metric_value
 
-        # Log all metrics at once
-        if hasattr(trainer.logger, "log_metrics"):
-            # WandB or other loggers that support log_metrics
-            trainer.logger.log_metrics(all_metrics, step=trainer.global_step)
-        elif hasattr(trainer.logger.experiment, "add_scalar"):
-            # TensorBoard logger
-            for metric_name, metric_value in all_metrics.items():
-                trainer.logger.experiment.add_scalar(
-                    metric_name, metric_value, trainer.global_step
+        # Into callback_metrics, which MetricsLoggerCallback (later in the
+        # list) writes to metrics.db, and to an integration logger if any.
+        import torch
+
+        for metric_name, metric_value in all_metrics.items():
+            try:
+                trainer.callback_metrics[metric_name] = torch.tensor(
+                    float(metric_value)
                 )
-        else:
-            # Fallback for other loggers
-            print(f"Warning: Couldn't log metrics to logger. Metrics: {all_metrics}")
+            except (TypeError, ValueError):
+                pass
+        logger = getattr(trainer, "logger", None)
+        if logger is not None and hasattr(logger, "log_metrics"):
+            logger.log_metrics(all_metrics, step=trainer.global_step)
 
     def state_dict(self):
         # Return the state that should be saved

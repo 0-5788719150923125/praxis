@@ -1,7 +1,8 @@
-"""Lightning callbacks (praxis/callbacks/lightning): one section per callback.
+"""Training callbacks (praxis/callbacks): one section per callback.
 
 Most hooks are driven by hand against SimpleNamespace trainers, in the order
-Lightning calls them, so each test pins one callback's contract without a fit.
+the training loop calls them, so each test pins one callback's contract
+without a fit.
 """
 
 import io
@@ -18,15 +19,15 @@ import torch
 from torch import nn
 
 from praxis import PraxisConfig, PraxisForCausalLM
-from praxis.callbacks.lightning import (
+from praxis.callbacks import (
     HarmonicWeightRLCallback,
     SnapshotPumpCallback,
     StallWatchdogCallback,
 )
-from praxis.callbacks.lightning.compute_profiler import ComputeProfilerCallback
-from praxis.callbacks.lightning.governor import GNSBatchGovernor
-from praxis.callbacks.lightning.signal_handler import SignalHandlerCallback
-from praxis.callbacks.lightning.terminal import TerminalInterface
+from praxis.callbacks.compute_profiler import ComputeProfilerCallback
+from praxis.callbacks.governor import GNSBatchGovernor
+from praxis.callbacks.signal_handler import SignalHandlerCallback
+from praxis.callbacks.terminal import TerminalInterface
 from praxis.data.batch_schedule import BatchSchedule, plan_cycle
 from praxis.data.seq_probe import SequenceProbe
 from praxis.environments import EnvironmentFeatures
@@ -41,7 +42,7 @@ from tests.stubs import _Tty, build_memory_model, neural_memories
 # ------------------------------------------------------------------------------
 # governor
 # ------------------------------------------------------------------------------
-# GNS batch governor: tier control and Lightning wiring.
+# GNS batch governor: tier control and loop wiring.
 
 
 @pytest.fixture(autouse=True)
@@ -64,20 +65,12 @@ def test_terminal_reports_live_effective_batch():
     assert TerminalInterface._effective_batch(t, None) is None
 
 
-# ── Lightning wiring (simulated hooks) ───────────────────────────────────
+# ── loop wiring (simulated hooks) ───────────────────────────────────
 
 
 def _fake_trainer(factor=1):
     return SimpleNamespace(
-        accumulate_grad_batches=factor,
-        world_size=1,
-        global_step=0,
-        val_check_batch=None,
-        fit_loop=SimpleNamespace(
-            epoch_loop=SimpleNamespace(
-                batch_progress=SimpleNamespace(current=SimpleNamespace(ready=0))
-            )
-        ),
+        accumulate_grad_batches=factor, world_size=1, global_step=0, batch_count=0
     )
 
 
@@ -87,25 +80,24 @@ def _set_grads(module, value):
 
 
 def _run_cycle(gov, trainer, module, k, rows=None):
-    """Simulate one full accumulation cycle of k microbatches, mirroring
-    Lightning's ordering: batch_start -> backward -> (step + global_step bump)
-    -> batch_end with the within-epoch batch index.
+    """Simulate one full accumulation cycle of k microbatches, mirroring the
+    loop's ordering: batch_start -> backward -> (step + global_step bump)
+    -> batch_end with the fit-wide batch index.
 
     ``rows`` is the microbatch row count the data pipeline produced; the
     governor reads it from the batch rather than assuming the plan's value."""
     if rows is None:
         rows = plan_cycle(gov._rows, gov.row_ceiling).micro_rows
-    cur = trainer.fit_loop.epoch_loop.batch_progress.current
     batch = torch.zeros(rows, 8, dtype=torch.long)
     for i in range(k):
-        gov.on_train_batch_start(trainer, module, batch, cur.ready)
+        gov.on_train_batch_start(trainer, module, batch, trainer.batch_count)
         _set_grads(module, 0.01 * (i + 1))
         gov.on_after_backward(trainer, module)
-        cur.ready += 1
+        trainer.batch_count += 1
         if i == k - 1:
             gov.on_before_optimizer_step(trainer, module, None)
             trainer.global_step += 1
-        gov.on_train_batch_end(trainer, module, None, None, cur.ready - 1)
+        gov.on_train_batch_end(trainer, module, None, None, trainer.batch_count - 1)
 
 
 @pytest.mark.parametrize(
@@ -119,7 +111,7 @@ def _run_cycle(gov, trainer, module, k, rows=None):
     ],
     ids=["planned-rows", "stale-rows"],
 )
-def test_callback_undoes_lightning_loss_scaling(batch_size, rows, s_ema):
+def test_callback_undoes_the_loss_scaling(batch_size, rows, s_ema):
     """First-microbatch grads arrive scaled by 1/K; the estimator must see the
     unscaled squared norm (x K^2), paired at the observed row counts."""
     gov = GNSBatchGovernor(batch_size=batch_size, target_batch_size=512)
@@ -133,7 +125,7 @@ def test_callback_undoes_lightning_loss_scaling(batch_size, rows, s_ema):
     k = 2
     batch = torch.zeros(rows, 8, dtype=torch.long)
     gov.on_train_batch_start(trainer, module, batch, 0)
-    _set_grads(module, 0.6 / k)  # Lightning-scaled first microbatch
+    _set_grads(module, 0.6 / k)  # loss-scaled first microbatch
     gov.on_after_backward(trainer, module)
     gov.on_train_batch_start(trainer, module, batch, 1)
     gov.on_after_backward(trainer, module)  # second microbatch (count -> k)
@@ -148,9 +140,9 @@ def test_callback_undoes_lightning_loss_scaling(batch_size, rows, s_ema):
     assert state["s_ema"] == pytest.approx(s_ema, rel=1e-4)
 
 
-def test_up_move_defers_until_aligned_boundary():
-    """Lightning steps at ready % factor == 0, so a 2->4 move at ready=2 must
-    wait for ready=4 - otherwise the first new cycle is short and mis-scaled."""
+def test_up_move_commits_at_the_step_boundary():
+    """A decision taken at a step lands before the next cycle opens, so the
+    next cycle runs whole at the new factor."""
     gov = GNSBatchGovernor(batch_size=16, target_batch_size=512)
     trainer = _fake_trainer()
     module = nn.Linear(4, 4)
@@ -161,13 +153,9 @@ def test_up_move_defers_until_aligned_boundary():
         gov.estimator.update(small_sq=1000.0, big_sq=505.0, b_small=16, b_big=32)
     gov._steps = gov.decide_every - 1  # next step triggers a decision
 
-    _run_cycle(gov, trainer, module, k=2)  # decision fires at ready=2
+    _run_cycle(gov, trainer, module, k=2)  # decision fires at the step
     # (rows, measuring): 32 -> 64, which needs accum 4. Above the ceiling the
     # split is forced by memory, so the window stays a measuring one.
-    assert gov._pending == (64, True)
-    assert trainer.accumulate_grad_batches == 2  # deferred: 2 % 4 != 0
-
-    _run_cycle(gov, trainer, module, k=2)  # boundary at ready=4 commits
     assert trainer.accumulate_grad_batches == 4
     assert gov._rows == 64
     assert gov._pending is None
@@ -185,62 +173,6 @@ def test_irregular_cycle_is_not_measured():
     gov.on_after_backward(trainer, module)  # only 1 of K=2 microbatches
     gov.on_before_optimizer_step(trainer, module, None)
     assert gov.estimator._updates == 0
-
-
-def test_validation_fires_on_exact_step_cadence():
-    """Every batch end the governor repoints Lightning's batch-modulo check
-    at the raw batch where the next val_every optimizer-step boundary lands,
-    so validation fires at global_step multiples regardless of the factor."""
-    gov = GNSBatchGovernor(batch_size=16, target_batch_size=512, val_every=3)
-    trainer = _fake_trainer()
-    module = nn.Linear(4, 4)
-    gov.on_train_start(trainer, module)
-    assert trainer.val_check_batch == GNSBatchGovernor.VAL_PARKED
-
-    _run_cycle(gov, trainer, module, k=2)  # global_step 1
-    _run_cycle(gov, trainer, module, k=2)  # global_step 2
-    # Mid-interval the target already points at the boundary batch (step 3
-    # at factor 2 lands on raw batch 6) - strictly ahead, so no early fire.
-    assert trainer.val_check_batch == 6
-
-    _run_cycle(gov, trainer, module, k=2)  # global_step 3: boundary
-    # Target equals the just-finished batch count: (5+1) % 6 == 0 fires NOW.
-    assert trainer.val_check_batch == 6
-
-    # After the boundary, the target moves a whole interval ahead - even
-    # across a factor change (steps 4-6 at factor 4 end on raw batch 18).
-    trainer.accumulate_grad_batches = 4
-    _run_cycle(gov, trainer, module, k=4)  # global_step 4
-    assert trainer.val_check_batch == 18
-    _run_cycle(gov, trainer, module, k=4)  # global_step 5
-    assert trainer.val_check_batch == 18
-    _run_cycle(gov, trainer, module, k=4)  # global_step 6: boundary
-    assert trainer.val_check_batch == 18  # == batches done: fires
-
-
-def test_validation_target_recovers_after_resume_gap():
-    """Cadence anchors to absolute global_step multiples: resuming at an
-    arbitrary step targets the NEXT boundary, no state carried over."""
-    gov = GNSBatchGovernor(batch_size=16, target_batch_size=512, val_every=1000)
-    trainer = _fake_trainer(factor=2)
-    trainer.global_step = 6100  # resumed mid-interval
-    trainer.fit_loop.epoch_loop.batch_progress.current.ready = 42000
-    module = nn.Linear(4, 4)
-    gov.on_train_start(trainer, module)
-    _run_cycle(gov, trainer, module, k=2)  # global_step 6101
-    # 899 steps to the 7000 boundary, at factor 2 from 42002 batches done.
-    assert trainer.val_check_batch == 42002 + 899 * 2
-
-
-def test_validation_cadence_disabled_without_val_every():
-    gov = GNSBatchGovernor(batch_size=16, target_batch_size=512)
-    trainer = _fake_trainer()
-    trainer.val_check_batch = "untouched"
-    module = nn.Linear(4, 4)
-    gov.on_train_start(trainer, module)
-    for _ in range(3):
-        _run_cycle(gov, trainer, module, k=2)
-    assert trainer.val_check_batch == "untouched"
 
 
 def test_state_dict_roundtrip_restores_effective_rows():
@@ -330,7 +262,7 @@ def test_governor_can_descend_below_the_microbatch_ceiling():
         k = int(trainer.accumulate_grad_batches)
         _run_cycle(gov, trainer, module, k=k)
         if gov._pending is not None:
-            # Let the deferred move land on its aligned boundary.
+            # Let any pending move land.
             for _ in range(4):
                 if gov._pending is None:
                     break
@@ -422,9 +354,9 @@ def test_estimator_is_not_fed_by_unsplit_steps():
     assert gov._delivered_mean() == 4
 
 
-def test_measuring_change_goes_through_the_aligned_commit():
-    """Turning measuring on/off moves accum, so it must not bypass alignment -
-    an unaligned factor change produces a short, mis-scaled cycle."""
+def test_measuring_change_commits_after_a_step():
+    """Turning measuring on/off moves accum, so it commits only once a step
+    has closed the open cycle - never mid-cycle."""
     gov = GNSBatchGovernor(batch_size=64, target_batch_size=1024)
     trainer = _fake_trainer()
     module = nn.Linear(4, 4)
@@ -434,19 +366,18 @@ def test_measuring_change_goes_through_the_aligned_commit():
     gov._publish(trainer)
     assert trainer.accumulate_grad_batches == 2
 
-    # Pend a switch to exploiting (accum 2 -> 1) at an odd `ready`.
-    cur = trainer.fit_loop.epoch_loop.batch_progress.current
-    cur.ready = 3
+    # Pend a switch to exploiting (accum 2 -> 1); without a step, it waits.
     gov._pending = (8, False)
+    gov.on_train_batch_end(trainer, module, None, None, 2)
+    assert trainer.accumulate_grad_batches == 2
     gov._stepped = True
-    gov.on_train_batch_end(trainer, module, None, None, cur.ready - 1)
-    # accum 1 divides everything, so ready=3 IS aligned and it commits.
+    gov.on_train_batch_end(trainer, module, None, None, 3)
     assert trainer.accumulate_grad_batches == 1
     assert gov._measuring is False
 
 
 def test_schedule_agrees_with_the_governor_about_accum():
-    """The data pipeline and Lightning read the split minimum from the same
+    """The data pipeline and the trainer read the split minimum from the same
     place; if they disagreed the pipeline would build cycles of the wrong
     length for the factor the trainer steps on."""
     gov = GNSBatchGovernor(batch_size=64, target_batch_size=1024)
@@ -517,7 +448,7 @@ class FakeCompiled(nn.Module):
 
 
 class FakeModule:
-    """Stands in for the LightningModule wrapper around the model."""
+    """Stands in for the training module wrapped around the model."""
 
     def __init__(self, model):
         self.model = model
@@ -709,7 +640,7 @@ def test_stashes_where_the_dashboard_reads(wired):
 
 
 def test_dynamics_callback_drains_the_stash():
-    from praxis.callbacks.lightning.dynamics import DynamicsLoggerCallback
+    from praxis.callbacks.dynamics import DynamicsLoggerCallback
 
     model = Tiny()
     model._compute_metrics = {"compute_coverage": 0.5}
@@ -718,7 +649,7 @@ def test_dynamics_callback_drains_the_stash():
 
 
 def test_dynamics_drain_is_empty_without_the_profiler():
-    from praxis.callbacks.lightning.dynamics import DynamicsLoggerCallback
+    from praxis.callbacks.dynamics import DynamicsLoggerCallback
 
     assert DynamicsLoggerCallback._extract_compute_dynamics(None, Tiny()) == {}
 
@@ -744,7 +675,7 @@ def test_announces_once(capsys, wired):
 def test_profiler_callback_logger_never_raises(monkeypatch):
     """Its whole job is to report failures, so it must not become one - a
     closed stdout once turned optional telemetry into a fatal error."""
-    from praxis.callbacks.lightning.compute_profiler import _log_quietly
+    from praxis.callbacks.compute_profiler import _log_quietly
 
     closed = io.StringIO()
     closed.close()
@@ -1064,7 +995,7 @@ def test_cleanup_runs_before_the_fit_starts(monkeypatch):
 
     started = []
     monkeypatch.setattr(
-        "praxis.callbacks.lightning.signal_handler.threading.Thread",
+        "praxis.callbacks.signal_handler.threading.Thread",
         lambda *a, **k: SimpleNamespace(start=lambda: started.append(k.get("target"))),
     )
     cb._deferred_cleanup()  # must not raise
@@ -1107,7 +1038,7 @@ class _Dash:
         pass
 
 
-def _lightning_module(global_step):
+def _training_module(global_step):
     return SimpleNamespace(
         trainer=SimpleNamespace(accumulate_grad_batches=1, global_step=global_step)
     )
@@ -1144,25 +1075,25 @@ def test_begin_shutdown_stops_generation():
     """The hook bails before generating at all, so nothing downstream of it
     can emit either."""
     iface = _StubInterface()
-    iface._generate_text(_lightning_module(9999), batch_idx=0, interval=10)
+    iface._generate_text(_training_module(9999), batch_idx=0, interval=10)
     assert iface.captured, "sanity: normally it gets as far as the trigger check"
 
     iface.captured.clear()
     iface.begin_shutdown()
-    iface._generate_text(_lightning_module(9999), batch_idx=0, interval=10)
+    iface._generate_text(_training_module(9999), batch_idx=0, interval=10)
     assert iface.captured == []
 
 
 def test_validation_batches_keep_trained_interval():
     """batch_idx resets during validation; that must not re-enter warmup."""
     iface = _StubInterface()
-    iface._generate_text(_lightning_module(6127), batch_idx=0, interval=10)
+    iface._generate_text(_training_module(6127), batch_idx=0, interval=10)
     assert iface.captured == [iface.interval]  # past warmup; no 120s stall
 
 
 def test_fresh_run_still_warms_up():
     iface = _StubInterface()
-    iface._generate_text(_lightning_module(0), batch_idx=0, interval=10)
+    iface._generate_text(_training_module(0), batch_idx=0, interval=10)
     assert iface.captured[0] > iface.interval  # step 0 starts at the slow end
 
 
@@ -1187,7 +1118,7 @@ def test_signal_cleanup_flags_the_interface_before_nulling(monkeypatch):
     cb = SignalHandlerCallback()
     cb.terminal_interface = _Iface()
     monkeypatch.setattr(
-        "praxis.callbacks.lightning.signal_handler.threading.Thread",
+        "praxis.callbacks.signal_handler.threading.Thread",
         lambda *a, **k: SimpleNamespace(start=lambda: None),
     )
     cb._deferred_cleanup()
@@ -1279,7 +1210,7 @@ def test_the_schedule_reports_early_and_ramps_up():
     """A guard on the constants, not the code: the cards have to arrive early
     enough that their absence is not mistaken for a missing feature, and the
     window ramps so the first one is short."""
-    from praxis.callbacks.lightning.seq_probe import SequenceProbeCallback as cb
+    from praxis.callbacks.seq_probe import SequenceProbeCallback as cb
 
     assert cb.first_report_step() <= 64, cb.first_report_step()
     assert cb.first_mix_step() <= 320, cb.first_mix_step()
@@ -1294,7 +1225,7 @@ def test_advertised_arrival_matches_actual_arrival(seq_probe_reset):
     the probe's loss level - it produces no delta to regress - so an estimate
     that forgets it is off by a whole window, which is how a working feature
     gets reported as broken."""
-    from praxis.callbacks.lightning.seq_probe import SequenceProbeCallback
+    from praxis.callbacks.seq_probe import SequenceProbeCallback
 
     class Inner(torch.nn.Module):
         def __init__(self):
@@ -1332,7 +1263,7 @@ def test_advertised_arrival_matches_actual_arrival(seq_probe_reset):
 def test_dynamics_extractor_surfaces_the_card_keys(seq_probe_reset):
     """The seq_mix card pattern-matches ^seq_prob_x\\d+$ off the dynamics
     payload, so the extractor is the contract that matters."""
-    from praxis.callbacks.lightning.dynamics import DynamicsLoggerCallback
+    from praxis.callbacks.dynamics import DynamicsLoggerCallback
 
     extract = DynamicsLoggerCallback._extract_seq_curriculum_dynamics
     assert extract(object()) == {}  # disarmed: no keys, no card
@@ -1345,7 +1276,7 @@ def test_dynamics_extractor_surfaces_the_card_keys(seq_probe_reset):
 
 def test_callback_disarms_loudly_without_validation_data(capsys, seq_probe_reset):
     """A silently inert controller looks exactly like a missing card."""
-    from praxis.callbacks.lightning.seq_probe import SequenceProbeCallback
+    from praxis.callbacks.seq_probe import SequenceProbeCallback
 
     cb = SequenceProbeCallback(block_size=64, sequence_multiplier_tiers=TIERS)
     trainer = SimpleNamespace(datamodule=SimpleNamespace(val_datasets=False))
@@ -1394,7 +1325,7 @@ def stub_compile(monkeypatch):
 
 
 def test_queue_callback_warms_the_backend(feature_on, stub_compile):
-    from praxis.callbacks.lightning.generation_queue import GenerationQueueCallback
+    from praxis.callbacks.generation_queue import GenerationQueueCallback
 
     class FakeGenerator:
         def __init__(self, backend):
@@ -1407,7 +1338,7 @@ def test_queue_callback_warms_the_backend(feature_on, stub_compile):
 
 
 def test_queue_callback_tolerates_a_backend_without_warmup():
-    from praxis.callbacks.lightning.generation_queue import GenerationQueueCallback
+    from praxis.callbacks.generation_queue import GenerationQueueCallback
 
     class Bare:
         backend = object()
@@ -1503,7 +1434,7 @@ def test_dumps_stacks_when_a_step_overruns(tmp_path):
 
 
 def test_priority_dump_lands_without_the_training_thread(tmp_path):
-    """The case that matters: the step never ends, so no Lightning hook runs
+    """The case that matters: the step never ends, so no training hook runs
     again. The watch thread has to notice and dump the MAIN thread by itself -
     faulthandler alone caps at 100 threads and drops main off the end."""
     wd = StallWatchdogCallback(run_dir=tmp_path, timeout_s=0.2)
@@ -1585,7 +1516,7 @@ def test_a_stuck_validation_batch_still_dumps(tmp_path):
 def live_drain(request):
     """(callback, channel, policy, submit) for each live reward channel; the
     channels are process-global, so each is drained first."""
-    from praxis.callbacks.lightning import EngagementLiveRewardCallback
+    from praxis.callbacks import EngagementLiveRewardCallback
     from praxis.policies.engagement_channel import LIVE_ENGAGEMENT, LIVE_JOKES
 
     def build(period=1):
@@ -1650,7 +1581,7 @@ def test_rlct_probe_unpacks_the_whole_batch_and_forwards_block_ids():
     block_ids must survive sub-batching too, or the probe measures a model
     whose packed documents can read each other while the real step's cannot.
     """
-    from praxis.callbacks.lightning.rlct import RLCTLandscapeCallback
+    from praxis.callbacks.rlct import RLCTLandscapeCallback
 
     config = PraxisConfig(
         depth=2,
@@ -1695,9 +1626,9 @@ def test_rlct_probe_unpacks_the_whole_batch_and_forwards_block_ids():
 
 
 def test_metrics_logger_drops_stale_val_metrics(tmp_path):
-    """An eval that scored nothing logs nothing, so Lightning still holds the
+    """An eval that scored nothing logs nothing, so the trainer still holds the
     previous eval's val_* values. Writing them again would invent a point."""
-    from praxis.callbacks.lightning.metrics import MetricsLoggerCallback
+    from praxis.callbacks.metrics import MetricsLoggerCallback
 
     callback = MetricsLoggerCallback(str(tmp_path))
     written = []

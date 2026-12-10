@@ -1,15 +1,13 @@
-"""Lightning callback to integrate with MetricsLogger."""
+"""Callback to integrate with MetricsLogger."""
 
-from lightning.pytorch.callbacks import Callback
-
+from praxis.callbacks.base import Callback
 from praxis.logging.metrics_logger import MetricsLogger
 
 
 class MetricsLoggerCallback(Callback):
-    """PyTorch Lightning callback that logs metrics to MetricsLogger.
+    """Writes the trainer's ``callback_metrics`` to MetricsLogger.
 
-    This callback automatically extracts metrics from Lightning's logging
-    and writes them to the MetricsLogger for web visualization.
+    Every logged metric reaches ``metrics.db``, which the web charts read.
 
     Args:
         run_dir: Directory for the current run (e.g., "build/runs/83492c812")
@@ -27,7 +25,7 @@ class MetricsLoggerCallback(Callback):
     def on_train_batch_end(self, trainer, pl_module, outputs, batch, batch_idx):
         """Log training metrics after each training batch.
 
-        Skips val_* keys: Lightning retains validation metrics in
+        Skips val_* keys: the trainer retains validation metrics in
         callback_metrics after validation ends, so logging them here would
         re-write the last val value on every training step, bloating the DB
         and flattening the validation chart.

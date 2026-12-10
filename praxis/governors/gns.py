@@ -26,8 +26,8 @@ EMAs - the estimator the paper recommends - and only report a noise scale
 once both EMAs are warm and positive.
 
 All constants are fixed and model-agnostic (no per-experiment tuning; see
-``feedback_no_hyperparameter_tuning``). The Lightning wiring lives in
-``praxis/callbacks/lightning/governor.py``.
+``feedback_no_hyperparameter_tuning``). The training-loop wiring lives in
+``praxis/callbacks/governor.py``.
 """
 
 import math

@@ -514,7 +514,7 @@ def test_frequency_search_keeps_or_withdraws_exactly(integration, default_tokeni
     model.eval()
     before = [p.detach().clone() for p in params]
     search = FrequencySearch("dissonance", seed=3)
-    with torch.inference_mode():  # where Lightning runs validation hooks
+    with torch.inference_mode():  # where the trainer runs validation hooks
         from staging_odtrta.callback import pack_probe
 
         text_batch, _ = pack_probe(session, 2, torch.device("cpu"))  # any validation-shaped batch

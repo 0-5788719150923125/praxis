@@ -1,10 +1,10 @@
 """One --precision flag, three knobs kept in agreement.
 
-The failure this pins down is drift: the model built in one dtype, Lightning
-stepping in another, and the matmul policy set from a third place. Every
+The failure this pins down is drift: the model built in one dtype, the training
+step run in another, and the matmul policy set from a third place. Every
 consumer resolves the same profile from the same registry, so what is asserted
-here is that the flag reaches all three - model dtype, Lightning precision
-string, float32 matmul policy - and that a level the hardware cannot honor is
+here is that the flag reaches all three - model dtype, step mode, float32
+matmul policy - and that a level the hardware cannot honor is
 downgraded to something that runs rather than exploding mid-step.
 """
 
@@ -27,7 +27,7 @@ def _cfg(**overrides):
     return RunConfig(**base)
 
 
-def test_flag_reaches_the_lightning_trainer():
+def test_flag_reaches_the_trainer():
     """The end of the wire: --precision bf16 becomes Trainer(precision=...)."""
     from types import SimpleNamespace
 
@@ -36,7 +36,8 @@ def test_flag_reaches_the_lightning_trainer():
     cfg = _cfg(precision="bf16", val_every=8)
     bundle = SimpleNamespace(hparams={"batch_size": 1, "target_batch_size": 1})
     params = _build_trainer_params(cfg, bundle, callbacks=[], logger=None)
-    assert params["precision"] == "bf16-true"
+    assert params["precision"].name == "bfloat16"
+    assert params["val_every"] == 8
 
     cfg = _cfg(precision="float64", val_every=8)
-    assert _build_trainer_params(cfg, bundle, [], None)["precision"] == "64-true"
+    assert _build_trainer_params(cfg, bundle, [], None)["precision"].name == "float64"

@@ -1,4 +1,4 @@
-"""Lightning callback that records a CUDA memory snapshot for a step window.
+"""Callback that records a CUDA memory snapshot for a step window.
 
 Wraps ``torch.cuda.memory._record_memory_history`` / ``_dump_snapshot`` so a run
 can capture every allocation (with call stacks) over a window of training steps,
@@ -12,7 +12,8 @@ allocation traffic.
 import os
 
 import torch
-from lightning.pytorch.callbacks import Callback
+
+from praxis.callbacks.base import Callback
 
 
 class MemoryProfilerCallback(Callback):

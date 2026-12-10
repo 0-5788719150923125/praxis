@@ -617,10 +617,10 @@ class PraxisForCausalLM(PraxisModel, CausalObjectiveMixin, GenerationMixin):
                     input_ids, attention_mask
                 )
 
-        # Diffusion corruption happens HERE, not in the collator. Lightning
-        # builds batch N+1 before the hooks for batch N run, so a level sampled
-        # upstream would be logged against the wrong step and every schedule
-        # chart would be off by one. `labels` stays clean; `input_ids` becomes
+        # Diffusion corruption happens HERE, not in the collator. A dataloader
+        # worker can build batch N+1 before the hooks for batch N run, so a
+        # level sampled upstream would be logged against the wrong step and
+        # every schedule chart would be off by one. `labels` stays clean; `input_ids` becomes
         # the corrupted view the denoiser actually sees, and everything
         # downstream that reads input_ids should see that view.
         #

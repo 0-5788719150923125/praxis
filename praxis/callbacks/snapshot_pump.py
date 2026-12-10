@@ -2,7 +2,7 @@
 
 import logging
 
-from lightning.pytorch.callbacks import Callback
+from praxis.callbacks.base import Callback
 
 _log = logging.getLogger("praxis.web")
 

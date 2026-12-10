@@ -1,10 +1,10 @@
 """One --precision flag, three knobs kept in agreement.
 
-The failure this pins down is drift: the model built in one dtype, Lightning
-stepping in another, and the matmul policy set from a third place. Every
+The failure this pins down is drift: the model built in one dtype, the training
+step run in another, and the matmul policy set from a third place. Every
 consumer resolves the same profile from the same registry, so what is asserted
-here is that the flag reaches all three - model dtype, Lightning precision
-string, float32 matmul policy - and that a level the hardware cannot honor is
+here is that the flag reaches all three - model dtype, step mode, float32
+matmul policy - and that a level the hardware cannot honor is
 downgraded to something that runs rather than exploding mid-step.
 """
 
@@ -42,7 +42,7 @@ def test_default_matches_the_status_quo():
     fp32 gradients, TF32 matmul kernels."""
     profile = resolve_precision(None, "cpu", verbose=False)
     assert profile.name == DEFAULT_PRECISION == "float32"
-    assert profile.lightning == "32-true"
+    assert profile.autocast_dtype is None
     assert profile.matmul == "high"
     assert profile.torch_dtype is None  # nothing is cast; fp32 is torch's own
     assert _cfg().precision_profile.name == "float32"

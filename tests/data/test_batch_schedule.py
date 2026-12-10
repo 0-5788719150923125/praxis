@@ -33,9 +33,9 @@ def test_plan_is_exact_and_respects_the_estimator_minimum():
 
 
 def test_accum_ignores_the_sequence_multiplier():
-    """Lightning steps at ready % accum == 0. An accum that moved with the
-    curriculum's dice would land mid-cycle, so it must be a function of the
-    governed rows and the ceiling alone."""
+    """The trainer fixes a cycle's length when it opens. An accum that moved
+    with the curriculum's dice would disagree mid-cycle, so it must be a
+    function of the governed rows and the ceiling alone."""
     base = plan_cycle(256, 64).accum
     for m in (1, 2, 4, 8):
         assert plan_cycle(256, 64, m).accum == base
@@ -54,7 +54,7 @@ def test_multiplier_holds_attention_cost_constant():
 
 
 def test_schedule_holds_the_multiplier_across_a_cycle():
-    """Lightning divides every microbatch loss by accum uniformly, which only
+    """The trainer divides every microbatch loss by accum uniformly, which only
     averages correctly when the microbatches are the same size - so the
     multiplier is rolled once per cycle, not once per microbatch."""
     # Force the 2x tier every roll so the assertion exercises a real change.
@@ -181,11 +181,9 @@ def test_positional_capacity_still_covers_every_drawn_length():
 
 # ---------------------------------------------------- the fetcher's lead
 #
-# Lightning pre-fetches one batch whenever the loader has no length, which an
-# infinite streaming dataset never does, and refills the moment it hands one
-# over. So the pipeline builds microbatch N+1 before the hooks for microbatch N
-# run, and anything reading the shared plan at consumption time is a step ahead
-# unless the plan is explicitly walked forward with the trainer.
+# A dataloader worker can build microbatch N+1 before the hooks for microbatch
+# N run, and anything reading the shared plan at consumption time is then a
+# step ahead unless the plan is explicitly walked forward with the trainer.
 
 
 def test_current_plan_follows_the_trained_batch_not_the_built_one():
@@ -216,7 +214,7 @@ def test_retarget_keeps_production_in_phase_with_the_trainer():
     in flight belong to the trainer's NEXT cycle, so the fresh cycle owes them;
     ignoring them shifted the phase by one for the rest of the run, and every
     later step then straddled two cycles - two multipliers, two row counts,
-    inside one step Lightning scales by a single 1/accum."""
+    inside one step the trainer scales by a single 1/accum."""
     BatchSchedule.enable(row_ceiling=64, effective_rows=256, tiers=())
     accum = BatchSchedule.accum()
     assert accum == 4

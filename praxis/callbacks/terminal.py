@@ -4,8 +4,7 @@ import random
 import time
 from datetime import datetime, timedelta
 
-from lightning.pytorch.callbacks import Callback
-
+from praxis.callbacks.base import Callback
 from praxis.inference.context_blocks import ContextStreams
 from praxis.inference.streaming import (
     StreamingContext,
@@ -172,7 +171,7 @@ class TerminalInterface(Callback):
         self.max_length = self.terminal_output_length
 
         # Always initialize LiveMetrics for web streaming (works with or without dashboard)
-        from praxis.interface.state.live_metrics import LiveMetrics
+        from praxis.metrics.live import LiveMetrics
 
         self.live_metrics = LiveMetrics()
         self.live_metrics.state.update_seed(self.seed)
@@ -331,9 +330,8 @@ class TerminalInterface(Callback):
             remote_layers = max(remote_layers, _pool.get("experts_alive", 0))
 
         data = {
-            # The global optimizer step - Lightning restores it from the
-            # checkpoint, unlike batch_idx // accum, which is per-epoch and
-            # reported 0 after every resume.
+            # The global optimizer step, which a resume restores from the
+            # checkpoint.
             "step": int(trainer.global_step),
             "local_layers": int(local_layers),
             "remote_layers": int(remote_layers),
@@ -361,7 +359,6 @@ class TerminalInterface(Callback):
             logger=True,
             batch_size=batch_size,
             prog_bar=True,
-            sync_dist=True,
         )
 
         if self.dashboard and hasattr(self.dashboard, "update_batch"):

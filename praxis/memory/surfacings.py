@@ -1133,7 +1133,7 @@ class MemoryDepthBank(MemoryBase):
         writes state.
 
         Training-only, deliberately. Generation runs INSIDE the training loop
-        (praxis/callbacks/lightning/generation_queue.py drains the queue from
+        (praxis/callbacks/generation_queue.py drains the queue from
         on_train_batch_end, and the decode backend flips the model to eval), at
         whatever depth the KL early exit picks - so an ungated counter would let
         a decode overwrite the training forward's occupancy and the river would

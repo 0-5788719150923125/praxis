@@ -14,10 +14,12 @@ from threading import Lock, RLock, Thread, current_thread
 
 import blessed
 
+from praxis.metrics.live import MetricsState
+
 from .io import DashboardOutput, DashboardStreamHandler, LogCapture
 from .rendering import ChartRenderer, FrameBuilder, PanelRenderer, TextUtils
 from .rendering.differential import TerminalDifferentialRenderer
-from .state import ActivityMonitor, DashboardRegistry, MetricsState
+from .state import ActivityMonitor, DashboardRegistry
 from .terminal import TerminalStateManager, managed_terminal
 from .visualization import ForestFireAutomata
 
@@ -348,7 +350,7 @@ class TerminalDashboard:
 
             # Also push to LiveMetrics for web streaming
             try:
-                from .state.live_metrics import LiveMetrics
+                from praxis.metrics.live import LiveMetrics
 
                 lm = LiveMetrics()
                 for line in new_lines:

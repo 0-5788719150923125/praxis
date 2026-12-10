@@ -1,4 +1,4 @@
-"""Lightning callback: the RLCT loss-landscape probe.
+"""Callback: the RLCT loss-landscape probe.
 
 Every ``period`` optimizer steps this perturbs the live weights through a fixed
 2D slice and samples the loss (the terrain), plus a best-effort SGLD estimate of
@@ -22,8 +22,8 @@ optimizer's view of the model untouched.
 import time
 
 import torch
-from lightning.pytorch.callbacks import Callback
 
+from praxis.callbacks.base import Callback
 from praxis.metrics.rlct import (
     RLCT_DEFAULTS,
     compute_param_field,

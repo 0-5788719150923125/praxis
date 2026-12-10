@@ -5,7 +5,7 @@
 > and [temperament_bias_variance.md](temperament_bias_variance.md).
 
 Three terrain cards on the Dynamics tab, one `rlct` group, all fed by
-`RLCTLandscapeCallback` (`praxis/callbacks/lightning/rlct.py`) which probes every
+`RLCTLandscapeCallback` (`praxis/callbacks/rlct.py`) which probes every
 `period` steps on the TRAINING thread (never a snapshot recipe - SGLD needs a
 grad-bearing forward that would race the eval-mode guard), stashes onto the
 uncompiled model (`_orig_mod`), and is drained by `DynamicsLoggerCallback` (scalars)

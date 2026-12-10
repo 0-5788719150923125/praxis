@@ -90,7 +90,7 @@ like `mix_harmonic` said a mixture was happening and nothing about what was in
 it. Second - and worse - `ffn_type: peer_split` bound a feedforward to a fixed
 activation, so a run whose experts gated through a servant/swish split reported
 `activation: servant` on the dashboard's Arguments card. That card serializes the
-launch namespace (`praxis/web/spec_data.py`), so anything decided after argument
+launch namespace (`praxis/data/run_spec.py`), so anything decided after argument
 parsing is invisible to it by construction.
 
 So `--activation-type` now carries every activation choice, and it is always a

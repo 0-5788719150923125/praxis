@@ -95,7 +95,7 @@ class TestJokePolicy:
     def test_live_approval_channel_drains_into_joke_policy(self):
         import types
 
-        from praxis.callbacks.lightning import EngagementLiveRewardCallback
+        from praxis.callbacks import EngagementLiveRewardCallback
         from praxis.policies import JokePolicy
         from praxis.policies.engagement_channel import LIVE_JOKES
 

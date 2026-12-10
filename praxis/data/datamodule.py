@@ -1,9 +1,8 @@
-"""PyTorch Lightning DataModule for Praxis."""
+"""The training and validation data streams for a run."""
 
 import multiprocessing as mp
 from typing import Any, Dict, List, Optional
 
-from lightning.pytorch.core.datamodule import LightningDataModule
 from torch.utils.data import DataLoader
 from transformers import PreTrainedTokenizer
 
@@ -11,8 +10,8 @@ from praxis.data.datasets import WeightedIterableDataset
 from praxis.data.interruptible import DataLoaderManager, InterruptibleDataLoader
 
 
-class PraxisDataModule(LightningDataModule):
-    """Lightning DataModule for managing train and validation datasets."""
+class PraxisDataModule:
+    """Builds the train and validation loaders, and checkpoints dataset positions."""
 
     def __init__(
         self,
@@ -29,7 +28,6 @@ class PraxisDataModule(LightningDataModule):
         strict_chat_validation: bool = False,  # Set to True to halt on validation failures
         weighting_mode: str = "novelty",
     ):
-        super().__init__()
         self.rl_type = rl_type
         self.run_dir = run_dir
         self.data_metrics_log_interval = data_metrics_log_interval
@@ -173,12 +171,3 @@ class PraxisDataModule(LightningDataModule):
                 and callable(sampler.load_state_dict)
             ):
                 sampler.load_state_dict(s_state)
-
-    def on_save_checkpoint(self, checkpoint: Dict[str, Any]) -> None:
-        """Lightning hook to save DataModule state to checkpoint."""
-        checkpoint["datamodule_state"] = self.state_dict()
-
-    def on_load_checkpoint(self, checkpoint: Dict[str, Any]) -> None:
-        """Lightning hook to load DataModule state from checkpoint."""
-        if "datamodule_state" in checkpoint:
-            self.load_state_dict(checkpoint["datamodule_state"])

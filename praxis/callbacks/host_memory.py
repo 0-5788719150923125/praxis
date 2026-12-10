@@ -1,4 +1,4 @@
-"""Lightning callback that logs host-RAM growth to a file to localize leaks.
+"""Callback that logs host-RAM growth to a file to localize leaks.
 
 Born from the calm-d-1 crashes: the process grew ~2-3GB/h of anonymous memory
 until RAM and all 36GB of swap were exhausted and the kernel OOM killer fired.
@@ -23,7 +23,7 @@ import os
 import time
 from collections import deque
 
-from lightning.pytorch.callbacks import Callback
+from praxis.callbacks.base import Callback
 
 SAMPLE_EVERY_S = 60
 

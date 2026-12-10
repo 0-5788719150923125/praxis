@@ -1,4 +1,4 @@
-"""Spec payload (praxis/web/spec_data.py): rendering the model repr must not
+"""Spec payload (praxis/data/run_spec.py): rendering the model repr must not
 swap the process-global ``sys.stdout``.
 
 A ``redirect_stdout`` on the API thread redirects every other thread for the
@@ -11,7 +11,7 @@ import sys
 
 def test_capture_model_architecture_leaves_stdout_alone():
     """The spec payload must render the model without touching the global."""
-    from praxis.web.spec_data import _capture_model_architecture
+    from praxis.data.run_spec import _capture_model_architecture
 
     class FakeModel:
         def __repr__(self):

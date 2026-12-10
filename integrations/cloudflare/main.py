@@ -795,7 +795,7 @@ def publish(app: Any, out_dir: str, project: str, subdomain: Optional[str]) -> b
     (infrastructure is already provisioned at bootstrap)."""
     live = None
     try:
-        from praxis.interface.state.live_metrics import LiveMetrics
+        from praxis.metrics.live import LiveMetrics
 
         live = LiveMetrics().snapshot()
     except Exception:
@@ -810,7 +810,7 @@ def _training_started() -> bool:
     publish until after torch.compile / warmup, so the debut snapshot carries
     real curves instead of an empty pre-compile dashboard."""
     try:
-        from praxis.interface.state.live_metrics import LiveMetrics
+        from praxis.metrics.live import LiveMetrics
 
         snap = LiveMetrics().snapshot()
         return (snap.get("step") or 0) > 0
