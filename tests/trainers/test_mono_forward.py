@@ -1,9 +1,10 @@
 """Mono-Forward on the shared training loop (praxis/trainers/mono_forward).
 
-What has to hold: no gradient crosses a layer boundary, a layer visited more
-than once adds every visit to one update, the loop drives it like any module
-(loss falls, checkpoints resume, two processes match one accumulating both),
-and decoding runs the route it trains.
+What has to hold: no gradient crosses a layer boundary; each layer steps its
+own optimizer right after its own backward, before the next layer runs (after
+its last visit, under recurrent depth, with every visit in that update); the
+loop drives it like any module (loss falls, checkpoints resume, two processes
+match one accumulating both); and decoding runs the route it trains.
 """
 
 import os
@@ -19,6 +20,7 @@ from praxis.trainers.mono_forward import (
     attach_layer_projections,
     inference_model,
 )
+from praxis.trainers.mono_forward.optimizer import build_layerwise
 from praxis.trainers.trainer import Trainer
 from tests.trainers.test_strategy import _spawn
 
@@ -43,8 +45,11 @@ def _module(depth=2, num_layers=2, lr=0.05, seed=0):
     torch.manual_seed(seed)
     model = PraxisForCausalLM(_config(depth, num_layers))
     attach_layer_projections(model)
-    optimizer = torch.optim.SGD(model.parameters(), lr=lr)
-    scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, lambda _: 1.0)
+    optimizer, scheduler = build_layerwise(
+        model,
+        lambda module: torch.optim.Adam(module.parameters(), lr=lr * 0.1),
+        lambda opt: torch.optim.lr_scheduler.LambdaLR(opt, lambda _: 1.0),
+    )
     return MonoForwardTrainer(model, optimizer, scheduler, {"no_compile": True})
 
 
@@ -129,10 +134,45 @@ def test_each_layer_trains_on_its_own_visits_alone(depth):
     module.on_train_start()
     module.eval()  # no dropout, so both passes see the same function
     ids = _ids(0)
+    expected = _local_grads(module, ids)  # before any layer steps
     module.training_step({"input_ids": ids}, 0)
-    expected = _local_grads(module, ids)
     for p, g in expected.items():
         torch.testing.assert_close(p.grad, g)
+
+
+@pytest.mark.parametrize(
+    "depth, order",
+    [
+        (2, ["visit 0", "step 0", "visit 1", "step 1"]),
+        (4, ["visit 0", "visit 1", "visit 0", "step 0", "visit 1", "step 1"]),
+    ],
+    ids=["flat", "recurrent"],
+)
+def test_each_layer_steps_its_own_optimizer_before_the_next_layer_runs(depth, order):
+    module = _module(depth=depth)
+    module.trainer = _trainer(1)
+    module.on_train_start()
+    assert len(module.optimizer.layers) == module.num_layers
+    events = []
+    for i, layer in enumerate(module.model.decoder.locals):
+        layer.register_forward_pre_hook(lambda *_, i=i: events.append(f"visit {i}"))
+        opt = module.optimizer.layers[i]
+        opt.step = (lambda step, i: lambda *a: (events.append(f"step {i}"), step(*a)))(
+            opt.step, i
+        )
+    module.training_step({"input_ids": _ids(0)}, 0)
+    assert events == order
+
+
+def test_accumulating_microbatches_defer_every_layer_step():
+    module = _module()
+    trainer = _trainer(1, accumulate=2)
+    module.trainer = trainer
+    module.on_train_start()
+    before = [p.detach().clone() for p in module.parameters()]
+    trainer.stepping = False
+    module.training_step({"input_ids": _ids(0)}, 0)
+    assert all(torch.equal(a, b) for a, b in zip(before, module.parameters()))
 
 
 def test_loss_falls_and_a_checkpoint_resumes_to_the_same_weights(tmp_path):

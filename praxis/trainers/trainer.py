@@ -130,6 +130,7 @@ class Trainer:
         self.datamodule = None
         self.optimizers: List[Any] = []
         self._accum = 1
+        self.stepping = True
         self.lr_schedulers: List[Any] = []
         self.scaler = None
         self._train_loader = None
@@ -405,6 +406,8 @@ class Trainer:
                 self._accum = accum
                 optimizer.zero_grad(set_to_none=True)
             stepping = micro + 1 >= accum
+            # Read by a module that steps parts of itself inside the step.
+            self.stepping = stepping
 
             sync = (
                 contextlib.nullcontext()
@@ -450,9 +453,14 @@ class Trainer:
             scaled = self.scaler.scale(scaled)
         scaled.backward()
 
+    def sync_gradients(self, params) -> None:
+        """Average these gradients across processes. A ``backward_in_step``
+        module calls this before stepping any optimizer of its own; the loop
+        does not sync such a module, and DDP does not wrap it."""
+        self.strategy.sync_gradients(params)
+
     def _optimizer_step(self, optimizer, scheduler) -> None:
         """Unscale (fp16), hooks, clip, step: callbacks see unclipped gradients."""
-        self.strategy.sync_gradients(self.module)
         if self.scaler is not None:
             self.scaler.unscale_(optimizer)
         self._call("on_before_optimizer_step", optimizer)

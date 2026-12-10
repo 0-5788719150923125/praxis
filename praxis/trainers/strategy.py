@@ -152,9 +152,13 @@ class SingleDeviceStrategy:
         """Context for a microbatch whose gradients are not stepped yet."""
         return contextlib.nullcontext()
 
-    def sync_gradients(self, module) -> None:
-        """Average gradients across processes, for a module that runs its own
-        backward inside the step (``backward_in_step``)."""
+    def sync_gradients(self, params) -> None:
+        """Average these parameters' gradients across processes, for a module
+        that runs its own backward inside the step (``backward_in_step``)."""
+
+    def broadcast_object(self, obj: Any) -> Any:
+        """Global rank 0's ``obj``, on every process."""
+        return obj
 
     def agree_to_stop(self, should_stop: bool, stop_signal: Optional[int]):
         return should_stop, stop_signal
@@ -267,8 +271,8 @@ class DistributedStrategy:
             )
         module = module.to(self.device)
         if getattr(module, "backward_in_step", False):
-            # The step runs its own backward passes, which DDP's reducer cannot
-            # follow; sync_gradients averages before each optimizer step instead.
+            # The step runs its own backward passes and steps, which DDP's
+            # reducer cannot follow; the module syncs through sync_gradients.
             for tensor in list(module.parameters()) + list(module.buffers()):
                 dist.broadcast(tensor.data, src=0)
         else:
@@ -301,12 +305,17 @@ class DistributedStrategy:
             return contextlib.nullcontext()
         return self._ddp.no_sync()
 
-    def sync_gradients(self, module) -> None:
-        if self._ddp is not None:
-            return
+    def broadcast_object(self, obj: Any) -> Any:
         import torch.distributed as dist
 
-        params = [p for p in module.parameters() if p.requires_grad]
+        box = [obj]
+        dist.broadcast_object_list(box, src=0)
+        return box[0]
+
+    def sync_gradients(self, params) -> None:
+        import torch.distributed as dist
+
+        params = [p for p in params if p.requires_grad]
         # A parameter some rank left out of its step still has to join the
         # reduction on every rank, or the collectives disagree on sizes.
         has_grad = torch.tensor(

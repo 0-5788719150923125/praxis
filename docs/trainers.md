@@ -20,6 +20,7 @@ Source: [praxis/trainers/backpropagation.py:30](../praxis/trainers/backpropagati
 ## `mono_forward`
 
 Mono-Forward: every layer trains against its own projection matrix on the next-token
-objective, its input detached, so no gradient crosses a layer boundary. Each local loss
-is backpropagated as soon as it is computed, which keeps activation memory constant in
-depth. Runs on the shared training loop, with every callback and DDP.
+objective, its input detached, so no gradient crosses a layer boundary. Each layer owns
+an optimizer and updates the moment its loss is backpropagated, before its output goes
+to the next layer; activation memory is constant in depth. Runs on the shared training
+loop, with every callback and DDP.

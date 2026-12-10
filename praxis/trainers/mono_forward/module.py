@@ -1,12 +1,13 @@
 """Mono-Forward as a training module for the shared training loop.
 
 Each ``LocalLayer`` trains against its own projection matrix ``M_i``
-(arXiv:2501.09238, section 3.1) on the same next-token objective as the
-backprop path. A layer's input is detached, so no gradient crosses a layer
-boundary; each visit's local loss is backpropagated as soon as it is computed,
-which keeps activation memory constant in depth. The loop then steps one
-optimizer over every layer and projection, so a layer visited several times
-(recurrent depth) adds every visit's gradient to a single update.
+(arXiv:2501.09238) on the same next-token objective as the backprop path. A
+layer's input is detached, so no gradient crosses a layer boundary. Each layer
+owns its optimizer and schedule (``optimizer.py``) and updates the moment its
+loss is backpropagated, before its output goes on to the next layer (section
+5.1), so no layer waits on any layer downstream of it. A layer visited more
+than once in a batch (recurrent depth) updates after its last visit, with every
+visit's gradient in that update. Activation memory is constant in depth.
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ import torch.nn.functional as F
 from praxis.losses.layer_wise import compute_layer_wise_loss
 from praxis.metrics import compute_softmax_collapse
 from praxis.trainers.backpropagation import BackpropagationTrainer
+from praxis.trainers.mono_forward.optimizer import LayerwiseOptimizer
 from praxis.trainers.mono_forward.projection import ProjectionMatrix
 from praxis.utils import create_block_ids
 
@@ -103,10 +105,13 @@ class MonoForwardTrainer(BackpropagationTrainer):
     # The step backpropagates each local loss itself, through Trainer.backward.
     backward_in_step = True
 
-    def __init__(self, model, *args, **kwargs):
-        if not hasattr(model, "layer_projections"):
-            attach_layer_projections(model)
-        super().__init__(model, *args, **kwargs)
+    def __init__(self, model, optimizer, *args, **kwargs):
+        if not isinstance(optimizer, LayerwiseOptimizer):
+            raise TypeError(
+                "mono_forward needs a LayerwiseOptimizer (one optimizer per layer); "
+                "build it with praxis.trainers.mono_forward.optimizer.build_layerwise."
+            )
+        super().__init__(model, optimizer, *args, **kwargs)
         self.num_layers = len(model.decoder.locals)
         self.route = [i % self.num_layers for i in range(model.config.depth)]
 
@@ -170,6 +175,33 @@ class MonoForwardTrainer(BackpropagationTrainer):
 
     # ── training ───────────────────────────────────────────────────────────
 
+    def on_train_start(self):
+        super().on_train_start()
+        if self.trainer.scaler is not None:
+            raise RuntimeError(
+                "mono_forward steps every layer on its own, which fp16 loss "
+                "scaling does not support; use a bf16 or fp32 precision."
+            )
+
+    def _depth(self) -> int:
+        """This batch's route length: a halting strategy may sample it, and
+        every process has to walk the same route to sync the same layers."""
+        halting = getattr(self.model.decoder, "halting", None)
+        if halting is None:
+            return len(self.route)
+        return self.trainer.strategy.broadcast_object(halting.get_depth())
+
+    def _step_layer(self, index: int) -> None:
+        """Sync, then update one layer and its projection, and advance its
+        schedule. Gradients stay until the loop zeroes them, for callbacks."""
+        params = [
+            *self.model.decoder.locals[index].parameters(),
+            *self.model.layer_projections[index].parameters(),
+        ]
+        self.trainer.sync_gradients(params)
+        self.optimizer.layers[index].step()
+        self.scheduler.layers[index].step()
+
     def training_step(self, batch, batch_idx):
         started = time.monotonic()
         fields, skip = self._handle_batch_format(batch, batch_idx, is_training=True)
@@ -178,8 +210,9 @@ class MonoForwardTrainer(BackpropagationTrainer):
         input_ids = fields["input_ids"]
         hidden, labels, block_ids, aux, decode_aux = self._inputs(input_ids, train=True)
 
-        halting = getattr(self.model.decoder, "halting", None)
-        depth = halting.get_depth() if halting is not None else len(self.route)
+        depth = self._depth()
+        last_visit = {self.route[step]: step for step in range(depth)}
+        stepping = self.trainer.stepping
         layer_losses: List[float] = []
         for step in range(depth):
             if not hidden.requires_grad:
@@ -189,6 +222,9 @@ class MonoForwardTrainer(BackpropagationTrainer):
             )
             self.trainer.backward(loss)
             layer_losses.append(float(loss.detach()))
+            index = self.route[step]
+            if stepping and last_visit[index] == step:
+                self._step_layer(index)
             if step + 1 == depth:
                 with torch.no_grad():
                     collapse = compute_softmax_collapse(
@@ -196,9 +232,20 @@ class MonoForwardTrainer(BackpropagationTrainer):
                     )
             hidden = hidden.detach()
 
+        if stepping:
+            # A halted route skips some layers; they still take this step, on
+            # what earlier microbatches left them, and keep their schedules in
+            # line with the loop's.
+            for index in range(self.num_layers):
+                if index not in last_visit:
+                    self._step_layer(index)
+
         metrics = {}
         if decode_aux is not None:
             metrics["decode_loss"] = self._decode_step(hidden, input_ids, decode_aux)
+        if stepping:
+            # The loop steps the shared optimizer (encoder, classifier) next.
+            self.trainer.sync_gradients(self.optimizer.shared_params())
 
         batch_size, length = input_ids.shape
         world = getattr(self.trainer, "world_size", 1) or 1

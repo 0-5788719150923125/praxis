@@ -335,11 +335,17 @@ def build_optimizer_and_scheduler(
         stage_anchor=stage_anchor,
     )
 
-    optimizer = get_optimizer(
-        model,
-        wrappers=cfg.optimizer_wrappers,
-        **optimizer_config,
-    )
+    def make_optimizer(module):
+        return get_optimizer(module, wrappers=cfg.optimizer_wrappers, **optimizer_config)
+
+    if hasattr(model, "layer_projections"):
+        # Mono-Forward: every layer steps its own optimizer and schedule.
+        from praxis.trainers.mono_forward.optimizer import build_layerwise
+
+        optimizer, scheduler = build_layerwise(model, make_optimizer, scheduler_func)
+    else:
+        optimizer = make_optimizer(model)
+        scheduler = scheduler_func(optimizer)
 
     api_server = getattr(services, "api_server", None)
     try:
@@ -349,7 +355,6 @@ def build_optimizer_and_scheduler(
     except Exception:
         pass
 
-    scheduler = scheduler_func(optimizer)
     return optimizer, scheduler, param_stats
 
 
