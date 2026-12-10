@@ -102,6 +102,36 @@ Section~\ref{sec:framework} this is a research paper; from
 Section~\ref{sec:constructor} on, the same lens is turned on observers, as
 argument and conjecture, marked as such.
 
+# watchmaker
+
+A sibling of this framework makes the borrowing more literal still. Ghost
+Notes~\cite{ghostnotes2026}, a spectral visualizer, has been grown entirely
+this way: its author has not written a line of its code, nor read one. The loop
+is the biomorph program's. Dawkins chose among a screen of mutated offspring by
+eye and never touched the genes that grew them; here a language model edits the
+code, the author watches what the running program does, reports what broke or
+fell short, guesses at what the model is getting wrong underneath, and keeps
+whatever survives. More than three hundred retained changes later, the lineage
+carries more than a dozen downstream projects and dozens of published videos,
+and no one has ever held its design whole.
+
+The blindness is real, but it is not the kind Dawkins described, and the
+difference is worth stating. Neither party lacks foresight - each edit is an
+attempt, each report a hypothesis. What each lacks is the other's view: the
+author sees only the phenotype, the model sees the genotype and only a
+description of the phenotype, and no single vantage holds both. The watchmaker
+is not missing here. It is divided, and neither half can see the watch.
+
+What makes such a lineage hard to overtake is not the quality of any one step.
+Dawkins' weasel reaches its target sentence in a few dozen generations of
+cumulative selection, where single-step chance would not arrive in the age of
+the universe~\cite{dawkins1986}, and the same asymmetry holds outside the
+program: an effort that must be right all at once is racing a process that need
+only be right once per step, and never gives a step back. A ratchet does not
+have to be fast. It only has to keep turning. This is one lineage, a proof of
+one, and it settles nothing about rates; it is offered as the process the title
+names, seen from the selector's chair.
+
 # conclusion
 
 We began with scale and ended with geometry. The patterns a model can learn are

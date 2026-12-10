@@ -45,6 +45,7 @@ COMPONENTS = {
     "abstract": "paperThreadAbstract",
     "introduction": "paperThreadIntroduction",
     "theory": "paperThreadTheory",
+    "watchmaker": "paperThreadWatchmaker",
     "conclusion": "paperThreadConclusion",
 }
 
