@@ -2,7 +2,9 @@
 # Scaling-section fragment, slotted directly after the conjecture is stated.
 # Carries proof-interference-capacity, which derives the "exponentially many
 # configurations" claim the conjecture leans on. No requires: the proposition is
-# about the harmonic basis itself, so it holds for any run that builds one.
+# about the harmonic basis itself. The dashboard falsifier is switched on
+# paperHarmonic, since only a run with a field has one; the code-shape read
+# (praxis/metrics/code_probe.py) applies to every run.
 section: interference
 order: 10
 proofs: [proof-interference-capacity]
@@ -61,6 +63,7 @@ $K$ at all; for $\alpha > 1$ it converges to a constant, and adding components
 buys nothing. Interference capacity is available only if the model spends
 amplitude against the envelope where the envelope is suppressing it.
 
+\ifpaperHarmonic
 Read that alongside the concentration measure and the two axes come apart
 again, in a way that is checkable rather than interpretive. A spectrum
 collapsing onto a few low-frequency cells - rising Hoyer concentration - is the
@@ -74,3 +77,22 @@ alongside the static grid rather than staying spread - and in particular if its
 high-frequency mass decays with the envelope instead of resisting it - then the
 variance axis has no room to carry configurations, and the logarithmic regime
 is unreachable in this architecture whatever the counting argument permits.
+\else
+This run builds no field, so there is no static grid or delta to read, and that
+falsifier waits for a run that has them.
+\fi
+
+One read needs no field, and it is the one that compares runs. The code-shape
+probe takes the feedforward layer's units, a basis the elementwise
+nonlinearity makes privileged, and measures on held-out text what fraction of
+the units each input occupies and what fraction of the inputs each unit serves.
+Both are taken on the input-dependent part, after each unit's mean over the
+sample is removed, since the mean is the consensus every input shares. Beside
+them it reports the effective rank of that code and of the readout's input. A
+local code, one unit per pattern, drives the first fraction toward one unit in
+the layer's width; a dense code with no structure holds it near a third. The
+probe reads the same layer whether or not a run builds a harmonic basis, so it
+can say whether a fixed basis moves the code that feeds it, which is the
+nearest the framework comes to the conjecture's comparison within a run. Until
+runs of both kinds sit on the same chart, the logarithmic side is a count and
+not a measurement.

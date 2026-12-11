@@ -11,6 +11,7 @@ from torcheval.metrics.functional import perplexity
 from praxis.data.datasets.manager import InterleaveDataManager
 from praxis.metrics import compute_softmax_collapse
 from praxis.metrics.context_gain import context_gain
+from praxis.metrics.code_probe import code_probe
 from praxis.metrics.copy_probe import COPY_PROBE_ROWS, copy_gain
 from praxis.metrics.history_probe import history_swap_cost
 from praxis.metrics.source_probe import source_swap_cost
@@ -680,6 +681,11 @@ class BackpropagationTrainer(torch.nn.Module):
             )
             if swap is not None:
                 stats["val_history_swap"] = swap
+            # And where does the code land between local and distributed?
+            # See praxis/metrics/code_probe.py.
+            stats.update(
+                code_probe(self.model, input_ids, aligned=self.outputs_are_aligned)
+            )
 
         self.log_dict(
             stats,

@@ -183,6 +183,19 @@ TRAINING_METRIC_REGISTRY: Dict[str, Dict[str, Any]] = {
             "is_validation": True,
         },
     },
+    # Code shape (praxis/metrics/code_probe.py): one chart, val_code_shape.
+    "val_code_population": {
+        "description": "Mean fraction of feedforward units each input occupies."
+    },
+    "val_code_lifetime": {
+        "description": "Mean fraction of inputs each feedforward unit serves."
+    },
+    "val_code_rank": {
+        "description": "Effective rank of the feedforward code, over its width."
+    },
+    "val_code_readout_rank": {
+        "description": "Effective rank of the classifier's input, over its width."
+    },
     "val_codec_bpb": {
         "description": (
             "Teacher-forced reconstruction bits/byte for codec encoders (CALM, "
@@ -960,6 +973,21 @@ COMPOSITE_METRIC_REGISTRY: list = [
         "key_pattern": r"^val_brier_[1-4]$",
         "series_noun": "Order",
         "order": 45,
+    },
+    {
+        # Where the code lands between local and distributed, read the same way
+        # in every run with or without a harmonic field (code_probe.py).
+        "key": "val_code_shape",
+        "type": "multi_expert_line",
+        "title": "Code Shape",
+        "y_label": "fraction",
+        "description": (
+            "Feedforward units each input occupies (population) and inputs each "
+            "unit serves (lifetime), with effective ranks. A local code drives "
+            "population toward 1/width; an unstructured one sits near 1/3."
+        ),
+        "key_pattern": r"^val_code_(population|lifetime|rank|readout_rank)$",
+        "order": 58,
     },
     {
         # Coarse-to-fine encoders: the bound decoded from levels 0..k alone,

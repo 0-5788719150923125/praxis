@@ -29,8 +29,9 @@ active fragments by ``section`` and concatenates each group's bodies (in
 
 Switches: a phrase or a figure detail that turns on one gate key is not worth
 a fragment, so each key in ``SWITCHES`` is also emitted as a TeX conditional
-(``\\ifpaperGhostmax``, ``\\ifpaperDropoff``) that ``body.tex`` branches on in place. ``main.tex``
-declares each one false, so a clean checkout claims nothing it didn't build.
+(``\\ifpaperGhostmax``, ``\\ifpaperHarmonic``) that ``body.tex`` and the
+fragments branch on in place. ``main.tex`` declares each one false, so a clean
+checkout claims nothing it didn't build.
 """
 
 from __future__ import annotations
@@ -61,6 +62,7 @@ OUT_PATH = REPO_ROOT / "research" / "framing.tex"
 SWITCHES: Dict[str, str] = {
     "uses_ghostmax": "paperGhostmax",
     "uses_dropoff": "paperDropoff",
+    "harmonic_representation": "paperHarmonic",
 }
 
 

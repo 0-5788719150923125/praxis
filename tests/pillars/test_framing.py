@@ -312,6 +312,23 @@ def test_attention_sinks_are_claimed_only_where_built():
         assert before.endswith("\\ifpaperDropoff")
 
 
+def test_interference_falsifier_is_claimed_only_with_a_field():
+    """The dashboard falsifier reads a field's static grid and delta, so it is
+    switched on the run building one; every run gets the code-shape read."""
+    from praxis.pillars.framing import _augment, render
+
+    base = {"encoder_type": "byte_latent_conv", "attention_type": "self_attention"}
+    for classifier, switch in (("forward", "false"), ("harmonic", "true")):
+        lines = render(_augment({**base, "classifier_type": classifier}))[0]
+        assert f"\\paperHarmonic{switch}" in lines.splitlines()[:5], classifier
+    main = (REPO_ROOT / "research" / "main.tex").read_text()
+    assert "\\newif\\ifpaperHarmonic" in main
+    fragment = (REPO_ROOT / "praxis/pillars/framing/interference-capacity.md").read_text()
+    gated = fragment.split("\\ifpaperHarmonic", 1)[1].split("\\fi", 1)[0]
+    assert "on the dashboard already" in gated
+    assert "code-shape" in fragment.split("\\fi", 1)[1]
+
+
 def test_the_body_does_not_claim_every_run_or_cite_everything():
     body = (REPO_ROOT / "research" / "body.tex").read_text()
     assert "In Praxis the amplitudes are learned" not in body
