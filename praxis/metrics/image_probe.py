@@ -41,12 +41,9 @@ def _bits(model: nn.Module, fields: dict, targets: Tensor) -> Optional[float]:
     logits = getattr(model(labels=labels, **fields), "logits", None)
     if logits is None or logits.dim() != 3 or logits.size(1) != input_ids.size(1):
         return None
-    nll = F.cross_entropy(
-        logits[:, :-1].reshape(-1, logits.size(-1)).float(),
-        labels.reshape(-1),
-        reduction="none",
-    ).view(labels.shape)
-    return float(nll[targets].mean() / math.log(2.0))
+    # Only the scored tokens: a float copy of every logit is [B, N, vocab].
+    nll = F.cross_entropy(logits[:, :-1][targets].float(), labels[targets])
+    return float(nll / math.log(2.0))
 
 
 @torch.no_grad()

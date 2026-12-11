@@ -1,6 +1,7 @@
 """HuggingFace dataset implementation."""
 
 import hashlib
+import inspect
 import time
 from typing import Dict
 
@@ -158,11 +159,7 @@ class HuggingfaceDataset(PraxisSampler):
 
         # Initial shuffle with base seed
         self.buffer_size = config.get("buffer_size", 32)
-        shuffle_args = {"seed": self.base_seed}
-        if self.is_streaming:
-            shuffle_args["buffer_size"] = self.buffer_size
-        self.shuffled_dataset = self.dataset.shuffle(**shuffle_args)
-        self.dataset_iterator = iter(self.shuffled_dataset)
+        self._shuffle(self.base_seed)
 
         # Initialize the count for this dataset path if not exists
         if self.dataset_path not in HuggingfaceDataset.counts:
@@ -176,6 +173,24 @@ class HuggingfaceDataset(PraxisSampler):
         self._retired = False
         self._revive_at = 0.0
         self._revive_delay = REVIVE_INITIAL_SECONDS
+
+    def _shuffle(self, seed: int) -> None:
+        """Reshuffle and restart the iterator.
+
+        A stream reads one shard (parquet file) at a time. datasets 5.x
+        defaults ``max_buffer_input_shards`` to 10, which keeps ten files open
+        per stream, each with its own HTTP read cache and Arrow buffers: about
+        1 GB per stream, and about 9 GB across a collection of 13. With a
+        32-row buffer, the extra shards add almost no randomness.
+        """
+        args = {"seed": seed}
+        if self.is_streaming:
+            args["buffer_size"] = self.buffer_size
+            shuffle_params = inspect.signature(self.dataset.shuffle).parameters
+            if "max_buffer_input_shards" in shuffle_params:
+                args["max_buffer_input_shards"] = 1
+        self.shuffled_dataset = self.dataset.shuffle(**args)
+        self.dataset_iterator = iter(self.shuffled_dataset)
 
     def _load_split(self, dataset_args: Dict):
         """``_load_frugal``, then this process's share of the stream.
@@ -258,12 +273,7 @@ class HuggingfaceDataset(PraxisSampler):
             except StopIteration:
                 # Restart the dataset
                 self.restart_count += 1
-                new_seed = self.base_seed + self.restart_count
-                shuffle_args = {"seed": new_seed}
-                if self.is_streaming:
-                    shuffle_args["buffer_size"] = self.buffer_size
-                self.shuffled_dataset = self.dataset.shuffle(**shuffle_args)
-                self.dataset_iterator = iter(self.shuffled_dataset)
+                self._shuffle(self.base_seed + self.restart_count)
                 document = retry_on_network_error(
                     lambda: next(self.dataset_iterator),
                     label=f"stream next from {self.dataset_path} (post-reshuffle)",
@@ -311,11 +321,7 @@ class HuggingfaceDataset(PraxisSampler):
                         # usually a closed shared client); reusing it refails.
                         reset_hub_session()
                         self.dataset = self._load_split(dict(self._dataset_args))
-                        shuffle_args = {"seed": self.base_seed + self.restart_count}
-                        if self.is_streaming:
-                            shuffle_args["buffer_size"] = self.buffer_size
-                        self.shuffled_dataset = self.dataset.shuffle(**shuffle_args)
-                        self.dataset_iterator = iter(self.shuffled_dataset)
+                        self._shuffle(self.base_seed + self.restart_count)
                         print(
                             f"[DATA] rebuilt stream {self.dataset_path} "
                             "after a dead transport."
@@ -350,8 +356,7 @@ class HuggingfaceDataset(PraxisSampler):
             self._cache_only = True
             cached_args = dict(self._dataset_args, streaming=False)
             self.dataset = self._load_split(cached_args)
-            self.shuffled_dataset = self.dataset.shuffle(seed=self.base_seed)
-            self.dataset_iterator = iter(self.shuffled_dataset)
+            self._shuffle(self.base_seed)
             print(
                 f"[DATA] {self.dataset_path} now looping over the local "
                 f"cache ({reason})."
@@ -391,11 +396,7 @@ class HuggingfaceDataset(PraxisSampler):
             self.dataset = self._load_split(dict(self._dataset_args))
             # A new seed, so a revived training stream does not replay its start.
             self.restart_count += 1
-            shuffle_args = {"seed": self.base_seed + self.restart_count}
-            if self.is_streaming:
-                shuffle_args["buffer_size"] = self.buffer_size
-            self.shuffled_dataset = self.dataset.shuffle(**shuffle_args)
-            self.dataset_iterator = iter(self.shuffled_dataset)
+            self._shuffle(self.base_seed + self.restart_count)
         except Exception as e:
             self._retire(f"rebuild failed: {type(e).__name__}")
             return empty
@@ -444,12 +445,7 @@ class HuggingfaceDataset(PraxisSampler):
             )
 
             # Reshuffle with a new seed to avoid repeating the same pattern
-            new_seed = self.base_seed + self.restart_count
-            shuffle_args = {"seed": new_seed}
-            if self.is_streaming:
-                shuffle_args["buffer_size"] = self.buffer_size
-            self.shuffled_dataset = self.dataset.shuffle(**shuffle_args)
-            self.dataset_iterator = iter(self.shuffled_dataset)
+            self._shuffle(self.base_seed + self.restart_count)
 
             # Try again with the new iterator
             try:

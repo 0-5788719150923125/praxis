@@ -215,6 +215,25 @@ def _sampler(monkeypatch, fake_load, **config):
     )
 
 
+class _ShardedStream(_FakeStream):
+    """A stream whose shuffle takes datasets 5.x's shard-interleaving knob."""
+
+    def shuffle(self, seed=None, buffer_size=1000, max_buffer_input_shards=10):
+        self.shuffles = getattr(self, "shuffles", []) + [max_buffer_input_shards]
+        return self
+
+
+def test_a_stream_reads_one_shard_at_a_time(monkeypatch):
+    """datasets 5.x interleaves 10 open parquet files per stream by default
+    (about 1 GB each stream); every shuffle, the first and the restarts, opens
+    one."""
+    stream = _ShardedStream(_docs("a", 2))
+    sampler = _sampler(monkeypatch, lambda args: stream)
+    for _ in range(5):  # crosses the end of the stream, which reshuffles
+        sampler.get_document()
+    assert len(stream.shuffles) > 1 and set(stream.shuffles) == {1}
+
+
 def test_first_hub_failure_falls_back_to_cache(monkeypatch):
     """A streaming load failure reloads THIS dataset from the cache without
     latching the process offline - other datasets must keep streaming."""
