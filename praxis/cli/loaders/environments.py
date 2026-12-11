@@ -13,6 +13,8 @@ class EnvironmentLoader:
         self.environments_dir = Path(environments_dir)
         self.configs = {}
         self.active_environment = None
+        # What apply_environments actually set, for the run hash.
+        self.applied = {}
 
     def load_environments(self, parser):
         """
@@ -111,6 +113,7 @@ class EnvironmentLoader:
             for key, value in env_config["overrides"].items():
                 attr_name = key.replace("-", "_")
                 setattr(args, attr_name, value)
+                self.applied[attr_name] = value
 
             # Store features
             env_features = env_config["features"]

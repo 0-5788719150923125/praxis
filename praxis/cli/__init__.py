@@ -26,6 +26,9 @@ args = None
 integration_loader = None
 experiment_configs = {}
 environment_configs = {}
+# Values the experiment and environment YAML set on this launch; part of the
+# run hash (praxis/data/runs.py::setup_training_run).
+applied_yaml = {}
 
 
 def initialize_cli():
@@ -36,6 +39,7 @@ def initialize_cli():
         tuple: (parser, args, integration_loader)
     """
     global parser, args, integration_loader, experiment_configs, environment_configs
+    global applied_yaml
 
     # Create base parser
     parser = create_base_parser()
@@ -82,6 +86,7 @@ def initialize_cli():
 
     # Apply environments (highest priority)
     args, active_env, env_features = environment_loader.apply_environments(args)
+    applied_yaml = {**experiment_loader.applied, **environment_loader.applied}
 
     # Process arguments through all groups
     args = process_all_arguments(args)

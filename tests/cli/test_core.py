@@ -41,3 +41,32 @@ def test_a_foreign_exclusion_does_not_suppress_the_real_ones(toy_parser):
     assert compute_args_hash(base) == compute_args_hash(
         base + ["--generation-mode", "vote", "--system-prompt", "be brief"]
     )
+
+
+def test_yaml_values_join_the_hash():
+    """`--beta` alone says nothing about what beta.yml set: editing a value in
+    the file must give a new run, not resume the old one."""
+    argv = ["--beta"]
+    assert compute_args_hash(argv, config={"depth": 32}) != compute_args_hash(
+        argv, config={"depth": 16}
+    )
+
+
+def test_no_yaml_keeps_the_argv_hash():
+    argv = ["--encoder-type", "x", "--batch-size", "4"]
+    assert compute_args_hash(argv) == compute_args_hash(argv, config={})
+
+
+def test_excluded_flags_in_yaml_stay_out_of_the_hash():
+    argv = ["--beta"]
+    config = {"depth": 32, "batch_size": 4}
+    assert compute_args_hash(argv, config=config) == compute_args_hash(
+        argv, config={**config, "infer_every": 10, "port": 2199}
+    )
+
+
+def test_nested_yaml_values_hash():
+    argv = ["--beta"]
+    assert compute_args_hash(
+        argv, config={"spider": {"profile": "ghost"}}
+    ) != compute_args_hash(argv, config={"spider": {"profile": "other"}})

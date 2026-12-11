@@ -47,10 +47,13 @@ def setup_training_run(cfg) -> RunContext:
     when asked (explicit resets ignore the preserve flag), set up the
     namespaced directory, then seed everything.
     """
-    from praxis.cli import log_command
+    import praxis.cli
     from praxis.trainers import seed_everything
 
-    full_command, args_hash, truncated_hash = log_command()
+    # argv alone says "--beta", not what beta.yml set: hash the applied values too.
+    full_command, args_hash, truncated_hash = praxis.cli.log_command(
+        config=praxis.cli.applied_yaml
+    )
 
     run_manager = RunManager(cfg.cache_dir)
 

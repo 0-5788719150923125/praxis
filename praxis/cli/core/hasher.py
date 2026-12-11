@@ -78,7 +78,7 @@ def resolve_exclude_from_hash(exclude_from_hash=None):
     return list(merged)
 
 
-def compute_args_hash(args_list, exclude_from_hash=None):
+def compute_args_hash(args_list, exclude_from_hash=None, config=None):
     """
     Compute a deterministic hash from a list of command-line arguments.
 
@@ -86,6 +86,10 @@ def compute_args_hash(args_list, exclude_from_hash=None):
         args_list: List of command-line arguments (without script name)
         exclude_from_hash: Extra argument names to exclude from hashing.
             Flags declared with ``exclude_hash=True`` are merged in regardless.
+        config: Values applied from experiment/environment YAML, keyed by
+            argument name. A ``--beta`` flag alone says nothing about what
+            beta.yml set, so these join the hash; excluded flags are dropped.
+            Empty or None leaves the hash exactly as argv alone would give.
 
     Returns:
         str: SHA256 hash of the normalized arguments
@@ -117,11 +121,21 @@ def compute_args_hash(args_list, exclude_from_hash=None):
                 arg_dict[pos_arg_name] = args_list[i]
             i += 1
 
+    applied = {}
+    for key, value in (config or {}).items():
+        flag = "--" + key.replace("_", "-")
+        if flag not in exclude_from_hash:
+            applied[flag] = value
+    if applied:
+        # Its own key, so a YAML value and a CLI flag of the same name (an
+        # environment override beats the CLI) both count.
+        arg_dict["_config"] = applied
+
     # Sort the dictionary by keys for consistent order
     sorted_args = dict(sorted(arg_dict.items()))
 
     # Create a JSON string for hashing (ensures consistent formatting)
-    args_json = json.dumps(sorted_args, sort_keys=True)
+    args_json = json.dumps(sorted_args, sort_keys=True, default=str)
 
     # Generate hash
     hash_object = hashlib.sha256(args_json.encode())

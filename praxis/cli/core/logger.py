@@ -7,7 +7,9 @@ from datetime import datetime
 from .hasher import compute_args_hash
 
 
-def log_command(exclude_from_hash=None, custom_command=None, custom_hash=None):
+def log_command(
+    exclude_from_hash=None, custom_command=None, custom_hash=None, config=None
+):
     """
     Logs the current command line execution to history.log in the root directory.
     New commands are added to the top of the file.
@@ -17,6 +19,8 @@ def log_command(exclude_from_hash=None, custom_command=None, custom_hash=None):
             top of the flags declared with ``exclude_hash=True``
         custom_command: Optional custom command string to log
         custom_hash: Optional pre-computed hash to use
+        config: YAML-applied values to hash alongside argv (see
+            compute_args_hash)
 
     Returns:
         tuple: (full_command, args_hash, truncated_hash)
@@ -34,7 +38,7 @@ def log_command(exclude_from_hash=None, custom_command=None, custom_hash=None):
         args_hash = custom_hash
     else:
         args = sys.argv[1:] if not custom_command else []
-        args_hash = compute_args_hash(args, exclude_from_hash)
+        args_hash = compute_args_hash(args, exclude_from_hash, config)
 
     # Format log entry
     timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")

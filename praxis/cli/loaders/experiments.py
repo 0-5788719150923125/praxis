@@ -95,6 +95,8 @@ class ExperimentLoader:
     def __init__(self, experiments_dir="experiments"):
         self.experiments_dir = Path(experiments_dir)
         self.configs = {}
+        # What apply_experiments actually set, for the run hash.
+        self.applied = {}
 
     def load_experiments(self, parser):
         """
@@ -214,5 +216,6 @@ class ExperimentLoader:
 
                     # Apply the experiment default
                     setattr(args, attr_name, value)
+                    self.applied[attr_name] = value
 
         return args

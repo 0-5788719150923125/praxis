@@ -461,9 +461,9 @@ def patch_attention_config(config: Any, args: Any = None) -> None:
     leaves that card reporting the head count the run did not use. Only keys
     the patch actually changed are written back, and only when the namespace
     already carries them, so nothing is invented on it. The run hash is
-    computed from ``sys.argv`` rather than the namespace
-    (praxis/cli/core/logger.py::log_command), so this cannot move a run's
-    directory out from under a resume.
+    computed from ``sys.argv`` and the YAML values as applied, not from the
+    namespace (praxis/data/runs.py::setup_training_run), so this cannot move a
+    run's directory out from under a resume.
 
     A no-op for every mechanism that builds exactly what it was asked for,
     which is all of them but one. Registry entries may be ``functools.partial``
