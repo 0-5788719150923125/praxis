@@ -89,8 +89,8 @@ grid produces the same field for every input: it is the corpus-average rhythm,
 maximum bias, a flat-by-construction prior. Making those amplitudes depend on
 the input adds \textit{structured} variance - deviation that still respects the
 learned harmonic constraints. \paperFramingIntro{} From these two we draw a
-scaling conjecture (Section~\ref{sec:scaling}): the mean costs linearly,
-interference costs logarithmically.
+scaling conjecture (Section~\ref{sec:scaling}): covering $N$ patterns by their
+means costs linearly in $N$; composing them by interference costs $\log N$.
 
 This paper therefore contributes: (1) a reframing of bias and variance as
 orthogonal axes of a harmonic latent space, grounded in a running implementation
@@ -140,13 +140,13 @@ space reshapes the oldest tradeoff in the field: bias becomes a static,
 population-average spectrum, variance becomes an input-conditional modulation,
 and the paper's structural conjecture is that they live on orthogonal axes and
 can therefore be lowered together. From that decoupling follows a conjecture
-stated plainly - that learning the mean costs linearly while composing by
-interference costs logarithmically - and a framework built to test it rather
-than to argue it. And from that, in turn, follows the harder claim: that
-tractability is not a fixed property of a problem but a relation between a
-problem and the observer solving it. For the bounded, structured problems real
-solvers face, the same instance can be costly in one representation and nearly
-free in another, and changing the representation is how it moves. The
-speculative figure is gone; the conjectures that replace it are falsifiable.
-What remains is praxis: the answer manifests through direct experimentation, and
-what you choose to attend to determines what we find next.
+stated plainly - that covering $N$ patterns by their means costs linearly in
+$N$, while composing them by interference costs $\log N$ - and a framework built
+to test it rather than to argue it. And from that, in turn, follows the harder
+claim: that tractability is not a fixed property of a problem but a relation
+between a problem and the observer solving it. For the bounded, structured
+problems real solvers face, the same instance can be costly in one
+representation and nearly free in another, and changing the representation is
+how it moves. The speculative figure is gone; the conjectures that replace it
+are falsifiable. What remains is praxis: the answer manifests through direct
+experimentation, and what you choose to attend to determines what we find next.
