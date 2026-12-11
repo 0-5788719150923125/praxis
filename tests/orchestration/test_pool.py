@@ -81,3 +81,19 @@ def test_dead_expert_drops_out():
     assert pool.capacity()["experts_alive"] == 2
     res = pool.train_step(*_batch())
     assert res["dispatched"] == 2  # the dead one is skipped
+
+
+def test_the_training_pool_keeps_its_own_tiny_vocab():
+    """Pinned at the call site: the builder must not hand the model's vocab to
+    the swarm. Under a byte tokenizer ``config.vocab_size`` is still the CLI
+    default (16384), which turned each 14-wide expert into a 14 -> 16384
+    projection: four [B, T, 16384] logit tensors per step, a 9 GB peak that
+    OOM-killed beta. Browser peers also hard-code VOCAB = 16 (swarm.js)."""
+    from pathlib import Path
+
+    source = (
+        Path(__file__).resolve().parents[2] / "praxis" / "callbacks" / "builder.py"
+    ).read_text()
+    call = source[source.index("ExpertPoolCallback(\n") :]
+    call = call[: call.index("\n        )")]
+    assert "vocab" not in call

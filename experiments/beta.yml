@@ -756,6 +756,23 @@ embeddings: byte_multihash
 # router_type: null
 
 
+# Condition the model on images with a vision encoder trained alongside it; the
+# profile names the encoder, how the sequence reads it, and the encoder's own
+# loss.
+#
+# Image conditioning, selected with ``--vision-type``. Every part trains from
+# scratch with the model: an encoder turns each image into one token per patch,
+# a fusion lets the sequence read those tokens, and an optional objective gives
+# the encoder a loss of its own. Sized by ``--image-size``,
+# ``--image-patch-size`` and ``--vision-depth``, at ``--hidden-size`` width.
+# Train on a collection whose documents carry images (``vision``); the web chat
+# takes pasted images.
+#
+# Options: none, vit, vit_text_only, conv
+
+# vision_type: none
+
+
 # Side of the square every image is letterboxed to before the vision encoder
 # reads it (--vision-type)
 

@@ -260,6 +260,40 @@ odtrta: factored
 # kv_mixing: none
 
 
+# Condition the model on images with a vision encoder trained alongside it; the
+# profile names the encoder, how the sequence reads it, and the encoder's own
+# loss.
+#
+# Image conditioning, selected with ``--vision-type``. Every part trains from
+# scratch with the model: an encoder turns each image into one token per patch,
+# a fusion lets the sequence read those tokens, and an optional objective gives
+# the encoder a loss of its own. Sized by ``--image-size``,
+# ``--image-patch-size`` and ``--vision-depth``, at ``--hidden-size`` width.
+# Train on a collection whose documents carry images (``vision``); the web chat
+# takes pasted images.
+#
+# Options: none, vit, vit_text_only, conv
+
+# vision_type: none
+
+
+# Side of the square every image is letterboxed to before the vision encoder
+# reads it (--vision-type)
+
+# image_size: 128
+
+
+# Side of one image patch; the vision encoder emits one token per patch, (image
+# size / patch size) squared per image.
+
+# image_patch_size: 16
+
+
+# Layers (or residual blocks) in the vision encoder.
+
+# vision_depth: 4
+
+
 # Train as a non-autoregressive diffusion model: the sequence is corrupted and
 # reconstructed in place, attention is bidirectional, labels are unshifted, and
 # generation is iterative refinement. Unset = ordinary next-token training.
@@ -314,10 +348,10 @@ odtrta: factored
 
 # The style of residual connection to use.
 #
-# Standard residuals vs. hyper-connections, and the per-depth gains and mixtures
-# between them.
+# Standard residuals vs. hyper-connections, the per-depth gains and mixtures
+# between them, and no skip path at all.
 #
-# Options: standard, hyper, rezero, smear
+# Options: standard, hyper, rezero, none, smear
 
 # residual_type: standard
 
@@ -910,7 +944,7 @@ odtrta: factored
 # Named dataset collections to train on.
 #
 # Options: base, chat, cot, dev, focused, git_history, joke, phi, pile, praxis,
-#     print, rl, slimpajama, tools, validation
+#     print, rl, slimpajama, tools, validation, vision
 
 # train_datasets: [base]
 

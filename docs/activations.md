@@ -333,7 +333,8 @@ Shape:
 
 Examples::
 
->>> m = nn.Tanh()     >>> input = torch.randn(2)     >>> output = m(input)
+>>> m = nn.Tanh()     >>> input = torch.tensor([-2.0, -0.5, 0.0, 0.5, 2.0])     >>>
+m(input)     tensor([-0.9640, -0.4621,  ...
 
 Source: `torch.nn.modules.activation` (external dependency)
 

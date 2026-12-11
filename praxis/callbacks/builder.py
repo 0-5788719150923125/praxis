@@ -309,7 +309,6 @@ def build_training_callbacks(
                 mixing=_orch.get("mixing", "vote"),
                 sidecar=_orch.get("sidecar", True),
                 init_experts=int(_orch.get("init_experts", 4)),
-                vocab=int(getattr(config, "vocab_size", 16) or 16),
             )
         )
 
