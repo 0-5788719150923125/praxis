@@ -36,11 +36,11 @@ and weight decay.
 ## `Muon`
 
 Muon over the interior >=2D matrices: each momentum update is orthogonalized by Newton-
-Schulz, a bounded step, and ``use_adjusted_lr`` scales the LR by sqrt(max(1, rows/cols))
-(Keller Jordan's rule, the scale lr 0.01-0.02 is set for; Moonlight's 0.2*sqrt(max dim)
-is the False branch and wants an AdamW-sized lr), which is automatic and robust to
-variable latent shapes. Embeddings, the classifier, norms and biases never reach Muon,
-since orthogonalizing an embedding matrix is the classic instability; they go to a Lion
+Schulz, a bounded step, and ``adjusted_lr`` scales the LR by sqrt(max(1, rows/cols))
+(Keller Jordan's rule, the scale lr 0.01-0.02 is set for; "moonlight" picks 0.2*sqrt(max
+dim), which wants an AdamW-sized lr), which is automatic and robust to variable latent
+shapes. Embeddings, the classifier, norms and biases never reach Muon, since
+orthogonalizing an embedding matrix is the classic instability; they go to a Lion
 secondary through CompositeOptimizer, whose sign signal suits token-frequency geometry
 beside Muon's full-spectrum signal in the interior. The lr is conservative for small-
 model LM; warmup ramps it in.

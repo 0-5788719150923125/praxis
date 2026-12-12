@@ -6,6 +6,7 @@ params route to the secondary/AdamW), and the secondary's learning rate must
 survive the cosine scheduler's per-group flattening as a fixed ratio.
 """
 
+import math
 from types import SimpleNamespace
 
 import torch
@@ -268,23 +269,60 @@ def test_create_muon_builds_composite_with_secondary():
     assert type(opt.secondary).__name__ == "Lion"
 
 
-def test_muon_orthogonalizes_in_fp32_off_cuda(monkeypatch):
+def test_muon_orthogonalizes_in_fp32_off_cuda():
     """bf16 Newton-Schulz is a tensor-core speedup; a CPU without bf16 matmul
-    units emulates it, 10-70x slower than fp32. Off CUDA, Muon runs it in fp32,
-    and a caller's explicit dtype still wins."""
-    import pytorch_optimizer.optimizer.muon as muon_module
+    units emulates it, 10-70x slower than fp32. Off CUDA, a Muon step makes no
+    half-precision tensor, in whichever module the installed release keeps its
+    Newton-Schulz, and a caller's explicit dtype still wins."""
+    import sys
 
-    from praxis.optimization import _newton_schulz_by_device
+    from torch.overrides import TorchFunctionMode
 
-    seen = []
-    monkeypatch.setattr(
-        muon_module,
-        "zero_power_via_newton_schulz_5",
-        lambda g, *a, dtype, **k: seen.append(dtype),
-    )
-    _newton_schulz_by_device()
+    from praxis.optimization import NEWTON_SCHULZ, _newton_schulz_by_device
+
+    class HalfPrecision(TorchFunctionMode):
+        seen = set()
+
+        def __torch_function__(self, func, types, args=(), kwargs=None):
+            out = func(*args, **(kwargs or {}))
+            for t in out if isinstance(out, (tuple, list)) else (out,):
+                if isinstance(t, torch.Tensor) and t.dtype in (torch.bfloat16, torch.float16):
+                    self.seen.add(getattr(func, "__name__", str(func)))
+            return out
+
+    model = TinyLM()
+    profile, _ = get_optimizer_profile("Muon")
+    opt = _create_muon(model, **profile)
     _newton_schulz_by_device()  # idempotent: never wraps its own wrapper
-    newton_schulz = muon_module.zero_power_via_newton_schulz_5
-    newton_schulz(torch.randn(8, 4))
-    newton_schulz(torch.randn(8, 4), dtype=torch.bfloat16)
-    assert seen == [torch.float32, torch.bfloat16]
+    model(torch.randint(0, 50, (2, 8))).sum().backward()
+    with HalfPrecision() as mode:
+        opt.step()
+    assert not mode.seen
+
+    copies = [
+        vars(module)[name]
+        for module_name, module in list(sys.modules.items())
+        if module_name.startswith("pytorch_optimizer") and module is not None
+        for name in NEWTON_SCHULZ
+        if callable(vars(module).get(name))
+    ]
+    assert copies and all(getattr(f, "by_device", False) for f in copies)
+    assert copies[0](torch.randn(8, 4), dtype=torch.bfloat16).dtype == torch.bfloat16
+
+
+def test_muon_scales_lr_by_keller_rule_in_any_release():
+    """pytorch_optimizer swapped which rule ``use_adjusted_lr=True`` means in
+    4.x; the profile names the rule and the flag is read off the library. On a
+    1024x256 matrix Keller's rule doubles the LR, Moonlight's multiplies it by
+    6.4."""
+    from pytorch_optimizer.optimizer.muon import get_adjusted_lr
+
+    from praxis.optimization import _adjusted_lr_flag
+
+    assert math.isclose(get_adjusted_lr(1.0, (1024, 256), _adjusted_lr_flag("keller")), 2.0)
+    assert math.isclose(get_adjusted_lr(1.0, (1024, 256), _adjusted_lr_flag("moonlight")), 6.4)
+    profile, _ = get_optimizer_profile("Muon")
+    opt = _create_muon(TinyLM(), **profile)
+    flags = {g["use_adjusted_lr"] for g in opt.primary.param_groups}
+    assert flags == {_adjusted_lr_flag("keller")}
+

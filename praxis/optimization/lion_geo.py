@@ -61,7 +61,10 @@ import math
 import torch
 from torch.optim import Optimizer
 
-from pytorch_optimizer.optimizer.muon import zero_power_via_newton_schulz_5
+try:  # pytorch_optimizer 4.x moved it out of the muon module
+    from pytorch_optimizer.optimizer.utils import zero_power_via_newton_schulz_5
+except ImportError:
+    from pytorch_optimizer.optimizer.muon import zero_power_via_newton_schulz_5
 
 # Candidate geometries, in state order. Each arm costs one stored tensor per
 # matrix, so this tuple is the expressivity/memory dial.
@@ -117,10 +120,11 @@ class LionGeo(Optimizer):
         the mixture and the metrics all follow."""
         flat = c.reshape(c.size(0), -1)
         # The library orthogonalizes in bf16 by default, which is the standard
-        # Muon recipe and stays that way for fp32/bf16 parameters. Same
+        # Muon recipe and stays that way for fp32/bf16 parameters on CUDA. Same
         # argument as _direction_dtype for fp64: an 8-bit mantissa inside the
-        # spectral arm would be a precision floor the run cannot see.
-        ns_dtype = _direction_dtype(c.dtype)
+        # spectral arm would be a precision floor the run cannot see. Off CUDA
+        # it runs in fp32, since CPUs without bf16 matmul units emulate it.
+        ns_dtype = _direction_dtype(c.dtype) if c.is_cuda else torch.float32
         arms = {
             "sign": lambda: torch.sign(c),
             "spectral": lambda: zero_power_via_newton_schulz_5(flat, dtype=ns_dtype)

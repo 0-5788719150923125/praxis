@@ -1,3 +1,5 @@
+import math
+
 import torch
 from pytorch_optimizer import create_optimizer
 
@@ -147,27 +149,70 @@ def _split_muon_params(model):
     return muon_params, adamw_params
 
 
+NEWTON_SCHULZ = ("zero_power_via_newton_schulz_5", "zero_power_via_gram_newton_schulz")
+
+
 def _newton_schulz_by_device():
-    """Run Muon's Newton-Schulz in bf16 on CUDA and fp32 elsewhere.
+    """Run Muon's Newton-Schulz in fp32 off CUDA.
 
-    pytorch_optimizer hardcodes bf16, which is a tensor-core speedup; CPUs
-    without bf16 matmul units (x86 without AMX, Ampere Altra) emulate it, and a
-    512x768 orthogonalization took 3.6 s in bf16 against 53 ms in fp32. Step
-    looks the function up in the module's globals, so replacing it there is
-    enough. An explicit ``dtype`` from the caller still wins."""
-    import pytorch_optimizer.optimizer.muon as muon_module
+    pytorch_optimizer hardcodes a half-precision dtype, which is a tensor-core
+    speedup; CPUs without bf16 matmul units (x86 without AMX, Ampere Altra)
+    emulate it, and a 512x768 orthogonalization took 3.6 s in bf16 against 53 ms
+    in fp32. The library moves these functions between modules across releases
+    and each user imports them by name, so every loaded copy is replaced. On
+    CUDA, and whenever the caller passes a ``dtype``, the library's choice
+    stands."""
+    import sys
 
-    original = getattr(muon_module, "zero_power_via_newton_schulz_5", None)
-    if original is None or getattr(original, "by_device", False):
-        return
+    import pytorch_optimizer  # noqa: F401 - loads the modules that hold copies
 
-    def newton_schulz(g, *args, dtype=None, **kwargs):
-        if dtype is None:
-            dtype = torch.bfloat16 if g.is_cuda else torch.float32
-        return original(g, *args, dtype=dtype, **kwargs)
+    wrappers = {}
 
-    newton_schulz.by_device = True
-    muon_module.zero_power_via_newton_schulz_5 = newton_schulz
+    def by_device(original):
+        def newton_schulz(g, *args, dtype=None, **kwargs):
+            if dtype is None and not g.is_cuda:
+                dtype = torch.float32
+            if dtype is not None:
+                kwargs["dtype"] = dtype
+            return original(g, *args, **kwargs)
+
+        newton_schulz.by_device = True
+        return newton_schulz
+
+    found = False
+    for module_name, module in list(sys.modules.items()):
+        if module is None or not module_name.startswith("pytorch_optimizer"):
+            continue
+        for name in NEWTON_SCHULZ:
+            original = vars(module).get(name)
+            if not callable(original):
+                continue
+            found = True
+            if getattr(original, "by_device", False):
+                continue
+            if id(original) not in wrappers:
+                wrappers[id(original)] = by_device(original)
+            setattr(module, name, wrappers[id(original)])
+    if not found:
+        print(
+            "[Optimizer] Muon: pytorch_optimizer no longer names its Newton-Schulz "
+            f"{NEWTON_SCHULZ[0]}, so it runs in the library's half precision, "
+            "which is slow on CPUs without bf16 matmul units."
+        )
+
+
+def _adjusted_lr_flag(rule):
+    """The ``use_adjusted_lr`` value that selects ``rule`` in the installed
+    pytorch_optimizer: "keller" scales the LR by sqrt(max(1, rows/cols)),
+    "moonlight" by 0.2*sqrt(max(rows, cols)). The library swapped which rule
+    True means in 4.x, so it is read off ``get_adjusted_lr`` rather than
+    assumed: on a 4x1 matrix Keller's rule gives 2 and Moonlight's 0.4."""
+    from pytorch_optimizer.optimizer.muon import get_adjusted_lr
+
+    if rule not in ("keller", "moonlight"):
+        raise ValueError(f"Muon: adjusted_lr must be keller or moonlight, not {rule!r}")
+    true_is_keller = math.isclose(get_adjusted_lr(1.0, (4, 1), True), 2.0)
+    return true_is_keller == (rule == "keller")
 
 
 def _wd_banned_ids(model, ban_list):
@@ -198,6 +243,9 @@ def _build_muon(muon_params, adamw_params, profile, banned=frozenset()):
     from pytorch_optimizer import Muon
 
     _newton_schulz_by_device()
+    profile = dict(profile)
+    if "adjusted_lr" in profile:
+        profile["use_adjusted_lr"] = _adjusted_lr_flag(profile.pop("adjusted_lr"))
     old_api = "adamw_params" in inspect.signature(Muon.__init__).parameters
     if old_api:
         kwargs = dict(profile)
@@ -491,7 +539,7 @@ registry.declare(
                 momentum=0.95,
                 nesterov=True,
                 weight_decay=0.1,
-                use_adjusted_lr=True,
+                adjusted_lr="keller",
                 # None puts the vocab-facing params on Muon's internal AdamW instead;
                 # the adamw_* keys below apply only in that case.
                 secondary_optimizer="Lion",
@@ -502,9 +550,9 @@ registry.declare(
             (
                 "Muon over the interior >=2D matrices: each momentum update is "
                 "orthogonalized by Newton-Schulz, a bounded step, and "
-                "``use_adjusted_lr`` scales the LR by sqrt(max(1, rows/cols)) (Keller "
-                "Jordan's rule, the scale lr 0.01-0.02 is set for; Moonlight's "
-                "0.2*sqrt(max dim) is the False branch and wants an AdamW-sized lr), "
+                "``adjusted_lr`` scales the LR by sqrt(max(1, rows/cols)) (Keller "
+                "Jordan's rule, the scale lr 0.01-0.02 is set for; \"moonlight\" picks "
+                "0.2*sqrt(max dim), which wants an AdamW-sized lr), "
                 "which is automatic and robust to variable latent shapes. Embeddings, the "
                 "classifier, norms and biases never reach Muon, since orthogonalizing "
                 "an embedding matrix is the classic instability; they go to a Lion "
@@ -521,7 +569,7 @@ registry.declare(
                 momentum=0.95,
                 nesterov=True,
                 weight_decay=0.0,
-                use_adjusted_lr=True,
+                adjusted_lr="keller",
                 secondary_optimizer="Lion",
                 secondary_weight_decay=0.0,
                 adamw_lr=0.0003,
