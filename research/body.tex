@@ -409,7 +409,7 @@ A model that represents its corpus as \textit{interference} - a superposition of
     \centering
     \begin{tikzpicture}[scale=0.92]
         % Axes
-        \draw[->] (0,0) -- (10,0) node[right,font=\small] {Patterns to express ($N$)};
+        \draw[->] (0,0) -- (10,0) node[below left,font=\small] {Patterns to express ($N$)};
         \draw[->] (0,0) -- (0,5.2) node[above,font=\small] {Resources};
 
         % Consensus / mean: linear O(N)
@@ -425,7 +425,7 @@ A model that represents its corpus as \textit{interference} - a superposition of
         \node[gray,font=\scriptsize,align=left,right] at (8.7,3.2) {the gap\\widens};
 
         % small-N note: harmonic overhead
-        \node[font=\scriptsize,gray,align=left] at (2.55,0.55) {overhead dominates\\at small $N$};
+        \node[font=\scriptsize,gray,align=left] at (3.15,0.55) {overhead dominates\\at small $N$};
 
         % Shared pattern space: the convergence motif (isometric plane + sphere)
         \begin{scope}[xshift=2.0cm,yshift=3.7cm,scale=0.95]

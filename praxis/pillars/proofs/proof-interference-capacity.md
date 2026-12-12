@@ -11,7 +11,9 @@ supports: [interference-capacity]
 # statement
 
 Let the harmonic field over $n$ positions be
-$b(c)[x] = \sum_{k=1}^{K} c_k \cos\!\left(2\pi f_k x / n + \varphi_k\right)$
+\[
+b(c)[x] = \sum_{k=1}^{K} c_k \cos\!\left(2\pi f_k x / n + \varphi_k\right)
+\]
 with distinct integer frequencies $0 < f_k < n/2$ and any fixed phases
 $\varphi_k$. Then:
 \emph{(i)} the modes are mutually orthogonal with squared norm $n/2$
@@ -32,9 +34,11 @@ high-frequency amplitude against the envelope.
 # proof
 
 \emph{(i)} Expand the inner product of two modes:
-$\sum_{x=0}^{n-1} \cos(2\pi f x/n + \varphi)\cos(2\pi g x/n + \psi) =
-\tfrac{1}{2}\sum_x \left[ \cos(2\pi (f-g)x/n + \varphi - \psi) +
-\cos(2\pi (f+g)x/n + \varphi + \psi) \right]$.
+\begin{multline*}
+\sum_{x=0}^{n-1} \cos(2\pi f x/n + \varphi)\cos(2\pi g x/n + \psi) \\
+= \tfrac{1}{2}\sum_x \left[ \cos(2\pi (f-g)x/n + \varphi - \psi) +
+\cos(2\pi (f+g)x/n + \varphi + \psi) \right].
+\end{multline*}
 For $f \neq g$ with $f, g \in (0, n/2)$ neither $f-g$ nor $f+g$ is
 $\equiv 0 \pmod n$, so both sums are geometric series over a full period and
 vanish. For $f = g$ the first term contributes $n/2$ and the second vanishes
