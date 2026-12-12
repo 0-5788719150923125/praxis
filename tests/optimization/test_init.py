@@ -326,3 +326,44 @@ def test_muon_scales_lr_by_keller_rule_in_any_release():
     flags = {g["use_adjusted_lr"] for g in opt.primary.param_groups}
     assert flags == {_adjusted_lr_flag("keller")}
 
+
+
+def test_overrides_lay_over_the_profile():
+    profile, _ = get_optimizer_profile("Muon", overrides={"lr": 0.005, "ns_steps": 6})
+    assert profile["lr"] == 0.005 and profile["ns_steps"] == 6
+    assert profile["momentum"] == get_optimizer_profile("Muon")[0]["momentum"]
+    opt = _create_muon(TinyLM(), **profile)
+    assert {g["ns_steps"] for g in opt.primary.param_groups} == {6}
+
+
+def test_overrides_reach_the_secondary():
+    profile, _ = get_optimizer_profile("Muon", overrides={"secondary": {"lr": 1e-4}})
+    opt = _create_muon(TinyLM(), **profile)
+    assert math.isclose(opt.secondary_lr_ratio, 1e-4 / profile["lr"])
+
+
+def test_yaml_exponents_override_as_numbers():
+    """YAML 1.1 reads 1e-4 (no decimal point) as a string."""
+    profile, _ = get_optimizer_profile("Muon", overrides={"secondary": {"lr": "1e-4"}})
+    assert profile["secondary"] == {"lr": 1e-4}
+
+
+def test_a_misspelled_override_is_refused():
+    """pytorch_optimizer drops unknown kwargs, so a typo would fork the run's
+    hash and change nothing else."""
+    import pytest
+
+    with pytest.raises(ValueError, match="momentun"):
+        get_optimizer_profile("Muon", overrides={"momentun": 0.9})
+    with pytest.raises(ValueError, match="no secondary"):
+        get_optimizer_profile("AdamW", overrides={"secondary": {"lr": 1e-4}})
+
+
+def test_resolved_optimizer_names_the_secondary():
+    from praxis.optimization import resolve_optimizer
+
+    muon = resolve_optimizer("Muon", {"secondary": {"lr": 1e-4}})
+    assert muon["secondary"]["optimizer_name"] == "Lion"
+    assert muon["secondary"]["lr"] == 1e-4
+    assert "secondary" not in resolve_optimizer("AdamW")
+    assert resolve_optimizer("LionGeo")["secondary"]["optimizer_name"] == "Lion"

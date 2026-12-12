@@ -70,3 +70,37 @@ def test_nested_yaml_values_hash():
     assert compute_args_hash(
         argv, config={"spider": {"profile": "ghost"}}
     ) != compute_args_hash(argv, config={"spider": {"profile": "other"}})
+
+
+def test_optimizer_settings_join_the_hash():
+    """The optimizer decides what a run converges to, and its profile lives in
+    code: a changed setting must give a new run, as an edited YAML value does."""
+    from praxis.optimization import resolve_optimizer
+
+    argv = ["--beta"]
+    muon = resolve_optimizer("Muon")
+    assert compute_args_hash(argv, optimizer=muon) != compute_args_hash(argv)
+    assert compute_args_hash(argv, optimizer=muon) == compute_args_hash(
+        argv, optimizer=resolve_optimizer("Muon")
+    )
+    assert compute_args_hash(argv, optimizer=muon) != compute_args_hash(
+        argv, optimizer=resolve_optimizer("Muon", {"lr": 0.005})
+    )
+    assert compute_args_hash(argv, optimizer=muon) != compute_args_hash(
+        argv, optimizer=resolve_optimizer("Muon", {"secondary": {"lr": 1e-4}})
+    )
+
+
+def test_optimizer_overrides_flag_takes_a_mapping():
+    import argparse
+
+    import pytest
+
+    from praxis.cli.groups.optimization import optimizer_overrides
+
+    assert optimizer_overrides("{lr: 0.005, secondary: {lr: 0.0001}}") == {
+        "lr": 0.005,
+        "secondary": {"lr": 1e-4},
+    }
+    with pytest.raises(argparse.ArgumentTypeError):
+        optimizer_overrides("0.005")

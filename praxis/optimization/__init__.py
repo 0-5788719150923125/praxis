@@ -14,13 +14,120 @@ from praxis.optimization.wrappers import SequentialWrapper, wrappers_disable_sch
 from praxis.registry import Entry
 
 
-def get_optimizer_profile(name="AdamW", disable_schedule=False):
+# Keys Praxis reads off a profile itself, beside the optimizer's own arguments.
+# ``secondary`` holds overrides for a composite's secondary profile.
+PROFILE_KEYS = frozenset(
+    {
+        "optimizer_name",
+        "wd_ban_list",
+        "disable_schedule",
+        "secondary_optimizer",
+        "secondary_weight_decay",
+        "secondary",
+    }
+)
+
+
+def get_optimizer_profile(name="AdamW", disable_schedule=False, overrides=None):
+    """The registry profile ``name`` with ``overrides`` (an experiment's
+    ``optimizer_overrides``) laid over it. Returns ``(profile, disable_schedule)``."""
     profiles = {k.lower(): v for k, v in registry.namespace("optimizers").items()}
-    profile = {**profiles.get(name.lower()), "wd_ban_list": WD_BAN_LIST}
+    if name.lower() not in profiles:
+        raise ValueError(f"Unknown optimizer profile {name!r}")
+    profile = {**profiles[name.lower()], "wd_ban_list": WD_BAN_LIST}
+    if overrides:
+        overrides = _numbers(overrides)
+        _check_overrides(profile, overrides)
+        profile.update(overrides)
     disable_schedule = profile.get("disable_schedule", disable_schedule)
     if "disable_schedule" in profile:
         del profile["disable_schedule"]
     return profile, disable_schedule
+
+
+def _numbers(value):
+    """Override values with numeric strings made numbers: YAML 1.1 reads
+    ``1e-4`` (no decimal point) as a string, and no optimizer argument is a
+    numeric string."""
+    if isinstance(value, dict):
+        return {k: _numbers(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return type(value)(_numbers(v) for v in value)
+    if isinstance(value, str):
+        try:
+            return float(value)
+        except ValueError:
+            return value
+    return value
+
+
+def _check_overrides(profile, overrides):
+    """Refuse an override key neither the profile nor its optimizer knows.
+    pytorch_optimizer's constructors take ``**kwargs`` and drop what they don't
+    know, so a misspelled key would change the run's hash and nothing else."""
+    if not isinstance(overrides, dict):
+        raise ValueError(f"optimizer_overrides must be a mapping, not {overrides!r}")
+    if "secondary" in overrides:
+        if not isinstance(overrides["secondary"], dict):
+            raise ValueError("optimizer_overrides: secondary must be a mapping")
+        if _secondary_name({**profile, **overrides}) is None:
+            raise ValueError(
+                f"optimizer_overrides: {profile['optimizer_name']} has no secondary "
+                "optimizer to override"
+            )
+    accepted = set(profile) | PROFILE_KEYS | _constructor_keys(profile["optimizer_name"])
+    unknown = sorted(set(overrides) - accepted)
+    if unknown:
+        raise ValueError(
+            f"optimizer_overrides: {profile['optimizer_name']} takes no "
+            f"{', '.join(unknown)}; it takes {', '.join(sorted(accepted))}"
+        )
+
+
+def _constructor_keys(optimizer_name):
+    """Keyword arguments the optimizer's constructor (or create_optimizer, which
+    builds the plain ones) names."""
+    import inspect
+
+    from pytorch_optimizer import load_optimizer
+
+    if optimizer_name.lower() == "liongeo":
+        from praxis.optimization.lion_geo import LionGeo as cls
+    else:
+        cls = load_optimizer(optimizer_name.lower())
+    named = (inspect.Parameter.POSITIONAL_OR_KEYWORD, inspect.Parameter.KEYWORD_ONLY)
+    keys = set()
+    for fn in (cls.__init__, create_optimizer):
+        keys |= {
+            p.name for p in inspect.signature(fn).parameters.values() if p.kind in named
+        }
+    return keys - {"self", "params", "model"}
+
+
+def _secondary_name(profile):
+    """The composite's secondary profile, or None. LionGeo always has one; Muon
+    without ``secondary_optimizer`` uses its internal AdamW, whose settings are
+    the profile's own ``adamw_*`` keys."""
+    name = str(profile.get("optimizer_name", "")).lower()
+    if name == "liongeo":
+        return profile.get("secondary_optimizer") or "Lion"
+    if name == "muon":
+        return profile.get("secondary_optimizer")
+    return None
+
+
+def resolve_optimizer(name, overrides=None):
+    """Every setting this run's optimizer is built from: the profile with its
+    overrides, and a composite's secondary profile with its own. Part of the run
+    hash, since the optimizer decides what a run converges to."""
+    profile, disable_schedule = get_optimizer_profile(name, overrides=overrides)
+    profile["disable_schedule"] = disable_schedule
+    secondary = _secondary_name(profile)
+    if secondary:
+        profile["secondary"], _ = get_optimizer_profile(
+            secondary, overrides=profile.get("secondary")
+        )
+    return profile
 
 
 def _promote_tasker_lr(optimizer, model) -> None:
@@ -276,7 +383,9 @@ def _create_muon(model, **profile):
     """
     from pytorch_optimizer import Muon
 
-    secondary_name = profile.pop("secondary_optimizer", None)
+    secondary_name = _secondary_name(profile)
+    profile.pop("secondary_optimizer", None)
+    secondary_overrides = profile.pop("secondary", None)
     # Optional override for the secondary's weight decay, so a Muon profile can
     # set the decay on the vocab-facing group (embeddings/classifier/crystal centers)
     # independently of the borrowed secondary profile's default.
@@ -300,7 +409,11 @@ def _create_muon(model, **profile):
     # vocab-facing params (so Muon gets only the interior group).
     primary = _build_muon(muon_params, None, profile, banned)
     secondary, sec_lr = _build_secondary(
-        secondary_name, adamw_params, wd_override=secondary_wd, banned=banned
+        secondary_name,
+        adamw_params,
+        wd_override=secondary_wd,
+        banned=banned,
+        overrides=secondary_overrides,
     )
     ratio = sec_lr / float(profile["lr"])
     print(
@@ -318,7 +431,9 @@ def _create_lion_geo(model, **profile):
     branch shares Muon's constraint (never orthogonalize an embedding)."""
     from praxis.optimization.lion_geo import GEOMETRIES, LionGeo
 
-    secondary_name = profile.pop("secondary_optimizer", None) or "Lion"
+    secondary_name = _secondary_name(profile)
+    profile.pop("secondary_optimizer", None)
+    secondary_overrides = profile.pop("secondary", None)
     secondary_wd = profile.pop("secondary_weight_decay", None)
     banned = _wd_banned_ids(model, profile.get("wd_ban_list"))
     profile = {
@@ -330,7 +445,11 @@ def _create_lion_geo(model, **profile):
 
     primary = LionGeo(geo_params, **profile)
     secondary, sec_lr = _build_secondary(
-        secondary_name, vocab_params, wd_override=secondary_wd, banned=banned
+        secondary_name,
+        vocab_params,
+        wd_override=secondary_wd,
+        banned=banned,
+        overrides=secondary_overrides,
     )
     ratio = sec_lr / float(profile["lr"])
     print(
@@ -341,15 +460,18 @@ def _create_lion_geo(model, **profile):
     return CompositeOptimizer(primary, secondary, secondary_lr_ratio=ratio)
 
 
-def _build_secondary(name, params, wd_override=None, banned=frozenset()):
+def _build_secondary(
+    name, params, wd_override=None, banned=frozenset(), overrides=None
+):
     """Build the composite's secondary optimizer over ``params``, with weight
     decay only on its >=2D members that ``banned`` (WD_BAN_LIST's param ids)
     does not exempt - so not on norms, biases or embedding tables.
-    ``wd_override`` (when not None) replaces the borrowed profile's weight decay.
+    ``overrides`` (the primary's ``secondary`` mapping) lay over the borrowed
+    profile, and ``wd_override`` (when not None) replaces its weight decay.
     Returns ``(optimizer, base_lr)``."""
     from pytorch_optimizer import load_optimizer
 
-    profile, _ = get_optimizer_profile(name)
+    profile, _ = get_optimizer_profile(name, overrides=overrides)
     profile = {
         k: v for k, v in profile.items() if k not in ("optimizer_name", "wd_ban_list")
     }

@@ -116,6 +116,7 @@ def assemble_model(cfg, config) -> ModelBundle:
     optimizer_config, disable_schedule_from_optimizer = get_optimizer_profile(
         cfg.optimizer,
         any([cfg.fixed_schedule, wrappers_disable_schedule(cfg.optimizer_wrappers)]),
+        overrides=cfg.optimizer_overrides,
     )
     disable_schedule = cfg.disable_schedule or disable_schedule_from_optimizer
 

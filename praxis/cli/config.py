@@ -20,6 +20,19 @@ from praxis.trainers.precision import (
 from praxis.utils import coerce_to_list
 
 
+def _resolve_optimizer_overrides(get) -> Dict[str, Any]:
+    """The --optimizer-overrides mapping. YAML hands over a mapping already; a
+    string (a YAML value written in flow style inside quotes) is parsed."""
+    value = get("optimizer_overrides", None) or {}
+    if isinstance(value, str):
+        from praxis.cli.groups.optimization import optimizer_overrides
+
+        value = optimizer_overrides(value)
+    if not isinstance(value, dict):
+        raise ValueError(f"optimizer_overrides must be a mapping, not {value!r}")
+    return dict(value)
+
+
 def _resolve_optimizer_wrappers(get) -> List[str]:
     """Ordered optimizer-wrapper keys. An explicit ``optimizer_wrappers`` list
     wins; otherwise the legacy --trac/--ortho/--lookahead/--schedule-free
@@ -89,6 +102,8 @@ class RunConfig:
     # --lookahead/--schedule-free flags collapsed into it.
     fixed_schedule: bool = False
     optimizer_wrappers: List[str] = field(default_factory=list)
+    # Keyword arguments laid over the optimizer profile (--optimizer-overrides).
+    optimizer_overrides: Dict[str, Any] = field(default_factory=dict)
     disable_schedule: bool = False
     # Global gradient-norm clip threshold (norm mode). Applied by trainers that
     # support clipping; ignored by the ones that don't (mono_forward/pipeline).
@@ -197,6 +212,7 @@ class RunConfig:
             tokenizer_train_vocab_size=get("tokenizer_train_vocab_size", 16384),
             fixed_schedule=get("fixed_schedule", False),
             optimizer_wrappers=_resolve_optimizer_wrappers(get),
+            optimizer_overrides=_resolve_optimizer_overrides(get),
             disable_schedule=get("disable_schedule", False),
             gradient_clip_val=float(get("gradient_clip_val", 10.0)),
             governor=get("governor"),

@@ -286,7 +286,9 @@ class ConfigBuilder:
             )
 
             optimizer_config, _ = get_optimizer_profile(
-                args.optimizer, disable_schedule
+                args.optimizer,
+                disable_schedule,
+                overrides=getattr(args, "optimizer_overrides", None),
             )
 
             if "optimizer_config" in valid_config_params:

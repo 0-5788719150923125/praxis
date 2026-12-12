@@ -50,9 +50,13 @@ def setup_training_run(cfg) -> RunContext:
     import praxis.cli
     from praxis.trainers import seed_everything
 
-    # argv alone says "--beta", not what beta.yml set: hash the applied values too.
+    from praxis.optimization import resolve_optimizer
+
+    # argv alone says "--beta", not what beta.yml set or what its optimizer
+    # profile holds: hash the applied values and the resolved optimizer too.
     full_command, args_hash, truncated_hash = praxis.cli.log_command(
-        config=praxis.cli.applied_yaml
+        config=praxis.cli.applied_yaml,
+        optimizer=resolve_optimizer(cfg.optimizer, cfg.optimizer_overrides),
     )
 
     run_manager = RunManager(cfg.cache_dir)

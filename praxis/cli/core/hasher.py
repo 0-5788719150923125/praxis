@@ -78,7 +78,7 @@ def resolve_exclude_from_hash(exclude_from_hash=None):
     return list(merged)
 
 
-def compute_args_hash(args_list, exclude_from_hash=None, config=None):
+def compute_args_hash(args_list, exclude_from_hash=None, config=None, optimizer=None):
     """
     Compute a deterministic hash from a list of command-line arguments.
 
@@ -90,6 +90,9 @@ def compute_args_hash(args_list, exclude_from_hash=None, config=None):
             argument name. A ``--beta`` flag alone says nothing about what
             beta.yml set, so these join the hash; excluded flags are dropped.
             Empty or None leaves the hash exactly as argv alone would give.
+        optimizer: Every setting the optimizer is built from (see
+            praxis.optimization.resolve_optimizer). The profile lives in code,
+            so a changed default forks the run as an edited YAML value would.
 
     Returns:
         str: SHA256 hash of the normalized arguments
@@ -130,6 +133,8 @@ def compute_args_hash(args_list, exclude_from_hash=None, config=None):
         # Its own key, so a YAML value and a CLI flag of the same name (an
         # environment override beats the CLI) both count.
         arg_dict["_config"] = applied
+    if optimizer:
+        arg_dict["_optimizer"] = optimizer
 
     # Sort the dictionary by keys for consistent order
     sorted_args = dict(sorted(arg_dict.items()))

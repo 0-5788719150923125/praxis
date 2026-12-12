@@ -1,6 +1,18 @@
+"""Optimization-related CLI arguments."""
+
+import argparse
+
+import yaml
+
 from praxis import registry
 
-"""Optimization-related CLI arguments."""
+
+def optimizer_overrides(text):
+    """A YAML (or JSON) mapping from the command line."""
+    value = yaml.safe_load(text)
+    if not isinstance(value, dict):
+        raise argparse.ArgumentTypeError(f"expected a mapping, got {text!r}")
+    return value
 
 
 class OptimizationGroup:
@@ -19,6 +31,20 @@ class OptimizationGroup:
             registry="optimizers",
             default="Lion",
             help="The optimizer profile to use",
+        )
+
+        group.add_argument(
+            "--optimizer-overrides",
+            type=optimizer_overrides,
+            default={},
+            metavar="MAPPING",
+            help=(
+                "Settings laid over the optimizer profile, as a mapping of its "
+                "keyword arguments (each optimizer takes its own), e.g. "
+                "{lr: 0.005, momentum: 0.9}. A composite's secondary takes a "
+                "nested `secondary` mapping. Unset keys keep the profile's values; "
+                "the resolved settings are part of the run hash"
+            ),
         )
 
         group.add_argument(
