@@ -166,6 +166,8 @@ def _effective_dim(centers: Tensor, threshold: float = 0.9) -> int:
 class CrystalGeometry(nn.Module):
     """Distance-based scorer: vocabulary centers emitting pseudo-logits for CE."""
 
+    vocab_facing = ("centers",)
+
     metric_descriptions = {
         "crystal_centers_norm_mean": {
             "description": (
@@ -839,6 +841,8 @@ class CrystalSmearClassifier(CrystalVearClassifier):
     trained shells. A base plus zero-mean deviations has no such interior: the merge
     stays on the base's shell and the deviations perturb it.
     """
+
+    vocab_facing = ("lora_b",)
 
     def __init__(
         self,

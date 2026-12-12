@@ -49,6 +49,8 @@ class HaloGeometry(nn.Module):
     inference.
     """
 
+    vocab_facing = ("centers",)
+
     is_halo = True
 
     metric_descriptions = {

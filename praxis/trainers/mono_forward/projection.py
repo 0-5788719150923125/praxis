@@ -41,6 +41,8 @@ class ProjectionMatrix(nn.Module):
         - Output: ``[batch, seq_len, vocab_size]`` (goodness scores)
     """
 
+    vocab_facing = ("weight",)
+
     def __init__(self, hidden_size: int, vocab_size: int) -> None:
         super().__init__()
         self.weight = nn.Parameter(torch.empty(vocab_size, hidden_size))

@@ -71,6 +71,8 @@ def test_split_routes_tied_weight_to_adamw():
 class ByteClassifier(nn.Module):
     """A classifier sized to its own vocabulary, as a byte-latent encoder's is."""
 
+    vocab_facing = ("centers", "scorer")
+
     def __init__(self, vocab=24, hidden=16, period=24):
         super().__init__()
         self.vocab_size = vocab
@@ -92,8 +94,9 @@ class ByteLM(nn.Module):
 
 
 def test_split_finds_a_classifier_sized_to_its_own_vocabulary():
-    """The config's vocab_size is not the byte classifier's: its scorers still
-    leave the matrix path, and a tensor that merely shares the size stays."""
+    """The config's vocab_size is not the byte classifier's: its declared
+    scorers still leave the matrix path, and a tensor that merely shares the
+    size stays."""
     model = ByteLM()
     muon, adamw = _split_muon_params(model)
     adamw_names = _names(model, adamw)
@@ -130,6 +133,121 @@ def test_split_reads_parametrized_weights_by_their_logical_shape():
     assert _names(model, muon) == ["classifier.field", "h1.weight"]
 
 
+class Borrowing(nn.Module):
+    """A classifier that keeps a reference to the encoder, as BaseClassifier
+    does, with a byte vocabulary the same size as the width."""
+
+    vocab_facing = ("scorer",)
+
+    def __init__(self, encoder, width=16):
+        super().__init__()
+        self.vocab_size = width
+        self.hidden_size = width
+        self._encoder = encoder
+        self.scorer = nn.Linear(width, width, bias=False)
+
+
+class SquareByteLM(nn.Module):
+    def __init__(self, width=16):
+        super().__init__()
+        self.config = SimpleNamespace(vocab_size=4096, hidden_size=width)
+        self.encoder = nn.Sequential(nn.Linear(width, width), nn.Linear(width, width))
+        self.classifier = Borrowing(self.encoder, width)
+
+
+def test_split_ignores_what_a_classifier_borrows():
+    """With vocab 256 = width 256 every square matrix looked like a scorer, and
+    the classifier's parameters included the encoder it borrows: beta's six
+    encoder projections went to Lion. Roles are declared, not inferred."""
+    model = SquareByteLM()
+    muon, adamw = _split_muon_params(model)
+    assert _names(model, muon) == ["encoder.0.weight", "encoder.1.weight"]
+    assert "classifier.scorer.weight" in _names(model, adamw)
+
+
+class HeadLM(nn.Module):
+    """A foreign-style model: an undeclared head found through the HF API."""
+
+    def __init__(self, width=16):
+        super().__init__()
+        self.config = SimpleNamespace(vocab_size=width, hidden_size=width)
+        self.body = nn.Linear(width, width)
+        self.lm_head = nn.Linear(width, width, bias=False)
+
+    def get_output_embeddings(self):
+        return self.lm_head
+
+
+def test_split_takes_the_output_embeddings():
+    model = HeadLM()
+    muon, adamw = _split_muon_params(model)
+    assert _names(model, muon) == ["body.weight"]
+    assert "lm_head.weight" in _names(model, adamw)
+
+
+def test_split_names_an_undeclared_vocab_matrix(capsys):
+    """TinyLM's classifier declares nothing; its unambiguous vocab dimension
+    keeps it off Muon, and the log names it so it gets declared."""
+    model = TinyLM()
+    _, adamw = _split_muon_params(model)
+    assert "classifier.weight" in _names(model, adamw)
+    assert "classifier.weight" in capsys.readouterr().out
+
+
+# --------------------------------------------------------------------------
+# Weight decay follows WD_BAN_LIST under schedule-free
+# --------------------------------------------------------------------------
+
+
+def _step_with_zero_grads(model, optimizer):
+    before = {n: p.detach().clone() for n, p in model.named_parameters()}
+    for p in model.parameters():
+        p.grad = torch.zeros_like(p)
+    optimizer.step()
+    return {n: not torch.equal(before[n], p) for n, p in model.named_parameters()}
+
+
+def test_schedule_free_keeps_banned_params_undecayed():
+    """The wrapper used to take the largest base decay and apply it to every
+    parameter at z, norms and biases included."""
+    from praxis.optimization import get_optimizer
+
+    profile, _ = get_optimizer_profile("AdamW")
+    model = TinyLM()
+    opt = get_optimizer(model, wrappers=["schedule_free"], **profile)
+    moved = _step_with_zero_grads(model, opt)
+    assert moved["h1.weight"]  # decayed
+    for n in ("norm.weight", "norm.bias", "h1.bias", "embed.weight"):
+        assert not moved[n], n
+
+
+def test_schedule_free_muon_keeps_banned_params_undecayed():
+    from praxis.optimization import get_optimizer
+
+    profile, _ = get_optimizer_profile("Muon")
+    model = TinyLM()
+    opt = get_optimizer(model, wrappers=["schedule_free"], **profile)
+    moved = _step_with_zero_grads(model, opt)
+    assert moved["h1.weight"]
+    for n in ("norm.weight", "norm.bias", "embed.weight"):
+        assert not moved[n], n
+
+
+def test_schedule_free_average_ignores_the_lr():
+    """With r=0 each iterate's Polyak weight is lr_max**power, flat in the
+    step; upstream raised the step to the lr, leaning late."""
+    from praxis.optimization.indexed_state import IndexedScheduleFree
+
+    opt = IndexedScheduleFree(
+        torch.optim.SGD([nn.Parameter(torch.zeros(1))], lr=0.5), r=0
+    )
+    group = opt.param_groups[0]
+    group["step"] = 1
+    first = opt.average_weight(group)
+    group["step"] = 10_000
+    assert opt.average_weight(group) == first
+
+
 # --------------------------------------------------------------------------
 # _create_muon: internal AdamW vs composite secondary
 # --------------------------------------------------------------------------
@@ -148,3 +266,25 @@ def test_create_muon_builds_composite_with_secondary():
     assert isinstance(opt, CompositeOptimizer)
     assert type(opt.primary).__name__ == "Muon"
     assert type(opt.secondary).__name__ == "Lion"
+
+
+def test_muon_orthogonalizes_in_fp32_off_cuda(monkeypatch):
+    """bf16 Newton-Schulz is a tensor-core speedup; a CPU without bf16 matmul
+    units emulates it, 10-70x slower than fp32. Off CUDA, Muon runs it in fp32,
+    and a caller's explicit dtype still wins."""
+    import pytorch_optimizer.optimizer.muon as muon_module
+
+    from praxis.optimization import _newton_schulz_by_device
+
+    seen = []
+    monkeypatch.setattr(
+        muon_module,
+        "zero_power_via_newton_schulz_5",
+        lambda g, *a, dtype, **k: seen.append(dtype),
+    )
+    _newton_schulz_by_device()
+    _newton_schulz_by_device()  # idempotent: never wraps its own wrapper
+    newton_schulz = muon_module.zero_power_via_newton_schulz_5
+    newton_schulz(torch.randn(8, 4))
+    newton_schulz(torch.randn(8, 4), dtype=torch.bfloat16)
+    assert seen == [torch.float32, torch.bfloat16]

@@ -17,6 +17,8 @@ class LinearClassifier(BaseClassifier):
     encoder owns its full output pipeline (``handles_loss``, e.g. CALM).
     """
 
+    vocab_facing = ("scorer",)
+
     def __init__(self, config: Any, encoder: Optional[nn.Module] = None) -> None:
         super().__init__(config, encoder)
         dims = self.output_dims()

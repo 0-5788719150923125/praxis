@@ -39,42 +39,37 @@ def _lookahead(optimizer):
     return IndexedLookahead(optimizer, k=5, alpha=0.5, pullback_momentum="none")
 
 
-def _schedule_free_prep(optimizer) -> float:
+def _schedule_free_prep(optimizer) -> None:
     """Schedule-free wants a boosted lr and weight decay applied at ``z`` (not
-    in the base optimizer). Boost every group's lr 2x and capture+zero the base
-    weight decay; return the captured value for the wrapper. Equivalent to the
-    old pre-creation handling (lr*2 commutes with tasker-LR promotion)."""
-    wd = 0.0
+    in the base optimizer). Boost every group's lr 2x and move each group's own
+    decay to ``schedule_free_decay``, which the wrapper applies per group - so
+    the groups the base exempted (WD_BAN_LIST) stay exempt (lr*2 commutes with
+    tasker-LR promotion)."""
     for group in optimizer.param_groups:
         group["lr"] *= 2.0
-        wd = max(wd, float(group.get("weight_decay", 0.0) or 0.0))
+        group["schedule_free_decay"] = float(group.get("weight_decay", 0.0) or 0.0)
         group["weight_decay"] = 0.0
-    return wd
 
 
 def _schedule_free(optimizer):
-    wd = _schedule_free_prep(optimizer)
-    return IndexedScheduleFree(
-        optimizer, momentum=SCHEDULE_FREE_MOMENTUM, r=0, weight_decay=wd
-    )
+    _schedule_free_prep(optimizer)
+    return IndexedScheduleFree(optimizer, momentum=SCHEDULE_FREE_MOMENTUM, r=0)
 
 
 _schedule_free.disables_schedule = True
 
 
 def _gated_schedule_free(optimizer):
-    wd = _schedule_free_prep(optimizer)
-    return GatedScheduleFree(
-        optimizer, momentum=SCHEDULE_FREE_MOMENTUM, weight_decay=wd
-    )
+    _schedule_free_prep(optimizer)
+    return GatedScheduleFree(optimizer, momentum=SCHEDULE_FREE_MOMENTUM)
 
 
 _gated_schedule_free.disables_schedule = True
 
 
 def _wave_schedule_free(optimizer):
-    wd = _schedule_free_prep(optimizer)
-    return WaveScheduleFree(optimizer, momentum=SCHEDULE_FREE_MOMENTUM, weight_decay=wd)
+    _schedule_free_prep(optimizer)
+    return WaveScheduleFree(optimizer, momentum=SCHEDULE_FREE_MOMENTUM)
 
 
 _wave_schedule_free.disables_schedule = True

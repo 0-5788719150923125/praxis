@@ -127,6 +127,8 @@ class LocalExpert(RemoteExpert):
     the default expert and to simulate a swarm single-host.
     """
 
+    vocab_facing = ("projection",)
+
     kind = "local"
 
     def __init__(

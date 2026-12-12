@@ -1511,6 +1511,8 @@ class HarmonicClassifier(BaseClassifier):
     standalone and encoder modes.
     """
 
+    vocab_facing = ("scorer",)
+
     def __init__(
         self,
         config: Any,

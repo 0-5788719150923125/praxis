@@ -55,71 +55,95 @@ def _promote_tasker_lr(optimizer, model) -> None:
                 return
 
 
-def _split_muon_params(model):
-    """Partition params for Muon: only interior >=2D matrices get
-    orthogonalized; embeddings, the classifier, norms, biases and scalars go to
-    Muon's internal AdamW.
+def _vocab_parameter_ids(model):
+    """``id`` of every parameter that indexes tokens: an input or output
+    embedding, a classifier's scorer or centers, a byte model's logit head.
 
-    Muon's library routing is purely ``ndim >= 2`` - it does NOT detect
-    embeddings/classifiers despite the docstring, so without this split it would
-    orthogonalize the embedding and output matrices (the classic instability).
-    A ``vocab_size`` dimension in the shape flags embeddings, the classifier, and any
-    tied weight at once; ``nn.Embedding`` membership is the belt-and-suspenders.
-    The config's size is not the only vocabulary, though: a byte-latent classifier
-    classifies the encoder's byte vocabulary, so every module that declares its
-    own ``vocab_size`` also flags the parameters under it that carry that size.
-    Shapes are read LOGICALLY: a parametrized weight (a ghost transform) stores
-    a factor of a different shape, so both checks look at the tensor the module
-    computes with, and a lookup table's parametrization counts as the table.
-    On doubt we route to AdamW (safe) rather than Muon.
+    Found by role, never by shape. Every ``nn.Embedding``/``nn.EmbeddingBag``
+    counts, as do the modules ``get_input_embeddings``/``get_output_embeddings``
+    return (a foreign model's ``lm_head``), and any attribute a module names in
+    its ``vocab_facing`` tuple - a submodule (all its params) or a parameter. A
+    parametrized attribute (a ghost transform) counts through the factors it
+    is computed from, since those are the tensors the optimizer holds.
     """
-    import torch
     import torch.nn as nn
     from torch.nn.utils import parametrize
 
-    shapes = {}  # id(param) -> the logical shape it stands for
-    with torch.no_grad():
-        for m in model.modules():
-            if parametrize.is_parametrized(m):
-                for name, plist in m.parametrizations.items():
-                    logical = tuple(getattr(m, name).shape)
-                    for p in plist.parameters():
-                        shapes[id(p)] = logical
+    ids = set()
 
-    def shape(p):
-        return shapes.get(id(p), tuple(p.shape))
+    def take(module):
+        ids.update(id(p) for p in module.parameters())
 
-    vocab = getattr(getattr(model, "config", None), "vocab_size", None)
-    emb_ids = {
-        id(p)
-        for m in model.modules()
-        if isinstance(m, (nn.Embedding, nn.EmbeddingBag))
-        for p in m.parameters()
-    }
-    # A classifier's matrix is [vocab, width]; requiring the width as well keeps
-    # a tensor that only happens to share the vocabulary's size (a sequence
-    # period, a rank) on the matrix path.
-    config = getattr(model, "config", None)
-    widths = {getattr(config, k, None) for k in ("hidden_size", "embed_size")}
-    classifier_ids = set()
     for m in model.modules():
-        size = getattr(m, "vocab_size", None)
-        if not isinstance(size, int) or isinstance(size, bool) or size <= 0:
+        if isinstance(m, (nn.Embedding, nn.EmbeddingBag)):
+            take(m)
+        for name in getattr(m, "vocab_facing", ()):
+            if parametrize.is_parametrized(m, name):
+                take(m.parametrizations[name])
+                continue
+            target = getattr(m, name, None)
+            if isinstance(target, nn.Module):
+                take(target)
+            elif isinstance(target, nn.Parameter):
+                ids.add(id(target))
+    for getter in ("get_input_embeddings", "get_output_embeddings"):
+        try:
+            module = getattr(model, getter)()
+        except (AttributeError, NotImplementedError):
             continue
-        own = widths | {getattr(m, "hidden_size", None)}
-        for p in m.parameters():
-            s = shape(p)
-            if len(s) == 2 and size in s and (s[0] in own or s[1] in own):
-                classifier_ids.add(id(p))
-    muon_params, adamw_params = [], []
+        if not isinstance(module, nn.Module) or module is model:
+            continue
+        # A composite classifier comes back whole; its parts declare themselves
+        # through ``vocab_facing``, and descending into it here would reach
+        # whatever it borrows (a byte-latent encoder). A parametrization is
+        # the leaf's own weight, not a part.
+        if all(name == "parametrizations" for name, _ in module.named_children()):
+            take(module)
+    return ids
+
+
+def _split_muon_params(model):
+    """Partition params for Muon: interior >=2D matrices get orthogonalized;
+    token-indexing params, norms, biases and scalars go to the secondary (or
+    Muon's internal AdamW).
+
+    Muon's library routing is purely ``ndim >= 2``, so without this split it
+    would orthogonalize the embedding and output matrices (the classic
+    instability). Token-indexing params are found by role
+    (:func:`_vocab_parameter_ids`), not by a vocabulary-sized dimension: a byte
+    vocabulary of 256 next to a width of 256 made every square matrix look like
+    a classifier, and a classifier's parameters include whatever it borrows.
+
+    A matrix that carries ``config.vocab_size`` but declares no role, where that
+    size is no width of the model, is probably a missed declaration: it goes to
+    the secondary, and is named, so it gets declared.
+    """
+    vocab_ids = _vocab_parameter_ids(model)
+    config = getattr(model, "config", None)
+    vocab = getattr(config, "vocab_size", None)
+    widths = {getattr(config, k, None) for k in ("hidden_size", "embed_size")}
+    suspect = vocab if isinstance(vocab, int) and vocab not in widths else None
+
+    names = {}
+    for n, p in model.named_parameters(remove_duplicate=False):
+        names.setdefault(id(p), n)
+    muon_params, adamw_params, undeclared = [], [], []
     for p in model.parameters():
         if not p.requires_grad:
             continue
-        is_vocab = (vocab is not None and vocab in shape(p)) or id(p) in classifier_ids
-        if p.ndim < 2 or is_vocab or id(p) in emb_ids:
+        if p.ndim < 2 or id(p) in vocab_ids:
             adamw_params.append(p)
+        elif suspect is not None and suspect in p.shape:
+            adamw_params.append(p)
+            undeclared.append(names.get(id(p), "?"))
         else:
             muon_params.append(p)
+    if undeclared:
+        print(
+            f"[Optimizer] {len(undeclared)} matrix(es) carry vocab_size {suspect} "
+            f"but declare no role, so they stay off Muon: {', '.join(undeclared)}. "
+            "Name them in their module's `vocab_facing`."
+        )
     return muon_params, adamw_params
 
 
@@ -146,7 +170,18 @@ def _newton_schulz_by_device():
     muon_module.zero_power_via_newton_schulz_5 = newton_schulz
 
 
-def _build_muon(muon_params, adamw_params, profile):
+def _wd_banned_ids(model, ban_list):
+    """``id`` of every parameter WD_BAN_LIST exempts from weight decay, matched
+    the way ``create_optimizer`` matches it (parameter path or module class)."""
+    from pytorch_optimizer import get_optimizer_parameters
+
+    if not ban_list:
+        return set()
+    _, banned = get_optimizer_parameters(model, 1.0, list(ban_list))
+    return {id(p) for p in banned["params"]}
+
+
+def _build_muon(muon_params, adamw_params, profile, banned=frozenset()):
     """Construct Muon across its two incompatible APIs (Praxis tracks bleeding
     edge, so we adapt rather than pin).
 
@@ -156,6 +191,7 @@ def _build_muon(muon_params, adamw_params, profile):
       internal-AdamW betas live under ``adamw_betas``.
 
     ``adamw_params=None`` builds a Muon-only optimizer (the composite primary).
+    ``banned`` (param ids) get their own zero-decay Muon group.
     """
     import inspect
 
@@ -171,7 +207,11 @@ def _build_muon(muon_params, adamw_params, profile):
             return Muon(muon_params, adamw_params=adamw_params, **kwargs)
         return Muon(muon_params, **kwargs)
 
-    groups = [dict(params=muon_params, use_muon=True)]
+    decayed = [p for p in muon_params if id(p) not in banned]
+    exempt = [p for p in muon_params if id(p) in banned]
+    groups = [dict(params=decayed, use_muon=True)] if decayed else []
+    if exempt:
+        groups.append(dict(params=exempt, use_muon=True, weight_decay=0.0))
     if adamw_params:
         groups.append(dict(params=adamw_params, use_muon=False))
     return Muon(groups, **profile)
@@ -183,9 +223,8 @@ def _create_muon(model, **profile):
 
     With ``secondary_optimizer`` set (e.g. "Lion"), those params get their own
     optimizer via :class:`CompositeOptimizer`; otherwise they use Muon's
-    internal AdamW. Weight decay (decoupled) applies only to the orthogonalized
-    matrices - the vocab-facing group stays undecayed except for its 2D members
-    (embeddings/classifier).
+    internal AdamW. Weight decay (decoupled) never touches what WD_BAN_LIST
+    names; the secondary also leaves its 1D params (norms, biases) undecayed.
     """
     from pytorch_optimizer import Muon
 
@@ -194,6 +233,7 @@ def _create_muon(model, **profile):
     # set the decay on the vocab-facing group (embeddings/classifier/crystal centers)
     # independently of the borrowed secondary profile's default.
     secondary_wd = profile.pop("secondary_weight_decay", None)
+    banned = _wd_banned_ids(model, profile.get("wd_ban_list"))
     profile = {
         k: v for k, v in profile.items() if k not in ("optimizer_name", "wd_ban_list")
     }
@@ -206,13 +246,13 @@ def _create_muon(model, **profile):
             f"[Optimizer] Muon: {len(muon_params)} matrices orthogonalized, "
             f"{len(adamw_params)} params (embeddings/classifier/norms/biases) on AdamW."
         )
-        return _build_muon(muon_params, adamw_params, profile)
+        return _build_muon(muon_params, adamw_params, profile, banned)
 
     # Composite: Muon orthogonalizes the body; a separate optimizer drives the
     # vocab-facing params (so Muon gets only the interior group).
-    primary = _build_muon(muon_params, None, profile)
+    primary = _build_muon(muon_params, None, profile, banned)
     secondary, sec_lr = _build_secondary(
-        secondary_name, adamw_params, wd_override=secondary_wd
+        secondary_name, adamw_params, wd_override=secondary_wd, banned=banned
     )
     ratio = sec_lr / float(profile["lr"])
     print(
@@ -232,6 +272,7 @@ def _create_lion_geo(model, **profile):
 
     secondary_name = profile.pop("secondary_optimizer", None) or "Lion"
     secondary_wd = profile.pop("secondary_weight_decay", None)
+    banned = _wd_banned_ids(model, profile.get("wd_ban_list"))
     profile = {
         k: v for k, v in profile.items() if k not in ("optimizer_name", "wd_ban_list")
     }
@@ -241,7 +282,7 @@ def _create_lion_geo(model, **profile):
 
     primary = LionGeo(geo_params, **profile)
     secondary, sec_lr = _build_secondary(
-        secondary_name, vocab_params, wd_override=secondary_wd
+        secondary_name, vocab_params, wd_override=secondary_wd, banned=banned
     )
     ratio = sec_lr / float(profile["lr"])
     print(
@@ -252,9 +293,10 @@ def _create_lion_geo(model, **profile):
     return CompositeOptimizer(primary, secondary, secondary_lr_ratio=ratio)
 
 
-def _build_secondary(name, params, wd_override=None):
+def _build_secondary(name, params, wd_override=None, banned=frozenset()):
     """Build the composite's secondary optimizer over ``params``, with weight
-    decay only on its >=2D members (embeddings/classifier), not norms/biases.
+    decay only on its >=2D members that ``banned`` (WD_BAN_LIST's param ids)
+    does not exempt - so not on norms, biases or embedding tables.
     ``wd_override`` (when not None) replaces the borrowed profile's weight decay.
     Returns ``(optimizer, base_lr)``."""
     from pytorch_optimizer import load_optimizer
@@ -285,14 +327,18 @@ def _build_secondary(name, params, wd_override=None):
     # Identity, not ``in``: tensor __eq__ is elementwise and would raise here.
     gc_ids = {id(p) for p in frozen_by_gc}
     rest = [p for p in params if id(p) not in gc_ids]
-    decay = [p for p in rest if p.ndim >= 2]
-    nodecay = [p for p in rest if p.ndim < 2]
+    decayed = lambda p: p.ndim >= 2 and id(p) not in banned  # noqa: E731
     groups = [
-        {"params": decay, "weight_decay": wd},
-        {"params": nodecay, "weight_decay": 0.0},
+        {"params": [p for p in rest if decayed(p)], "weight_decay": wd},
+        {"params": [p for p in rest if not decayed(p)], "weight_decay": 0.0},
     ]
     if frozen_by_gc:
-        groups.append({"params": frozen_by_gc, "weight_decay": wd, "use_gc": False})
+        for decay in (True, False):
+            group = [p for p in frozen_by_gc if decayed(p) == decay]
+            if group:
+                groups.append(
+                    {"params": group, "weight_decay": wd if decay else 0.0, "use_gc": False}
+                )
         print(
             f"[Optimizer] {len(frozen_by_gc)} param(s) with GC-degenerate shapes "
             f"({', '.join(sorted({str(tuple(p.shape)) for p in frozen_by_gc}))}) "

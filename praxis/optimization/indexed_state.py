@@ -51,6 +51,80 @@ class IndexedScheduleFree(ScheduleFreeWrapper):
     the weights only if they were saved as ``x``.
     """
 
+    def decay(self, group) -> float:
+        """This group's weight decay. ``_schedule_free_prep`` moves each base
+        group's own decay here, so a group the base optimizer exempted (norms,
+        biases, everything WD_BAN_LIST names) stays exempt; ``weight_decay``
+        is only the fallback for a group built without the prep."""
+        return group.get("schedule_free_decay", self.weight_decay)
+
+    def average_weight(self, group) -> float:
+        """Polyak weight of this step's iterate: ``step**r * lr_max**power``.
+        Upstream raises the step to ``group['lr']`` instead of ``r``, which
+        leans the average toward late iterates by an amount set by the lr."""
+        lr = group["lr"] * group.get("d", 1.0)
+        lr_max = group["lr_max"] = max(lr, group.get("lr_max", 0))
+        return (group["step"] ** self.r) * (lr_max**self.weight_lr_power)
+
+    @torch.no_grad()
+    def step(self, closure=None):
+        if not self.train_mode:
+            raise ValueError(
+                "optimizer was not in train mode when step is called. "
+                "call .train() before training"
+            )
+
+        loss = None
+        if closure is not None:
+            with torch.enable_grad():
+                loss = closure()
+
+        for group in self.param_groups:
+            self.init_group(group)
+            group["step"] += 1
+            decay = self.decay(group)
+            for p in group["params"]:
+                if p.grad is None:
+                    continue
+                grad = p.grad
+                self.maximize_gradient(grad, maximize=self.maximize)
+                z = self.state[p]["z"]
+                self.apply_weight_decay(
+                    z,
+                    grad=grad,
+                    lr=group["lr"],
+                    weight_decay=decay,
+                    weight_decouple=True,
+                    fixed_decay=False,
+                )
+                self.apply_weight_decay(
+                    p,
+                    grad=grad,
+                    lr=group["lr"],
+                    weight_decay=decay,
+                    weight_decouple=True,
+                    fixed_decay=False,
+                    ratio=1.0 - self.momentum,
+                )
+                p.lerp_(end=z, weight=1.0 - 1.0 / self.momentum)
+                self.swap(z, p)
+
+        self.optimizer.step()
+
+        for group in self.param_groups:
+            weight = self.average_weight(group)
+            weight_sum = group["weight_sum"] = group.get("weight_sum", 0.0) + weight
+            checkpoint = weight / weight_sum if weight_sum != 0.0 else 0.0
+            for p in group["params"]:
+                if p.grad is None:
+                    continue
+                z = self.state[p]["z"]
+                self.swap(z, p)
+                p.lerp_(end=z, weight=checkpoint)
+                p.lerp_(end=z, weight=1.0 - self.momentum)
+
+        return loss
+
     def state_dict(self) -> dict:
         return {
             "schedulefree_state": state_by_index(self),

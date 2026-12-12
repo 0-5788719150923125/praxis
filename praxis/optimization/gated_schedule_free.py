@@ -106,7 +106,7 @@ class GatedScheduleFree(IndexedScheduleFree):
                     z,
                     grad,
                     lr=group["lr"],
-                    weight_decay=self.weight_decay,
+                    weight_decay=self.decay(group),
                     weight_decouple=True,
                     fixed_decay=False,
                 )
@@ -114,7 +114,7 @@ class GatedScheduleFree(IndexedScheduleFree):
                     p,
                     grad,
                     lr=group["lr"],
-                    weight_decay=self.weight_decay,
+                    weight_decay=self.decay(group),
                     weight_decouple=True,
                     fixed_decay=False,
                     ratio=1.0 - self.momentum,
@@ -127,9 +127,7 @@ class GatedScheduleFree(IndexedScheduleFree):
         gates = []
         for group in self.param_groups:
             group["step"] = group["step"] + 1 if "step" in group else 1
-            lr = group["lr"] * group.get("d", 1.0)
-            lr_max = group["lr_max"] = max(lr, group.get("lr_max", 0))
-            weight = (group["step"] ** group["lr"]) * (lr_max**self.weight_lr_power)
+            weight = self.average_weight(group)
             weight_sum = group["weight_sum"] = group.get("weight_sum", 0.0) + weight
             checkpoint = weight / weight_sum if weight_sum != 0.0 else 0.0
 

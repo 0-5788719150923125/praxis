@@ -1366,6 +1366,8 @@ class RecurrentEntropyModel(nn.Module):
     based on prediction difficulty.
     """
 
+    vocab_facing = ("output",)
+
     def __init__(
         self,
         vocab_size: int = 256,
@@ -1695,6 +1697,8 @@ class ConvEntropyModel(nn.Module):
     Uses a stack of dilated convolutions to efficiently model token sequences
     for entropy-based patching.
     """
+
+    vocab_facing = ("output",)
 
     def __init__(
         self,
@@ -2031,6 +2035,8 @@ class TransformerEntropyModel(nn.Module):
     Uses transformer blocks with sliding window attention to efficiently model
     token sequences for entropy-based patching.
     """
+
+    vocab_facing = ("output",)
 
     def __init__(
         self,
