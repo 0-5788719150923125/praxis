@@ -83,8 +83,8 @@ That picture is correct when the model has one knob mediating both terms - one s
       \node[font=\scriptsize] at (axis cs:0.92,1.66) {total};
       \node[font=\scriptsize, blue!55] at (axis cs:3.3,0.2) {bias$^2$};
       \node[font=\scriptsize, blue!55] at (axis cs:2.95,1.32) {variance};
-      \draw[densely dashed, gray] (axis cs:1.72,0) -- (axis cs:1.72,0.62);
-      \node[font=\scriptsize, gray, anchor=north] at (axis cs:1.72,-0.01) {min};
+      \draw[densely dashed, gray] (axis cs:1.58,0) -- (axis cs:1.58,0.42);
+      \node[font=\scriptsize, gray, anchor=north] at (axis cs:1.58,-0.01) {min};
     \end{axis}
   \end{tikzpicture}
   \end{minipage}\hfill
@@ -242,31 +242,31 @@ The \textit{outer representation} would anchor the model at the edges of the win
       \node[font=\scriptsize,text=black!55] at (4.0,-10.4) {interior-running};
     \end{scope}
     % ===== Panel 2: outer (ours), or ghostmax without dropoff, or absent =====
+    % Ghostmax adds a zero-valued key at the head of every row: column 0, white
+    % because attention spent there contributes nothing. No row or real key is
+    % removed, so the causal triangle shifts right by one. Dropoff (warp)
+    % zeroes the value of the window's newest position, the tip cell.
+    % praxis/attention/self_attention.py.
     \ifpaperGhostmax
-    % \rimEnd is the first query row the objective does not train: the last
-    % row (7) when dropoff sinks it, past the grid (8) when it does not.
-    \ifpaperDropoff\def\rimEnd{7}\else\def\rimEnd{8}\fi
     \begin{scope}[shift={(11,0)}]
       \foreach \r in {0,...,7}{
-        \foreach \c in {0,...,7}{
-          \ifnum\r=0 \fill[masked] (\c,-\r) rectangle (\c+1,-\r-1);
+        \foreach \c in {0,...,8}{
+          \ifnum\c=0 \fill[masked] (\c,-\r) rectangle (\c+1,-\r-1);
           \else
-            \ifnum\r=\rimEnd\relax \fill[masked] (\c,-\r) rectangle (\c+1,-\r-1);
-            \else
-              \ifnum\c>\r \fill[masked] (\c,-\r) rectangle (\c+1,-\r-1);
-              \else
-                \ifnum\c=0
-                  \pgfmathtruncatemacro{\shade}{round((\rimEnd-1-\r)/(\rimEnd-2)*60+10)}
-                  \fill[blue!\shade] (\c,-\r) rectangle (\c+1,-\r-1);
-                \else \fill[attend] (\c,-\r) rectangle (\c+1,-\r-1);\fi
-              \fi
-            \fi
+            \pgfmathtruncatemacro{\k}{\c-1}
+            \ifnum\k>\r \fill[masked] (\c,-\r) rectangle (\c+1,-\r-1);
+            \else \fill[attend] (\c,-\r) rectangle (\c+1,-\r-1);\fi
           \fi
           \draw[cb] (\c,-\r) rectangle (\c+1,-\r-1);
         }
       }
-      \node[font=\footnotesize] at (4.0,-9.4) {\ifpaperDropoff outer (ours)\else ghostmax\fi};
-      \node[font=\scriptsize,text=black!55] at (4.0,-10.4) {\ifpaperDropoff learns the rim\else anchored at the head\fi};
+      \ifpaperDropoff
+        \fill[masked] (8,-7) rectangle (9,-8);
+        \draw[cb] (8,-7) rectangle (9,-8);
+      \fi
+      \node[font=\scriptsize,text=black!55] at (0.5,0.8) {ghost};
+      \node[font=\footnotesize] at (4.5,-9.4) {\ifpaperDropoff outer (ours)\else ghostmax\fi};
+      \node[font=\scriptsize,text=black!55] at (4.5,-10.4) {\ifpaperDropoff learns the rim\else anchored at the head\fi};
     \end{scope}
     \fi
     % ===== Panel 3: bidirectional (BERT) =====
@@ -287,7 +287,7 @@ The \textit{outer representation} would anchor the model at the edges of the win
       \node[font=\scriptsize,text=black!55] at (4.0,-10.4) {interior-filling};
     \end{scope}
   \end{tikzpicture}
-  \caption{Where the learning pressure falls, read as an attention mask (rows = query position $i$, columns = key position $j$; a blue cell means $i$ attends to $j$). \textbf{Causal (GPT)} is lower-triangular: every position predicts the next from its past, so pressure runs along the interior. \textbf{Bidirectional (BERT)} is the full square with a few interior query rows held out as masked targets (the white bands): pressure fills the interior. \ifpaperDropoff\textbf{Outer (ours)} keeps the causal triangle but drops the first and last query rows to sinks - ghostmax at the head, dropoff at the tail - so the objective is anchored at the edges of the window rather than its middle: it learns the rim.\else\ifpaperGhostmax\textbf{Ghostmax} (this run) keeps the causal triangle and drops only the first query row to the ghost sink, so the objective is anchored at the head of the window. The outer reading would also drop the last row to a sink at the tip, which this run does not build.\else This run builds neither attention sink, so its attention is the causal panel.\fi\fi}
+  \caption{Where the learning pressure falls, read as an attention mask (rows = query position $i$, columns = key position $j$; a blue cell means $i$ attends to $j$). \textbf{Causal (GPT)} is lower-triangular: every position predicts the next from its past, so pressure runs along the interior. \textbf{Bidirectional (BERT)} is the full square with a few interior query rows held out as masked targets (the white bands): pressure fills the interior. \ifpaperDropoff\textbf{Outer (ours)} keeps the whole causal triangle and adds two sinks: the ghost, a zero-valued key prepended to every row (the white column at the left) that any query can fall back to, and dropoff at the tip (the white corner), which zeroes the value of the window's newest position so it cannot simply be copied. The objective is anchored at the edges of the window rather than its middle: it learns the rim.\else\ifpaperGhostmax\textbf{Ghostmax} (this run) keeps the whole causal triangle and adds the ghost, a zero-valued key prepended to every row (the white column at the left, shifting the triangle right by one) that any query can fall back to, so attention is anchored at the head of the window. The outer reading would add a second sink at the tip, which this run does not build.\else This run builds neither attention sink, so its attention is the causal panel.\fi\fi}
   \label{fig:masks}
 \end{figure}
 
@@ -403,9 +403,7 @@ Here is the claim the rest of the paper has been building toward, stated as a co
 
 A model that represents its corpus as a \textit{mean} - a consensus, an average of examples - must spend resources roughly in proportion to the number of distinct patterns it needs to express. To hold $N$ patterns it allocates capacity that grows with $N$. This is the linear regime, and it is consistent with why scaling laws ask for ever more parameters and tokens to buy each further increment of capability~\cite{kaplan2020}.
 
-A model that represents its corpus as \textit{interference} - a superposition of $K$ frequency components - addresses a combinatorially larger space. $K$ components with learnable amplitudes and frozen, equidistributed phases produce a field whose distinguishable configurations grow exponentially in $K$, because it is the \textit{pattern of constructive and destructive interference} across components that carries information, not the components individually. To express $N$ configurations you need on the order of $\log N$ components. This is the logarithmic regime. The same asymmetry shows up in time: the transform that builds the field is $O(n \log n)$, and a single transform realizes the whole interference pattern at once rather than enumerating its parts.
-
-\paperFramingInterference
+A model that represents its corpus as \textit{interference} - a superposition of $K$ frequency components - addresses a combinatorially larger space. $K$ components with learnable amplitudes and frozen, equidistributed phases produce a field whose distinguishable configurations grow exponentially in $K$, because it is the \textit{pattern of constructive and destructive interference} across components that carries information, not the components individually. To express $N$ configurations you need on the order of $\log N$ components. This is the logarithmic regime (Figure~\ref{fig:scaling}). The same asymmetry shows up in time: the transform that builds the field is $O(n \log n)$, and a single transform realizes the whole interference pattern at once rather than enumerating its parts.
 
 \begin{figure}[ht]
     \centering
@@ -443,6 +441,14 @@ A model that represents its corpus as \textit{interference} - a superposition of
     \label{fig:scaling}
 \end{figure}
 
+\paperFramingInterference
+
+
+% Figure 1's U read as a supply-and-demand chart: efficiency on a frontier,
+% double descent, rival and non-rival codes. Injected by praxis/pillars/build.py;
+% see framing/abundance-frontier.md.
+\paperFramingAbundance
+
 \subsection{The exponential edge}
 
 Why should a learned network be able to live in the interference regime at all? Because the transformer already computes on an exponential substrate. Every attention layer is a softmax, $\exp(\cdot)/\sum\exp(\cdot)$, which amplifies small differences and converts addition into multiplication; the network is kept numerically alive only by normalization holding activations in the narrow band where the exponential is both sensitive and stable. The same function, given an imaginary argument, is a rotation: the exponential that makes attention multiplicative is the one that makes a phase turn. The harmonic head writes interference patterns onto a substrate that was always exponential.
@@ -463,7 +469,6 @@ Praxis~\cite{praxis2025} is a registry-based framework in which every component 
     \paperFramingFramework
     \item \textbf{Reversible residuals}~\cite{gomez2017reversible} require invertibility throughout the forward pass, forbidding destructive compression and so forcing reconstruction-preserving representations.
     \item \textbf{Attention variants} (multi-head, sliding-window, gated, structured $O(n\cdot c)$, and others) each impose a different relational geometry on the sequence.
-    \item \textbf{Mixture-of-experts routing}~\cite{shazeer2017outrageously} and \textbf{tool integration} let several geometries coexist and let external, bias-free computation enter the loop.
 \end{itemize}
 
 \paperOptimizationSection

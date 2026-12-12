@@ -12,7 +12,9 @@
 > and where a Siamese network fits (as the judge). The DEQ runs (byte-latent-m,
 > -n, -o) supply the loop. Later the same day: a noise pass as the judge's
 > floor (4a), noise as the source of variation the judge selects from (4b),
-> and constant blend weights as the way around best-of-N (4c).
+> and constant blend weights as the way around best-of-N (4c). Two days later
+> (2026-12-12): every weight mirrored by a fast one, with the fast weights
+> written as a harmonic field over weight space (4d).
 > Prior art below is from memory and was **not
 > searched**; search before building.
 >
@@ -372,6 +374,100 @@ read's measured gain so the bound above holds), not from a flag.
 
 ---
 
+## 4d. Every weight mirrored: a harmonic field over weight space
+
+Raised 2026-12-12 from the paper's claim "that the geometry a model is allowed
+to represent, not its size, determines the patterns accessible to it during
+finite training". The proposal: every slow parameter is mirrored by a fast
+weight that modulates it during the forward pass. The slow weights are the
+foundation; the fast weights let the model express new geometry on every pass,
+and the K frequency components turning in unison contort the fast weights into
+whatever arrangement the downstream computation needs.
+
+**What already does this.** Input-dependent weights are in every transformer.
+Attention builds a new mixing matrix from the input on each pass, and linear
+attention is literally a fast-weight programmer (Schlag, Irie and Schmidhuber,
+2021). Gating is per-token weight modulation in disguise:
+`W (x ⊙ g(x)) = (W diag(g(x))) x`, so a GLU rescales every column of its output
+matrix for every token. FiLM does the same with feature-wise scale and shift.
+Hypernetworks, gating, attention and FiLM are one family, multiplicative
+interactions, `y = W(x) x` (Jayakumar et al., 2020). "Novel geometry on every
+pass" is therefore true of attention already; the exact phrase is
+input-dependent geometry. After training, slow weights plus the fast-weight
+generator are still one fixed function of the input. Fast weights change which
+functions are cheap to compute and to find, not which functions exist. (Praxis's
+default dense block is `GatedLinearMLP`; beta and the byte-latent runs use
+`ffn_type: mlp`, so their only multiplicative interaction is attention.)
+
+**Two limits on mirroring every parameter.**
+
+- *Cost.* An unstructured fast copy of a `D × D` matrix is `D²` numbers per
+  token per matrix, and a generator producing them from a `D`-wide state needs
+  on the order of `D³` parameters. Any workable version is low-rank or
+  otherwise structured.
+- *Information.* The fast weights at token t are computed from the context, so
+  they hold nothing the context did not. What the bound allows is computation:
+  the same information laid out so later layers can use it more cheaply. That
+  is self_edit.md's bound, and the reason a fast path can lose to attention.
+
+**The harmonic form.** Write the fast part of a weight matrix as a field over
+its (row, column) indices instead of over (position, feature):
+
+```
+W(x) = W_slow + ΔW(x),     ΔW(x) = Σ_k a_k(x) B_k
+B_k[i, j] = cos(ω_k^r i + ω_k^c j + φ_k)        (frozen lattice, Weyl phases)
+```
+
+The slow weights are the static grid, the bias axis. The amplitudes `a_k(x)`
+are the input-conditional delta, the variance axis. This is the paper's split,
+moved from the head into every layer, and it is the "foundation plus
+modulation" picture stated exactly. HyperNEAT already generates weights as a
+function of their coordinates, often through periodic functions, but evolved
+once and static; FourierFT (Gao et al., 2024) fine-tunes `ΔW` through a few
+spectral coefficients, but once per task. Amplitudes that change per token look
+like the new combination (from memory, not searched).
+
+**It is cheap, and it reduces to something familiar.** Each `B_k` has rank at
+most 2, because `cos(a + b) = cos a cos b - sin a sin b`. With `K` components,
+`ΔW` has rank at most `2K`, and
+
+```
+ΔW(x) x = U (ã(x) ⊙ Vᵀ x)
+```
+
+where `V` holds the column sinusoids `cos(ω_k^c j)`, `sin(ω_k^c j)` (`D × 2K`),
+`U` the row sinusoids with their phases, and `ã` the amplitudes paired with
+signs. That costs `O(K D)`, or `O(D log D)` through an FFT when the frequencies
+sit on the lattice. Written out, it is a gated layer whose two projections are
+a frozen Fourier basis instead of learned matrices. **The mechanism is a gate;
+what is new is the frozen basis.** Whether a fixed harmonic basis for the gate
+makes useful functions easier to reach than learned projections of the same
+rank is exactly the paper's sentence, tested in weight space. The counting
+proposition carries over: `K` amplitudes at a fixed resolution address
+exponentially many `ΔW`, with its caveats intact (any distributed code does
+the same, and under a decaying envelope with bounded amplitudes capacity
+saturates in `K`).
+
+**Inside the solve.** In an equilibrium loop the amplitudes can be recomputed
+from each loop's state, so the weights develop across the solve at a cost of
+`K` numbers per position per loop. That is a cheaper candidate for Section 7's
+branch than a bank of four delta-rule scans. It also answers part of 4c's open
+question: `||ΔW||₂ ≤ Σ_k |a_k| ||B_k||₂`, and the `||B_k||₂` are fixed at
+initialization because the basis is frozen. A cap on the amplitudes therefore
+bounds the block's Lipschitz change exactly, and the cap comes from the block's
+own basis, not from a flag.
+
+**The comparison that decides it.** At equal rank and compute: (i) the harmonic
+modulation, frozen `U` and `V`, learned `a(x)`; (ii) the same layer with
+learned `U` and `V`, a plain low-rank gated adapter; (iii) neither. Arm (ii) has
+`4KD` more parameters, and that difference is the point of a frozen basis, so
+the result is reported at equal rank with the parameter counts beside it. The
+reads: amplitude RMS (is the path used), Hoyer concentration of `a` across `k`
+(is the spectrum spread or collapsing), the code-shape probe (does the frozen
+basis move where the code lands), and a fast-off probe as in Section 7.
+
+---
+
 ## 5. A variant closer to biomorphs: offspring per loop
 
 The bank in Section 2 is K fixed rules. Biomorphs work differently: one parent,
@@ -464,6 +560,8 @@ example `--fast-weights siamese_bank`).
 3. **The offspring variant** (Section 5), only if the judge earns its place.
 4. **Per-connection `α`** on a small dense block (the true differentiable
    plasticity form), only if per-channel `α` shows life.
+5. **Harmonic weight modulation** (4d), as an alternative branch for -p or
+   its own arm: frozen-basis against learned-basis gating at equal rank.
 
 ---
 
@@ -501,15 +599,21 @@ example `--fast-weights siamese_bank`).
 - Dawkins, The Blind Watchmaker, 1986 (biomorphs).
 - Fung et al., JFB: Jacobian-Free Backpropagation for Implicit Networks,
   arXiv:2103.12803.
+- Gao et al., Parameter-Efficient Fine-Tuning with Discrete Fourier Transform
+  (FourierFT), arXiv:2405.03003.
 - Grill et al., Bootstrap Your Own Latent, arXiv:2006.07733.
 - Gutmann and Hyvarinen, Noise-Contrastive Estimation, AISTATS 2010.
 - Ho and Salimans, Classifier-Free Diffusion Guidance, arXiv:2207.12598.
 - Ha, Dai and Le, HyperNetworks, arXiv:1609.09106.
 - Hinton and Plaut, Using Fast Weights to Deblur Old Memories, 1987.
+- Jayakumar et al., Multiplicative Interactions and Where to Find Them, ICLR
+  2020.
 - Li et al., Contrastive Decoding, arXiv:2210.15097.
 - Miconi, Clune and Stanley, Differentiable Plasticity, arXiv:1804.02464.
 - Miconi et al., Backpropamine, arXiv:2002.10585.
 - Mordvintsev et al., Growing Neural Cellular Automata, Distill 2020.
+- Perez et al., FiLM: Visual Reasoning with a General Conditioning Layer,
+  arXiv:1709.07871.
 - Rahimi and Recht, Random Features for Large-Scale Kernel Machines, NeurIPS 2007.
 - Ramanujan et al., What's Hidden in a Randomly Weighted Neural Network?,
   arXiv:1911.13299.

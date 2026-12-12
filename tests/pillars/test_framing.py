@@ -312,6 +312,37 @@ def test_attention_sinks_are_claimed_only_where_built():
         assert before.endswith("\\ifpaperDropoff")
 
 
+def test_framework_bullets_name_exactly_one_member_of_each_category():
+    """Section 6 lists every supported family per category and names the run's
+    own from a bank of clauses; exactly one clause fires per bank."""
+    from praxis.pillars.framing import _augment
+
+    cases = {
+        ("byte_latent_conv", None, None, "forward"): (
+            "bytelatent", "backprop", "linear"),
+        ("byte_latent_conv", None, "swarm", "harmonic"): (
+            "bytelatent", "backprop-pool", "harmonic"),
+        ("calm_byte", "mono_forward", None, "prismatic3"): (
+            "calm", "monoforward", "prismatic"),
+        ("abstractinator_v2", None, None, "crystal"): (
+            "abstractinator", "backprop", "harmonic"),
+        ("", None, None, None): ("tokens", "backprop", "linear"),
+    }
+    for (encoder, trainer, orchestration, head), want in cases.items():
+        config = {"encoder_type": encoder, "attention_type": "self_attention"}
+        for key, value in (("trainer_type", trainer),
+                           ("orchestration_type", orchestration),
+                           ("classifier_type", head)):
+            if value is not None:
+                config[key] = value
+        ids = {f.id for f in active_fragments(_augment(config))}
+        for bank, member in zip(("run-representation", "run-training", "run-head"), want):
+            hits = sorted(i for i in ids if i.startswith(bank + "-"))
+            assert hits == [f"{bank}-{member}"], (config, hits)
+        for bullet in ("framework-representation", "framework-training", "framework-heads"):
+            assert bullet in ids
+
+
 def test_interference_falsifier_is_claimed_only_with_a_field():
     """The dashboard falsifier reads a field's static grid and delta, so it is
     switched on the run building one; every run gets the code-shape read."""

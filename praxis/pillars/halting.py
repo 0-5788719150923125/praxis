@@ -101,8 +101,14 @@ def render_png(name, metrics):
             x + (i - (len(present) - 1) / 2) * width, frac, width, label=lbl, color=col
         )
 
-    ax.set_xticks(x)
-    ax.set_xticklabels([str(r) for r in rs])
+    # One label per turn crowds the axis past a dozen turns: label a readable
+    # step instead, always keeping the first and the last (the budget).
+    step = next(n for n in (1, 2, 4, 5, 8, 10, 16, 20, 25, 50) if max_loops / n <= 10)
+    ticks = [r for r in rs if r == 1 or r % step == 0 or r == max_loops]
+    if len(ticks) > 1 and ticks[-1] - ticks[-2] < step / 2 and ticks[-2] != 1:
+        ticks.pop(-2)  # the budget's label would touch its neighbor's
+    ax.set_xticks([r - 1 for r in ticks])
+    ax.set_xticklabels([str(r) for r in ticks])
     ax.set_xlabel("turns per solve (r)" if _solves(metrics) else "turns before halting (r)")
     ax.set_ylabel("fraction")
     ax.set_ylim(0, 1)

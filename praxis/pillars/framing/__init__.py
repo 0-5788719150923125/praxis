@@ -262,13 +262,22 @@ def _augment(config: Dict) -> Dict:
     derived["activations"] = list(activation["names"])
     derived["activation_mode"] = activation["type"]
 
-    # Mono-Forward (detached, layer-wise local objectives) appears in two places:
-    # the dedicated trainer (in-process or the Ray pipeline) and the remote-expert
-    # swarm, whose layer-wise updates are Mono-Forward by construction.
-    trainer = str(config.get("trainer_type", ""))
-    derived["uses_mono_forward"] = (
-        trainer.startswith("mono_forward")
-        or config.get("orchestration_type") == "swarm"
+    # Section 6's category bullets each name the run's member: which trainer
+    # (backpropagation unless the config says otherwise), whether a remote-expert
+    # pool runs beside it (its experts train themselves layer-wise), and which
+    # family of output head.
+    trainer = str(config.get("trainer_type") or "backpropagation")
+    derived["trainer_family"] = (
+        "mono_forward" if trainer.startswith("mono_forward") else "backpropagation"
+    )
+    derived["expert_pool"] = str(config.get("orchestration_type") or "").startswith(
+        "swarm"
+    )
+    head = str(config.get("classifier_type") or "forward")
+    derived["head_family"] = (
+        "harmonic"
+        if head == "harmonic" or head.startswith("crystal")
+        else "prismatic" if head.startswith("prismatic") else "linear"
     )
 
     # Harmonic latent space = a harmonic/crystal-bearing classifier OR the CALM
