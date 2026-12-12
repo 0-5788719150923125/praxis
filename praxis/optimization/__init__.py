@@ -1,3 +1,4 @@
+import torch
 from pytorch_optimizer import create_optimizer
 
 from praxis import registry
@@ -122,6 +123,29 @@ def _split_muon_params(model):
     return muon_params, adamw_params
 
 
+def _newton_schulz_by_device():
+    """Run Muon's Newton-Schulz in bf16 on CUDA and fp32 elsewhere.
+
+    pytorch_optimizer hardcodes bf16, which is a tensor-core speedup; CPUs
+    without bf16 matmul units (x86 without AMX, Ampere Altra) emulate it, and a
+    512x768 orthogonalization took 3.6 s in bf16 against 53 ms in fp32. Step
+    looks the function up in the module's globals, so replacing it there is
+    enough. An explicit ``dtype`` from the caller still wins."""
+    import pytorch_optimizer.optimizer.muon as muon_module
+
+    original = getattr(muon_module, "zero_power_via_newton_schulz_5", None)
+    if original is None or getattr(original, "by_device", False):
+        return
+
+    def newton_schulz(g, *args, dtype=None, **kwargs):
+        if dtype is None:
+            dtype = torch.bfloat16 if g.is_cuda else torch.float32
+        return original(g, *args, dtype=dtype, **kwargs)
+
+    newton_schulz.by_device = True
+    muon_module.zero_power_via_newton_schulz_5 = newton_schulz
+
+
 def _build_muon(muon_params, adamw_params, profile):
     """Construct Muon across its two incompatible APIs (Praxis tracks bleeding
     edge, so we adapt rather than pin).
@@ -137,6 +161,7 @@ def _build_muon(muon_params, adamw_params, profile):
 
     from pytorch_optimizer import Muon
 
+    _newton_schulz_by_device()
     old_api = "adamw_params" in inspect.signature(Muon.__init__).parameters
     if old_api:
         kwargs = dict(profile)
