@@ -53,6 +53,28 @@ def test_the_field_instance_names_who_builds_the_field(monkeypatch):
         assert expected in INLINES["field-instance"].resolve()
 
 
+def test_the_delta_is_claimed_only_where_a_field_builds_one(monkeypatch):
+    """A plain harmonic head builds a static field: the variance paragraph must
+    say its delta is empty rather than describe one. A prismatic head builds
+    the delta inside its arms, which a non-recursive trait read missed."""
+    import praxis.pillars.framing as framing
+
+    monkeypatch.setattr(framing, "newest_experiment", lambda: "run")
+    for classifier, expected in (
+        ("harmonic", "builds no delta"),
+        ("prismatic", "builds this delta"),
+        ("forward", ""),
+        ("prismatic10", ""),
+    ):
+        monkeypatch.setattr(
+            framing,
+            "resolve_config",
+            lambda _e, c=classifier: {"classifier_type": c},
+        )
+        got = INLINES["delta-instance"].resolve()
+        assert (expected in got) if expected else got == "", (classifier, got)
+
+
 def test_the_equilibrium_reading_needs_both_neighbor_readings(monkeypatch):
     import praxis.pillars.inlines as inlines
 
@@ -82,9 +104,10 @@ def test_the_loop_history_reading_reports_what_was_logged(monkeypatch):
 def test_a_solved_loop_gets_a_solve_caption():
     from praxis.pillars.halting import figure_tex
 
-    solved = figure_tex("f.png", "run", {"halting/max_loops": 32, "halting/eval_converged": 0.9})
+    solved = figure_tex("f.png", "run", "0123abcde", {"halting/max_loops": 32, "halting/eval_converged": 0.9})
     assert "Loops per solve" in solved and "schedule" not in solved.replace("sampled schedule", "")
-    gated = figure_tex("f.png", "run", {"halting/max_loops": 6, "halting/halt_rate": 0.3})
+    assert "run (\\texttt{0123abcde})" in solved
+    gated = figure_tex("f.png", "run", "0123abcde", {"halting/max_loops": 6, "halting/halt_rate": 0.3})
     assert "\\emph{schedule}" in gated
 
 

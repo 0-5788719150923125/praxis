@@ -29,7 +29,7 @@ import glob
 import json
 import os
 
-from praxis.pillars.runs import experiment_name, experiment_stems
+from praxis.pillars.runs import experiment_name, experiment_stems, run_label
 from praxis.migrations import rename_legacy_config, rename_legacy_state_dict
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -341,7 +341,7 @@ def figure_tex(paths, geometries):
     if geometries and all(g.get("intra_run") for g in geometries):
         # Single multi-geometry model (a crystal bank): the panels are its OWN
         # geometries.
-        run = geometries[0]["name"]
+        run = run_label(geometries[0]["name"], geometries[0]["hash"])
         labels = ", ".join(g["label"] for g in geometries if g["label"])
         # Never name a classifier the run did not use. This clause hardcoded
         # "prismatic4" and went on asserting it through every later one.
@@ -360,7 +360,8 @@ def figure_tex(paths, geometries):
         )
     else:
         names = ", ".join(
-            g["name"] + (f" ({g['label']})" if g["label"] else "") for g in geometries
+            run_label(g["name"], g["hash"]) + (f" {g['label']}" if g["label"] else "")
+            for g in geometries
         )
         caption = (
             "Center PCA density for the "

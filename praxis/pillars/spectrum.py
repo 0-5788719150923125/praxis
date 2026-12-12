@@ -41,6 +41,7 @@ from praxis.pillars.geometries import (
     runs_newest_first,
 )
 from praxis.migrations import rename_legacy_state_dict
+from praxis.pillars.runs import run_label
 
 OUT_TEX = os.path.join(RESEARCH_DIR, "spectrum.tex")
 # A harmonic field's learned amplitude grid is always `...field.amplitudes`
@@ -164,7 +165,7 @@ def figure_tex(paths, spectra):
         rows.append(cells)
     body = " \\\\[6pt]\n  ".join(rows)
 
-    run = spectra[0]["name"]
+    run = run_label(spectra[0]["name"], spectra[0]["hash"])
     hoyers = ", ".join(f"{s['hoyer']:.2f}" for s in spectra)
     measure = (
         f"Hoyer concentration $H={spectra[0]['hoyer']:.2f}$"

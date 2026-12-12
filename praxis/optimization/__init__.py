@@ -211,6 +211,30 @@ def _vocab_parameter_ids(model):
     return ids
 
 
+def _coefficient_parameter_ids(model):
+    """``id`` of every parameter a module names in its ``coefficients`` tuple:
+    a grid of basis coefficients (a harmonic field's amplitudes), not a linear
+    map. Muon must not orthogonalize one - its rows and columns are frequencies,
+    not input and output directions - and weight decay must not pull it to
+    zero, since its size is the size of the signal it encodes."""
+    import torch.nn as nn
+
+    ids = set()
+    for m in model.modules():
+        for name in getattr(m, "coefficients", ()):
+            target = getattr(m, name, None)
+            if isinstance(target, nn.Parameter):
+                ids.add(id(target))
+    return ids
+
+
+def _coefficient_parameter_names(model):
+    """Dotted names of the parameters :func:`_coefficient_parameter_ids`
+    finds, for optimizers that exempt weight decay by name."""
+    ids = _coefficient_parameter_ids(model)
+    return [n for n, p in model.named_parameters() if id(p) in ids]
+
+
 def _split_muon_params(model):
     """Partition params for Muon: interior >=2D matrices get orthogonalized;
     token-indexing params, norms, biases and scalars go to the secondary (or
@@ -227,7 +251,7 @@ def _split_muon_params(model):
     size is no width of the model, is probably a missed declaration: it goes to
     the secondary, and is named, so it gets declared.
     """
-    vocab_ids = _vocab_parameter_ids(model)
+    vocab_ids = _vocab_parameter_ids(model) | _coefficient_parameter_ids(model)
     config = getattr(model, "config", None)
     vocab = getattr(config, "vocab_size", None)
     widths = {getattr(config, k, None) for k in ("hidden_size", "embed_size")}
@@ -327,10 +351,11 @@ def _wd_banned_ids(model, ban_list):
     the way ``create_optimizer`` matches it (parameter path or module class)."""
     from pytorch_optimizer import get_optimizer_parameters
 
+    coefficients = _coefficient_parameter_ids(model)
     if not ban_list:
-        return set()
+        return coefficients
     _, banned = get_optimizer_parameters(model, 1.0, list(ban_list))
-    return {id(p) for p in banned["params"]}
+    return {id(p) for p in banned["params"]} | coefficients
 
 
 def _build_muon(muon_params, adamw_params, profile, banned=frozenset()):
@@ -414,6 +439,7 @@ def _create_muon(model, **profile):
         wd_override=secondary_wd,
         banned=banned,
         overrides=secondary_overrides,
+        coefficients=_coefficient_parameter_ids(model),
     )
     ratio = sec_lr / float(profile["lr"])
     print(
@@ -450,6 +476,7 @@ def _create_lion_geo(model, **profile):
         wd_override=secondary_wd,
         banned=banned,
         overrides=secondary_overrides,
+        coefficients=_coefficient_parameter_ids(model),
     )
     ratio = sec_lr / float(profile["lr"])
     print(
@@ -461,13 +488,20 @@ def _create_lion_geo(model, **profile):
 
 
 def _build_secondary(
-    name, params, wd_override=None, banned=frozenset(), overrides=None
+    name,
+    params,
+    wd_override=None,
+    banned=frozenset(),
+    overrides=None,
+    coefficients=frozenset(),
 ):
     """Build the composite's secondary optimizer over ``params``, with weight
     decay only on its >=2D members that ``banned`` (WD_BAN_LIST's param ids)
     does not exempt - so not on norms, biases or embedding tables.
     ``overrides`` (the primary's ``secondary`` mapping) lay over the borrowed
     profile, and ``wd_override`` (when not None) replaces its weight decay.
+    ``coefficients`` (ids of coefficient grids) also run without gradient
+    centralization, which would forbid a uniform shift along a grid row.
     Returns ``(optimizer, base_lr)``."""
     from pytorch_optimizer import load_optimizer
 
@@ -492,7 +526,9 @@ def _build_secondary(
         return p.ndim > 1 and all(s == 1 for s in p.shape[1:])
 
     frozen_by_gc = (
-        [p for p in params if _gc_degenerate(p)] if profile.get("use_gc") else []
+        [p for p in params if _gc_degenerate(p) or id(p) in coefficients]
+        if profile.get("use_gc")
+        else []
     )
     # Identity, not ``in``: tensor __eq__ is elementwise and would raise here.
     gc_ids = {id(p) for p in frozen_by_gc}
@@ -502,16 +538,22 @@ def _build_secondary(
         {"params": [p for p in rest if decayed(p)], "weight_decay": wd},
         {"params": [p for p in rest if not decayed(p)], "weight_decay": 0.0},
     ]
+    degenerate = [p for p in frozen_by_gc if id(p) not in coefficients]
     if frozen_by_gc:
         for decay in (True, False):
             group = [p for p in frozen_by_gc if decayed(p) == decay]
             if group:
                 groups.append(
-                    {"params": group, "weight_decay": wd if decay else 0.0, "use_gc": False}
+                    {
+                        "params": group,
+                        "weight_decay": wd if decay else 0.0,
+                        "use_gc": False,
+                    }
                 )
+    if degenerate:
         print(
-            f"[Optimizer] {len(frozen_by_gc)} param(s) with GC-degenerate shapes "
-            f"({', '.join(sorted({str(tuple(p.shape)) for p in frozen_by_gc}))}) "
+            f"[Optimizer] {len(degenerate)} param(s) with GC-degenerate shapes "
+            f"({', '.join(sorted({str(tuple(p.shape)) for p in degenerate}))}) "
             "moved to a use_gc=False group; GC would zero their gradients."
         )
     return load_optimizer(name.lower())(groups, **profile), base_lr
@@ -531,6 +573,10 @@ def get_optimizer(model, wrappers=(), *args, **kwargs):
     elif base_name == "liongeo":
         optimizer = _create_lion_geo(model, **kwargs)
     else:
+        if kwargs.get("wd_ban_list") is not None:
+            kwargs["wd_ban_list"] = list(kwargs["wd_ban_list"]) + (
+                _coefficient_parameter_names(model)
+            )
         optimizer = create_optimizer(model, *args, **kwargs)
     _promote_tasker_lr(optimizer, model)
     optimizer = SequentialWrapper(wrappers)(optimizer)

@@ -234,6 +234,53 @@ def test_schedule_free_muon_keeps_banned_params_undecayed():
         assert not moved[n], n
 
 
+class CoefficientLM(TinyLM):
+    """TinyLM with a 2D grid declared as basis coefficients, like a harmonic
+    field's amplitudes."""
+
+    coefficients = ("grid",)
+
+    def __init__(self):
+        super().__init__()
+        self.grid = nn.Parameter(torch.randn(8, 16))
+
+
+def test_coefficient_grid_stays_off_muon():
+    """A coefficient grid is 2D but not a linear map: Muon must not
+    orthogonalize it."""
+    model = CoefficientLM()
+    muon, secondary = _split_muon_params(model)
+    assert "grid" not in _names(model, muon)
+    assert "grid" in _names(model, secondary)
+
+
+def test_coefficient_grid_is_never_decayed():
+    """Weight decay would pull the grid, the size of the signal it encodes, to
+    zero. Checked on the Muon composite and on a plain optimizer."""
+    from praxis.optimization import get_optimizer
+
+    for name in ("Muon", "AdamW"):
+        profile, _ = get_optimizer_profile(name)
+        model = CoefficientLM()
+        opt = get_optimizer(model, wrappers=["schedule_free"], **profile)
+        moved = _step_with_zero_grads(model, opt)
+        assert moved["h1.weight"], name
+        assert not moved["grid"], name
+
+
+def test_coefficient_grid_skips_gradient_centralization():
+    """Lion's gradient centralization would remove each row's mean gradient,
+    forbidding a uniform shift along a grid row."""
+    profile, _ = get_optimizer_profile("Muon")
+    model = CoefficientLM()
+    opt = _create_muon(model, **profile)
+    grid = model.grid
+    group = next(
+        g for g in opt.secondary.param_groups if any(p is grid for p in g["params"])
+    )
+    assert group.get("use_gc") is False
+
+
 def test_schedule_free_average_ignores_the_lr():
     """With r=0 each iterate's Polyak weight is lr_max**power, flat in the
     step; upstream raised the step to the lr, leaning late."""

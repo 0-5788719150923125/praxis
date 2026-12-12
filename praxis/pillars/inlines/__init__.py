@@ -228,6 +228,34 @@ def _field_instance() -> Optional[str]:
     return None
 
 
+@provider("delta_instance")
+def _delta_instance() -> Optional[str]:
+    """Whether this run's field carries the input-conditional delta the
+    variance paragraph defines. A plain ``harmonic`` head builds a static field
+    only; without this sentence the paper would describe a variance axis the
+    run does not have. Empty when the run builds no field at all
+    (``field_instance`` already says so)."""
+    from praxis.classifiers import classifier_traits
+    from praxis.pillars.framing import newest_experiment, resolve_config
+
+    experiment = newest_experiment()
+    if not experiment:
+        return None
+    classifier = str(resolve_config(experiment).get("classifier_type", "")).strip()
+    if not classifier:
+        return None
+    traits = classifier_traits(classifier)
+    if not traits["harmonic_field"]:
+        return ""
+    if traits["conditional_delta"]:
+        return " The current run builds this delta, and reports its delta norm."
+    return (
+        " The current run's field is static: it builds no delta, so its variance "
+        "axis is empty by construction and its delta norm reads zero. It measures "
+        "the bias axis alone."
+    )
+
+
 # Rotary profiles on the fixed geometric lattice, and those that learn their
 # frequencies or warp their phase (praxis/encoding).
 _LATTICE_ROTARY = {"rope": "rotary position encoding", "hope": "high-frequency rotary encoding"}

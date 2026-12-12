@@ -32,32 +32,41 @@ def _field(amp_modulation: str, build_scorer: bool = False, fast_weights: bool =
 
 def classifier_traits(classifier_type: str) -> Dict[str, bool]:
     """What a profile is built from, for callers that must not parse its name:
-    whether a harmonic field is actually present, and whether the readout is a
-    distance classifier over learned centers.
+    whether a harmonic field is actually present, whether any field it builds
+    carries an input-conditional delta, and whether the readout is a distance
+    classifier over learned centers.
 
     A field is one the profile BUILDS - itself, as a stem shared by its arms, or
     as a stage - so a profile that merely sits in the prismatic family does not
     inherit the claim (prismatic10 has arms and no stem)."""
     from praxis.registry import unwrap
 
-    cls, args, keywords = unwrap(registry.namespace("classifiers").get(classifier_type))
+    def parts(value):
+        """Every (class, keywords) a spec builds: itself, and recursively its
+        stem, branches, stages and heads - a prismatic arm is a
+        SequentialClassifier whose stages hold the field."""
+        if value is None:
+            return
+        target, _, kw = unwrap(value)
+        if isinstance(target, type):
+            yield target, kw
+        for spec in [kw.get("stem")] + [
+            s for key in ("branches", "stages", "heads") for s in (kw.get(key) or ())
+        ]:
+            yield from parts(spec)
 
-    def builds(value) -> tuple:
-        target = unwrap(value)[0] if value is not None else None
-        if not isinstance(target, type):
-            return (False, False)
-        return (
-            issubclass(target, HarmonicClassifier),
-            issubclass(target, CrystalClassifier),
-        )
-
-    parts = [builds(cls), builds(keywords.get("stem"))]
-    for key in ("branches", "stages", "heads"):
-        for spec in list(keywords.get(key) or ()):
-            parts.append(builds(spec))
+    built = list(parts(registry.namespace("classifiers").get(classifier_type)))
+    fields = [kw for cls, kw in built if issubclass(cls, HarmonicClassifier)]
     return {
-        "harmonic_field": any(field for field, _ in parts),
-        "distance_readout": any(distance for _, distance in parts),
+        "harmonic_field": bool(fields),
+        "distance_readout": any(
+            issubclass(cls, (CrystalClassifier, CrystalVearClassifier)) for cls, _ in built
+        ),
+        # An "input" or "pure" envelope, or a fast-weight overlay.
+        "conditional_delta": any(
+            kw.get("amp_modulation") in ("input", "pure") or kw.get("fast_weights")
+            for kw in fields
+        ),
     }
 
 

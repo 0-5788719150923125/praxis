@@ -17,10 +17,17 @@
 #     block applied until its output stops changing (residual 0.01 within 32
 #     loops), with each loop's attention building its keys and values from a
 #     learned, signed mix of its input at that loop and the two loops before
-#     (praxis/attention/source_mixing.py). Same model as the private
-#     byte-latent-n; the run differs in data (the public focused collection
-#     only), optimizer (Muon) and device (CPU). Design, predictions and cards to
+#     (praxis/attention/source_mixing.py). The body is the private
+#     byte-latent-n's; the run differs in head (below), data (the public
+#     focused collection only), optimizer (Muon) and device (CPU). Design, predictions and cards to
 #     read: section 9 of next/switching_equilibria.md.
+#
+#     Since 2026-12-12 the head is the harmonic field (classifier_type
+#     harmonic): a standing 2D wave over (position, feature) that multiplies
+#     the features before a linear scorer, so beta also tests the paper's
+#     interference claims on a field the model must use. Its amplitude grid
+#     stays off Muon and out of weight decay (praxis/optimization). Read the
+#     Harmonic Classifier cards and the spectrum snapshot.
 
 
 # ==============================================================================
@@ -315,9 +322,9 @@ norm_type: layer_norm
 # Options: 17 of them, described in docs/classifiers.md
 # Default: forward
 #
-# forward: Standard next-token prediction classifier.
+# harmonic: Learnable linear scorer with a 2D harmonic field modulating features.
 
-classifier_type: forward
+classifier_type: harmonic
 
 
 # The actual batch size to use, including accumulation steps.

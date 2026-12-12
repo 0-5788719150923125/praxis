@@ -17,6 +17,7 @@ from praxis.classifiers.harmonic import (
     FAST_EPS,
     FAST_REPR_INTERVAL,
     FAST_SEGMENT,
+    FIELD_INIT_STD,
     HarmonicField,
 )
 
@@ -100,22 +101,98 @@ def test_static_and_learned_match_at_init():
 
 
 def _irfft2_reference(field, scaled, seq_len):
-    """The old full-T irfft2 construction, kept as the ground truth the
-    separable evaluation must reproduce."""
+    """The full-T irfft2 construction, the ground truth the separable
+    evaluation must reproduce: the grid fills the positive-f_t quadrant, so
+    each cell is one plane wave. Rescaled from ortho norm to the field's."""
     rfft_D = field.D // 2 + 1
     batched = scaled.dim() == 3
     if not batched:
         scaled = scaled.unsqueeze(0)
     spec = torch.zeros(scaled.shape[0], field.T, rfft_D, dtype=torch.complex64)
     spec[:, 1 : field.F_t + 1, 1 : field.F_d + 1] = scaled
-    spec[:, field.T - field.F_t : field.T, 1 : field.F_d + 1] = scaled.flip(1).conj()
     out = torch.fft.irfft2(spec, s=(field.T, field.D), norm="ortho")[:, :seq_len]
+    out = out * field.field_scale * math.sqrt(field.T * field.D)
     return out if batched else out[0]
 
 
+def test_field_is_a_sum_of_plane_waves():
+    """Brute force: every cell is cos(2pi(f_t t/T + f_d d/D) + arg S) with
+    weight 2|S| (1|S| at Nyquist), summed and scaled. The old cosine-only
+    feature basis dropped the Im*sin term and made the field even in d."""
+    f = HarmonicField(hidden_dim=8, max_positions=16)
+    with torch.no_grad():
+        b = f._field(16, torch.device("cpu"), None)
+    S = (
+        torch.complex(f.spec_real.double(), f.spec_imag.double())
+        * f.amplitudes.detach().double()
+    )
+    t = torch.arange(16, dtype=torch.float64).view(-1, 1, 1, 1)
+    d = torch.arange(8, dtype=torch.float64).view(1, -1, 1, 1)
+    ft = torch.arange(1, f.F_t + 1, dtype=torch.float64).view(1, 1, -1, 1)
+    fd = torch.arange(1, f.F_d + 1, dtype=torch.float64).view(1, 1, 1, -1)
+    w = torch.full((f.F_d,), 2.0, dtype=torch.float64)
+    w[-1] = 1.0  # F_d == D // 2: Nyquist
+    ang = 2 * math.pi * (ft * t / 16 + fd * d / 8) + S.angle()
+    want = f.field_scale * (w * S.abs() * torch.cos(ang)).sum(dim=(-1, -2))
+    torch.testing.assert_close(b.double(), want, atol=1e-5, rtol=1e-4)
+    # Not mirror-symmetric across features.
+    assert (b[:, 1:4] - b[:, [7, 6, 5]]).abs().max() > 1e-3
+
+
+def test_field_init_std_is_set_by_the_scale():
+    """Unit-normal amplitudes give a field of std ~FIELD_INIT_STD over one full
+    period, whatever the grid size or decay (the old 2/sqrt(T*D) scale ignored
+    the decay and left the field near 0.007)."""
+    for D, T in ((16, 64), (64, 256)):
+        stds = []
+        for seed in range(8):
+            torch.manual_seed(seed)
+            f = HarmonicField(hidden_dim=D, max_positions=T)
+            with torch.no_grad():
+                stds.append(float(f._field(T, torch.device("cpu"), None).std()))
+        assert abs(sum(stds) / len(stds) - FIELD_INIT_STD) < 0.3 * FIELD_INIT_STD
+
+
+def test_smoothness_is_the_fields_first_difference_ratio():
+    """smoothness() is E|b_t - b_{t+1}|^2 / (6 E|b_t|^2) of the static field
+    over one period - the statistic the target measures on hidden states."""
+    torch.manual_seed(0)
+    f = HarmonicField(hidden_dim=16, max_positions=64)
+    with torch.no_grad():
+        b = f._field(64, torch.device("cpu"), None).double()
+        diff = b - torch.roll(b, -1, dims=0)  # one full period: wrap is exact
+        want = diff.pow(2).sum() / (6 * b.pow(2).sum())
+        assert abs(float(f.smoothness()) - float(want)) < 1e-4
+
+
+def test_delta_norm_is_zero_without_a_delta_and_positive_with_one():
+    """harmonic_delta_norm = rms(delta field) / rms(static field): exactly 0 for
+    a static field, positive once the input-conditional envelope moves."""
+    static = HarmonicField(hidden_dim=16, max_positions=64)
+    assert static.capacity_split()["harmonic_delta_norm"] == 0.0
+
+    torch.manual_seed(0)
+    live = HarmonicField(hidden_dim=16, max_positions=64, amp_modulation="input")
+    torch.nn.init.normal_(live.amp_input.weight, std=0.5)
+    live.train()
+    live(torch.randn(2, 64, 16))
+    assert live.capacity_split()["harmonic_delta_norm"] > 0.0
+
+
+def test_field_runs_in_bfloat16():
+    """A model cast to bf16 casts the frozen phase buffers too; the field is
+    evaluated in float32 and cast back, so torch.complex never sees bf16."""
+    f = HarmonicField(hidden_dim=16, max_positions=32, amp_modulation="input").to(
+        torch.bfloat16
+    )
+    h = torch.randn(2, 32, 16, dtype=torch.bfloat16)
+    out = f(h)
+    assert out.dtype == torch.bfloat16 and torch.isfinite(out.float()).all()
+
+
 def test_separable_field_matches_irfft2():
-    """_eval_field == the ortho irfft2 of the Hermitian-extended spectrum,
-    unbatched and batched, including the Nyquist column (F_d == D//2)."""
+    """_eval_field == the irfft2 of the positive-quadrant spectrum, unbatched
+    and batched, including the Nyquist column (F_d == D//2)."""
     f = _field("off")
     assert f.F_d == f.D // 2  # Nyquist weight path is exercised
     phase = torch.complex(f.spec_real, f.spec_imag)
@@ -129,7 +206,7 @@ def test_separable_field_matches_irfft2():
     got_b = f._eval_field(batched, 24, torch.device("cpu"))
     want_b = _irfft2_reference(f, batched, 24)
     assert got_b.shape == (3, 24, f.D)
-    assert torch.allclose(got_b, want_b, atol=1e-5)
+    torch.testing.assert_close(got_b, want_b, rtol=1e-4, atol=1e-4)
 
 
 def test_separable_field_wraps_past_period():

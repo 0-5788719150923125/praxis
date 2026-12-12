@@ -3,18 +3,26 @@
 The bias is a 2D standing wave over (position, feature) built from an
 ``F_t * F_d`` complex amplitude grid, evaluated separably at the positions in
 use (equivalent to IRFFT2 over the full ``[T_max, D]`` period, never built).
-Phases are seeded by Weyl's theorem on the 2-torus: the cell ``(f_t, f_d)``
-gets phase ``2*pi * frac(f_t * pi + f_d * e)``, equidistributed because
-``{1, pi, e}`` are linearly independent over Q. Radial ``1/f^alpha`` decay
-gives a 2D pink-noise prior on the spectrum.
+Phases are seeded by Weyl's theorem: the cell ``(f_t, f_d)`` gets phase
+``2*pi * frac(f_t * pi + f_d * e)``. The Weyl sum over the grid factorizes into
+one sum per axis, so equidistribution needs only pi and e irrational, not their
+joint independence. Radial ``1/f^alpha`` decay gives a 2D pink-noise prior on
+the spectrum.
 
-The field is applied multiplicatively: ``h * (1 + b)``. Multiplicative coupling
-forces the field into the gradient path - the upstream cannot cancel by emitting
-``h(x) - b`` because the bias scales features rather than adding to them.
+Each cell is a true 2D plane wave, ``cos(2*pi*(f_t*t/T + f_d*d/D) + phase)``,
+evaluated separably as ``Re(S e^{i theta t}) cos(phi d) - Im(S e^{i theta t})
+sin(phi d)``. The field is scaled so that amplitudes at their init std give a field
+of standard deviation ``FIELD_INIT_STD`` whatever the grid size, period or
+decay.
+
+The field is applied multiplicatively: ``h * (1 + b)``, so it scales features
+rather than adding to them and sits in every feature's gradient path. The
+upstream can still undo it, by emitting ``h / (1 + b)``, but only by learning
+the field's exact shape at every position; nothing makes that free.
 The scorer is learnable - a frozen kernel projection cannot align with
 content-dependent multiplicative shifts.
 
-See ``proofs/harmonic_pi.md``.
+See ``praxis/pillars/proofs/proof-harmonic-expressiveness.md``.
 """
 
 import math
@@ -31,27 +39,39 @@ from praxis.classifiers.base import BaseClassifier, decode_context
 IRR_T: float = math.pi
 IRR_D: float = math.e
 ALPHA: float = 1.0  # radial 1/f^alpha pink-noise decay
-AMPLITUDE_INIT_STD: float = 1.0
-# Forward-shift smoothness prior. The closed-form for "b_t predicts b_{t+1}" in
-# our 2D Fourier basis with frozen Weyl phases reduces to a quadratic penalty on
-# temporal frequency, normalized by amplitude norm (see next/harmony.md), giving
-# a scale-free S in [0, 1]: 0 = all mass at f_t=1, ~1/3 = isotropic, 1 = all mass
-# at f_t=F_t.
+# The amplitude grid starts at the size every other weight does, so an
+# optimizer's per-coordinate step (Lion's sign step, Adam's normalized one)
+# moves it at the usual relative rate. At std 1 the same step was ~1/50 as
+# large relative to the grid, and the field took tens of thousands of steps to
+# move at all. The field's size is set separately, by FIELD_INIT_STD.
+AMPLITUDE_INIT_STD: float = 0.02
+# Field standard deviation at init, for amplitudes at AMPLITUDE_INIT_STD. The old scale,
+# 2/sqrt(T*D), ignored the 1/f decay and left the field at ~0.7% of the
+# features it multiplies: a gain the scorer could absorb, never a wave the
+# model had to use. Set from the decay-weighted energy instead, so this is the
+# field's actual size and does not move with the grid, the period or alpha.
+FIELD_INIT_STD: float = 0.1
+# Forward-shift smoothness prior: S = E|b_t - b_{t+1}|^2 / (6 E|b_t|^2), the
+# field's own first-difference energy. In the Fourier basis it is exact and
+# closed-form: a component at temporal frequency f_t contributes its energy
+# times 4 sin^2(pi f_t / T). The 1/6 puts white noise at 1/3, so S is on the
+# same scale as the target below by construction, not by approximation.
 #
 # The strength is a Lagrange multiplier, not a fixed weight. A fixed lambda sets
 # the EQUILIBRIUM the prior settles at, and nothing about the problem tells you
 # which value produces the smoothness you want. So the constraint's TARGET is
 # measured from the data instead:
 #
-#   S_target = normalized 2nd spectral moment of the hidden states the field
-#              multiplies - the same statistic S, computed on the signal instead
-#              of the grid. "The field should vary across position at the rate
+#   S_target = the same statistic S, computed on the hidden states the field
+#              multiplies instead of on the field. "The field should vary across position at the rate
 #              the signal it multiplies does."
 #   lambda  <- softplus(rho),  rho += eta * (S - S_target)     [dual ascent]
 #
-# The two quantities are on one scale by construction: white hidden states give
-# 0.340 against the grid's isotropic 0.341. lambda rises on its own when the
-# prior is losing and relaxes when it has won.
+# Both sides are the same first-difference ratio, so the constraint reads
+# plainly: the field may be no rougher than the signal it multiplies. lambda
+# rises on its own while the field is rougher and relaxes once it is not. A
+# field band-limited well below the signal's roughness never binds it, and the
+# multiplier then decays toward zero rather than pushing on a met constraint.
 #
 # Three constants remain, but none of them sets the equilibrium: an initial
 # condition, an approach rate and a safety cap. The rate needed care - a
@@ -68,10 +88,9 @@ SMOOTHNESS_PROBE_LEN: int = 256  # positions sampled for the target measurement
 
 # Amplitude modulation: a separable envelope over the frequency grid, applied
 # as ``amp[f_t, f_d] *= env[f_t, f_d]``. "static" seeds a single mid-band
-# oscillation; "learned" lets the coefficients adapt. The envelope's basis is
-# zero at f -> 0 on both axes, so it cannot reintroduce the flat
-# (constant-over-position) mode that the bare grid settles into. See
-# ``HarmonicField`` and ``next/harmony.md``.
+# oscillation; "learned" lets the coefficients adapt. The envelope only scales
+# existing cells and the grid has no f = 0 bin, so it cannot introduce a flat
+# (constant-over-position) mode. See ``HarmonicField`` and ``next/harmony.md``.
 #
 # The mode counts are COMPLETE (K_t = F_t, K_d = F_d), not truncated, and so are
 # derived from the grid rather than set by hand. The previous truncation to six
@@ -102,7 +121,9 @@ FAST_MEM_DIM: int = 32  # key/value width of the delta-rule memory
 # segments mean fewer steps of the sequential bank recurrence (cheaper) and more
 # of the context served exactly rather than through the compressed bank.
 FAST_SEGMENT: int = 64
-FAST_WEIGHT_SCALE: float = 0.25  # per-cell cap; keeps the slow grid foundational
+# Per-cell cap on the overlay, in units of the grid's init std; keeps the slow
+# grid foundational.
+FAST_WEIGHT_SCALE: float = 0.25
 # Forwards between refreshes of the snapshot-only `_fast_repr` readout. Nothing
 # in training reads it; the dashboard samples it far slower than every step.
 FAST_REPR_INTERVAL: int = 25
@@ -121,12 +142,13 @@ COEFF_EMA: float = 0.9
 def _envelope_basis(n: int, K: int) -> torch.Tensor:
     """``[n, K]`` sine modes over one frequency axis of length ``n``.
 
-    Mode ``k`` is ``sin(pi*k*f/n)`` - a smooth wave that vanishes at ``f -> 0``,
-    so any combination of modes leaves the flat DC component untouched. Mode 1
-    is a single hump peaking mid-band. Used for both the f_t and f_d axes; at
-    ``K = n`` the modes form a complete basis for that axis.
+    Mode ``k`` is ``sin(pi*k*(f - 1/2)/n)``, the DST-II basis on bins
+    ``f = 1..n``. Mode 1 is a single hump peaking mid-band. Used for both the
+    f_t and f_d axes; at ``K = n`` the modes are a complete basis for that axis,
+    so every bin, the top one included, can be modulated (``sin(pi*k*f/n)``
+    vanished at ``f = n`` for every ``k`` and left the top bin fixed).
     """
-    f = np.arange(1, n + 1, dtype=np.float64).reshape(-1, 1)
+    f = np.arange(1, n + 1, dtype=np.float64).reshape(-1, 1) - 0.5
     k = np.arange(1, K + 1, dtype=np.float64).reshape(1, -1)
     return torch.from_numpy(np.sin(np.pi * f * k / n)).to(torch.float32)
 
@@ -150,6 +172,10 @@ def _spectrum_2d(
 
 class HarmonicField(nn.Module):
     """2D irrational-rotation field, applied multiplicatively to hidden states."""
+
+    # The amplitude grid is basis coefficients, not a linear map: kept off Muon
+    # and out of weight decay (praxis.optimization._coefficient_parameter_ids).
+    coefficients = ("amplitudes",)
 
     metric_descriptions = {
         "harmonic_amplitudes_norm": {
@@ -194,8 +220,9 @@ class HarmonicField(nn.Module):
         },
         "harmonic_smoothness": {
             "description": (
-                "Forward-shift smoothness in [0, 1]. Low = the field varies "
-                "predictably across positions; high = fast temporal modes dominate."
+                "Forward-shift roughness of the field, E|b_t - b_{t+1}|^2 / "
+                "(6 E|b_t|^2): 1/3 = white noise, 0 = constant. Low = the field varies "
+                "predictably across positions."
             ),
             "chart": {
                 "series_group": "harmonic_smooth_pair",
@@ -236,13 +263,13 @@ class HarmonicField(nn.Module):
         },
         "harmonic_smooth_target": {
             "description": (
-                "Measured smoothness target: the hidden states' normalized second "
-                "spectral moment. Same scale as harmonic_smoothness; the gap drives "
-                "the multiplier."
+                "Measured smoothness target: the same first-difference ratio, on the "
+                "hidden states the field multiplies. The field may be no rougher; "
+                "the gap drives the multiplier."
             ),
             "chart": {
                 "title": "Smoothness vs Target",
-                "y_label": "normalized 2nd spectral moment",
+                "y_label": "first-difference ratio",
                 "y_scale": "linear",
                 "group": "harmonic_classifier",
                 "order": 49,
@@ -336,6 +363,21 @@ class HarmonicField(nn.Module):
                 "order": 48,
                 "series_group": "harmonic_capacity",
                 "series_label": "dormant (headroom)",
+            },
+        },
+        "harmonic_delta_norm": {
+            "description": (
+                "rms(delta) / rms(static) of the field: how much input-conditional "
+                "variance rides on the standing wave, read at a representative "
+                "envelope. 0 = pure bias, and exactly 0 for a field that builds no "
+                "delta."
+            ),
+            "chart": {
+                "title": "Delta Norm",
+                "y_label": "rms(delta) / rms(static)",
+                "y_scale": "linear",
+                "group": "harmonic_classifier",
+                "order": 51,
             },
         },
         "harmonic_variance_share": {
@@ -484,17 +526,39 @@ class HarmonicField(nn.Module):
         self.register_buffer("spec_real", spec_real, persistent=False)
         self.register_buffer("spec_imag", spec_imag, persistent=False)
 
-        # Feature-axis cosine basis for the separable field evaluation: bin
-        # f_d contributes w * cos(2*pi*f_d*d/D), w=2 from Hermitian doubling
-        # (w=1 at Nyquist), matching irfft over the D axis exactly.
+        # Feature-axis bases for the separable field evaluation. A cell is the
+        # plane wave Re(S e^{i(theta t + phi d)}) = Re(S e^{i theta t}) cos(phi d)
+        # - Im(S e^{i theta t}) sin(phi d), so both the cosine and the sine
+        # basis are needed; the cosine alone makes the field even in d (only
+        # D/2 + 1 distinct feature columns). w=2 from Hermitian doubling, w=1
+        # at Nyquist, where the sine vanishes - matching irfft over D exactly.
         f_d = torch.arange(1, self.F_d + 1, dtype=torch.float32)
         d = torch.arange(self.D, dtype=torch.float32)
         w = torch.full((self.F_d, 1), 2.0)
         if self.D % 2 == 0 and self.F_d == self.D // 2:
             w[-1] = 1.0
+        ang_d = 2 * math.pi * f_d.unsqueeze(1) * d / self.D
+        self.register_buffer("basis_d", w * torch.cos(ang_d), persistent=False)
+        self.register_buffer("basis_d_sin", w * torch.sin(ang_d), persistent=False)
+        # Per-cell field energy per unit squared amplitude, (w |S|)^2 / 2: over
+        # a full period the plane waves are orthogonal, so the field's mean
+        # square is the sum of these - the 1/f decay included, which the old
+        # 2/sqrt(T*D) scale left out.
         self.register_buffer(
-            "basis_d",
-            w * torch.cos(2 * math.pi * f_d.unsqueeze(1) * d / self.D),
+            "cell_energy",
+            (spec_real**2 + spec_imag**2) * (w.view(1, -1) ** 2) / 2,
+            persistent=False,
+        )
+        # Amplitudes at AMPLITUDE_INIT_STD give a field of std FIELD_INIT_STD.
+        self.field_scale = FIELD_INIT_STD / (
+            AMPLITUDE_INIT_STD * math.sqrt(float(self.cell_energy.sum()))
+        )
+        # Per-f_t first-difference weight 4 sin^2(pi f_t / T) / 6 for
+        # smoothness(): exact for the field, same scale as the signal target.
+        f_t = torch.arange(1, self.F_t + 1, dtype=torch.float32)
+        self.register_buffer(
+            "smooth_weight",
+            (4.0 * torch.sin(math.pi * f_t / self.T) ** 2 / 6.0).view(-1, 1),
             persistent=False,
         )
 
@@ -742,13 +806,19 @@ class HarmonicField(nn.Module):
         ca, sa = self._phase_table(seq_len, device, offset)  # shared with _eval_field
         cos_a = ca.view(1, seq_len, 1, self.F_t)
         sin_a = sa.view(1, seq_len, 1, self.F_t)
-        p_re, p_im = self.spec_real.to(device), self.spec_imag.to(device)
-        c = torch.einsum("blrf,fd->blrd", u * cos_a, p_re) - torch.einsum(
+        p_re = self.spec_real.to(device).float()
+        p_im = self.spec_imag.to(device).float()
+        u, v = u.float(), v.float()
+        c_re = torch.einsum("blrf,fd->blrd", u * cos_a, p_re) - torch.einsum(
             "blrf,fd->blrd", u * sin_a, p_im
         )
-        w = (v * c).sum(dim=2)  # [B, L, F_d]
-        scale = FAST_WEIGHT_SCALE / self.fast_rank
-        b = scale * (2.0 / math.sqrt(self.T * self.D)) * (w @ self.basis_d.to(device))
+        c_im = torch.einsum("blrf,fd->blrd", u * cos_a, p_im) + torch.einsum(
+            "blrf,fd->blrd", u * sin_a, p_re
+        )
+        w_re = (v * c_re).sum(dim=2)  # [B, L, F_d]
+        w_im = (v * c_im).sum(dim=2)
+        scale = FAST_WEIGHT_SCALE * AMPLITUDE_INIT_STD / self.fast_rank
+        b = scale * self._feature_synthesis(w_re, w_im, device)
         return b.to(hidden_states.dtype)
 
     def _update_fast_repr(self, u: Tensor, v: Tensor) -> None:
@@ -765,7 +835,7 @@ class HarmonicField(nn.Module):
         if self._repr_tick != 1:
             return
         with torch.no_grad():
-            scale = FAST_WEIGHT_SCALE / self.fast_rank
+            scale = FAST_WEIGHT_SCALE * AMPLITUDE_INIT_STD / self.fast_rank
             u_m, v_m = u.mean(dim=(0, 1)), v.mean(dim=(0, 1))  # [r, F_t], [r, F_d]
             self._fast_repr = scale * torch.einsum("rf,rd->fd", u_m, v_m).to(
                 self._fast_repr.dtype
@@ -775,20 +845,29 @@ class HarmonicField(nn.Module):
         self, scaled: Tensor, seq_len: int, device: torch.device, offset: int = 0
     ) -> Tensor:
         """Band-limited field at positions ``0..seq_len-1`` via two small
-        matmuls - exactly the ortho-normed irfft2 of the (Hermitian-extended)
-        ``[T, D]`` spectrum, but never materializing it: only F_t * F_d bins
+        matmuls - the irfft2 of the ``[T, D]`` spectrum whose positive-``f_t``
+        quadrant is the grid, but never materializing it: only F_t * F_d bins
         are nonzero, so the transform is separable. ``scaled`` is the complex
         amplitude grid ``[..., F_t, F_d]``; returns ``[..., seq_len, D]``.
         Memory is O(seq_len * D) instead of O(T * D), which is what makes this
         affordable when T spans the full context and seq_len is one block.
 
-        The 2/sqrt(T*D) factor folds the Hermitian doubling on the T axis
-        into irfft2's ortho norm, preserving spectral energy: field std stays
-        ~ amp std * sqrt(F_t * F_d / (T * D)), independent of T scale.
+        ``field_scale`` sets the size: amplitudes at their init std give a field of
+        std FIELD_INIT_STD (see ``__init__``).
         """
         cos_a, sin_a = self._phase_table(seq_len, device, offset)
-        a = cos_a @ scaled.real - sin_a @ scaled.imag
-        return (2.0 / math.sqrt(self.T * self.D)) * (a @ self.basis_d.to(device))
+        re, im = scaled.real.float(), scaled.imag.float()
+        a_re = cos_a @ re - sin_a @ im  # Re(S e^{i theta t})
+        a_im = cos_a @ im + sin_a @ re  # Im(S e^{i theta t})
+        return self._feature_synthesis(a_re, a_im, device)
+
+    def _feature_synthesis(self, a_re: Tensor, a_im: Tensor, device) -> Tensor:
+        """``[..., F_d]`` time-synthesized coefficients -> ``[..., D]`` field:
+        ``Re(A e^{i phi d})`` summed over f_d, times the field scale."""
+        return self.field_scale * (
+            a_re @ self.basis_d.to(device).float()
+            - a_im @ self.basis_d_sin.to(device).float()
+        )
 
     def _phase_table(self, seq_len: int, device: torch.device, offset: int = 0):
         """``(cos, sin)`` of ``2*pi*t*f_t/T`` for ``t`` in
@@ -803,8 +882,8 @@ class HarmonicField(nn.Module):
         """
         if offset + seq_len <= self.T:
             return (
-                self.pos_cos[offset : offset + seq_len].to(device),
-                self.pos_sin[offset : offset + seq_len].to(device),
+                self.pos_cos[offset : offset + seq_len].to(device).float(),
+                self.pos_sin[offset : offset + seq_len].to(device).float(),
             )
         t = torch.arange(offset, offset + seq_len, device=device, dtype=torch.float32)
         f_t = torch.arange(1, self.F_t + 1, device=device, dtype=torch.float32)
@@ -823,7 +902,10 @@ class HarmonicField(nn.Module):
         if env is not None:
             amps = amps * env  # per-cell envelope over the (f_t, f_d) grid
         scaled = (
-            torch.complex(self.spec_real.to(device), self.spec_imag.to(device)) * amps
+            torch.complex(
+                self.spec_real.to(device).float(), self.spec_imag.to(device).float()
+            )
+            * amps.float()
         )
         b = self._eval_field(scaled, seq_len, device, offset)
         return b.to(dtype) if dtype is not None else b
@@ -1002,19 +1084,24 @@ class HarmonicField(nn.Module):
         )
         e_t, e_d = self._env_factors(coeffs)  # [B, T, F_t], [B, T, F_d]
         cos_a, sin_a = self._phase_table(seq_len, device, offset)  # [T, F_t]
-        real = self.spec_real.to(device) * self.amplitudes  # [F_t, F_d]
-        imag = self.spec_imag.to(device) * self.amplitudes
-        a = (cos_a * e_t) @ real - (sin_a * e_t) @ imag  # [B, T, F_d]
-        a = a * e_d
-        field = (2.0 / math.sqrt(self.T * self.D)) * (a @ self.basis_d.to(device))
+        amps = self.amplitudes.float()
+        real = self.spec_real.to(device).float() * amps  # [F_t, F_d]
+        imag = self.spec_imag.to(device).float() * amps
+        e_t, e_d = e_t.float(), e_d.float()
+        ct, st = cos_a * e_t, sin_a * e_t
+        a_re = (ct @ real - st @ imag) * e_d  # [B, T, F_d]
+        a_im = (ct @ imag + st @ real) * e_d
+        field = self._feature_synthesis(a_re, a_im, device)
         return field.to(hidden_states.dtype)
 
     def _build_field(self, amps: Tensor, seq_len: int, device: torch.device) -> Tensor:
         """Batched field from per-example amplitudes ``[B, F_t, F_d]`` -> ``[B,
         seq_len, D]``. The batched twin of :meth:`_field`; the separable
         evaluation broadcasts over the batch dim."""
-        phase = torch.complex(self.spec_real.to(device), self.spec_imag.to(device))
-        scaled = phase.unsqueeze(0) * amps  # [B, F_t, F_d]
+        phase = torch.complex(
+            self.spec_real.to(device).float(), self.spec_imag.to(device).float()
+        )
+        scaled = phase.unsqueeze(0) * amps.float()  # [B, F_t, F_d]
         return self._eval_field(scaled, seq_len, device)
 
     def _env_factors(self, coeffs: Tensor) -> tuple:
@@ -1116,10 +1203,17 @@ class HarmonicField(nn.Module):
                 amps = amps * env.detach().cpu()
         if grid_delta is not None:
             amps = amps + grid_delta.detach().cpu()
-        scaled = torch.complex(self.spec_real.cpu(), self.spec_imag.cpu()) * amps
+        scaled = (
+            torch.complex(self.spec_real.cpu().float(), self.spec_imag.cpu().float())
+            * amps.float()
+        )
+        # Positive f_t only: each cell is one plane wave, the forward's field.
+        # Its negative-f_t mirror would make the field even in d.
         spec[1 : self.F_t + 1, 1 : self.F_d + 1] = scaled
-        spec[Tp - self.F_t : Tp, 1 : self.F_d + 1] = scaled.flip(0).conj()
         field = torch.fft.irfft2(spec, s=(Tp, self.D), norm="ortho")
+        # ortho irfft2 is 1/sqrt(Tp*D) times the Hermitian sum the forward
+        # evaluates; rescale so snapshots show the field at its trained size.
+        field = field * (self.field_scale * math.sqrt(Tp * self.D))
         return field - field.mean(dim=0, keepdim=True)
 
     def field_strands(self, n_points: int = 240) -> dict:
@@ -1247,12 +1341,18 @@ class HarmonicField(nn.Module):
             # knowing how concentrated the field is - see the metric
             # description for why conflating the two understates the delta.
             written = (bias + var).clamp_min(1e-12)
-            return {
+            out = {
                 "harmonic_capacity_bias": float((bias / total).item()),
                 "harmonic_capacity_variance": float((var / total).item()),
                 "harmonic_capacity_dormant": float((dormant / total).item()),
                 "harmonic_variance_share": float((var / written).item()),
             }
+            # rms(delta) / rms(static), in the field domain: how much variance
+            # the model adds on top of the standing wave. Undefined for "pure",
+            # which has no static field to measure against.
+            if bias > 0:
+                out["harmonic_delta_norm"] = float(torch.sqrt(var / bias).item())
+            return out
 
     def spiral(self, n_points: int = 720) -> dict:
         """The field's top-2 PCA cross-section unrolled along the position axis.
@@ -1468,20 +1568,17 @@ class HarmonicField(nn.Module):
         return (sqrt_N - l1 / l2) / (sqrt_N - 1)
 
     def smoothness(self) -> Tensor:
-        """Forward-shift smoothness in [0, 1].
+        """Forward-shift roughness of the static field, ``E|b_t - b_{t+1}|^2 /
+        (6 E|b_t|^2)`` over one period: 1/3 for white noise, 0 for a constant.
 
-        Expected (b_t - b_{t+1})^2 for our 2D Fourier basis with frozen Weyl
-        phases reduces, in the F_t << T regime, to a quadratic penalty on
-        temporal frequency. Normalized by amplitude norm so the value is
-        scale-invariant: it asks where the amplitude variance lives, not how
-        much of it there is. Low = predictable across positions.
+        Exact in closed form: each cell's field energy (its enveloped amplitude
+        squared times its decay and Hermitian weight) scaled by ``4 sin^2(pi
+        f_t / T)``. The same ratio :meth:`_update_smoothness_dual` measures on
+        the hidden states, so the two are comparable. Scale-invariant: it asks
+        where the field's energy lives, not how much there is.
         """
-        a2 = self.amplitudes.pow(2)
-        f_t = torch.arange(1, self.F_t + 1, device=a2.device, dtype=a2.dtype).view(
-            -1, 1
-        )
-        w = (f_t / self.F_t).pow(2)
-        return (a2 * w).sum() / (a2.sum() + 1e-12)
+        e = self.amplitude_energy().float() * self.cell_energy
+        return (e * self.smooth_weight).sum() / (e.sum() + 1e-12)
 
     def aux_loss(self) -> Optional[Tensor]:
         """Forward-shift smoothness loss: lambda * smoothness.

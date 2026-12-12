@@ -193,7 +193,11 @@ def _classifier_traits(classifier: str) -> Dict[str, bool]:
     from praxis.classifiers import classifier_traits
 
     if not classifier:
-        return {"harmonic_field": False, "distance_readout": False}
+        return {
+            "harmonic_field": False,
+            "distance_readout": False,
+            "conditional_delta": False,
+        }
     return classifier_traits(classifier)
 
 
@@ -290,6 +294,9 @@ def _augment(config: Dict) -> Dict:
     # no stem, and Section 3.2 describes a field the run would not have.
     classifier_built = _classifier_traits(classifier)
     derived["has_harmonic_field"] = classifier_built["harmonic_field"]
+    # Whether that field carries an input-conditional delta (the variance axis
+    # of Section 3), so prose about the delta is claimed only where built.
+    derived["has_field_delta"] = classifier_built["conditional_delta"]
     derived["field_carrier"] = (
         "classifier"
         if classifier_built["harmonic_field"]

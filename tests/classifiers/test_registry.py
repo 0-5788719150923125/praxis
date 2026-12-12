@@ -115,3 +115,27 @@ def test_every_leaf_classifier_names_its_readout():
     ]
     assert not missing, f"classifiers whose blueprint label names nothing: {missing}"
     assert seen, "no classifier classes discovered"
+
+
+def test_classifier_traits_read_nested_arms():
+    """A prismatic arm is a SequentialClassifier whose stages hold the field and
+    the crystal; the traits must find them there. prismatic10's arms are bare
+    crystals, so it builds no field."""
+    from praxis.classifiers import classifier_traits
+
+    assert classifier_traits("harmonic") == {
+        "harmonic_field": True,
+        "distance_readout": False,
+        "conditional_delta": False,
+    }
+    assert classifier_traits("prismatic") == {
+        "harmonic_field": True,
+        "distance_readout": True,
+        "conditional_delta": True,
+    }
+    assert classifier_traits("prismatic10")["harmonic_field"] is False
+    assert classifier_traits("forward") == {
+        "harmonic_field": False,
+        "distance_readout": False,
+        "conditional_delta": False,
+    }

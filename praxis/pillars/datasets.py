@@ -132,7 +132,9 @@ def export_datasets(n: int = 4) -> dict:
 
     cols = "l l " + "r " * len(selected)
     header = "Dataset & Type & " + " & ".join(
-        latex_escape(run["name"]) for run, _ in selected
+        f"\\shortstack[r]{{{latex_escape(run['name'])}\\\\"
+        f"\\texttt{{{latex_escape(run['hash'])}}}}}"
+        for run, _ in selected
     )
     # Non-floating (centered tabular + \captionof): the table renders exactly
     # at its hook in the body - a [htbp] float here drifted to the deferred
@@ -168,7 +170,8 @@ def export_datasets(n: int = 4) -> dict:
         "datasets, and every explicitly configured data directory is its own "
         "sampler. Cells are the configured per-dataset sampling weights "
         "(pre-normalization), not token counts; -- marks a dataset absent "
-        "from that run's mixture.}",
+        "from that run's mixture. Each column is named by its experiment and "
+        "the hash of the model it built.}",
         "\\label{tab:datasets}",
         "\\end{center}\\par",
         "}",

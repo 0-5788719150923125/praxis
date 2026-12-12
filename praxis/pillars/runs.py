@@ -216,6 +216,13 @@ def latex_escape(s: str) -> str:
     return s
 
 
+def run_label(name: str, run_hash: str) -> str:
+    """A run as the paper names it: experiment name and model hash. One
+    experiment name can build several models (a changed flag changes the hash),
+    so the name alone does not identify what was trained."""
+    return f"{latex_escape(name)} (\\texttt{{{latex_escape(run_hash)}}})"
+
+
 def export_once(n: int, metric_arg: str):
     """Select runs, write data/run_*.csv + variables.tex. Returns a summary
     dict, or None (with a stderr reason) if nothing usable was found yet."""
@@ -271,15 +278,15 @@ def export_once(n: int, metric_arg: str):
         if series:
             selected.append(dict(r, series=series))
         else:
-            skipped.append(r["name"])
+            skipped.append(run_label(r["name"], r["hash"]))
 
     # One generated sentence describing where the current experiment stands.
-    cur_name = latex_escape(current["name"])
+    cur_name = run_label(current["name"], current["hash"])
     if anchor["hash"] != current["hash"]:
         current_note = (
             f"The current experiment ({cur_name}) has not logged usable "
             f"validation metrics yet; the chart leads with the most recent "
-            f"experiment that has ({latex_escape(anchor['name'])})."
+            f"experiment that has ({run_label(anchor['name'], anchor['hash'])})."
         )
     elif len(lead_series) < 2:
         current_note = (
@@ -301,7 +308,7 @@ def export_once(n: int, metric_arg: str):
     var_lines.append(f"\\newcommand{{\\paperRunCount}}{{{len(selected)}}}")
     var_lines.append(f"\\newcommand{{\\paperUpdated}}{{{selected[0]['updated'][:10]}}}")
     var_lines.append(
-        f"\\newcommand{{\\paperSkipped}}{{{latex_escape(', '.join(skipped))}}}"
+        f"\\newcommand{{\\paperSkipped}}{{{', '.join(skipped)}}}"
     )
     # Empty when the current experiment leads with a full curve; otherwise a
     # ready-to-print sentence on why the leader differs / shows as a marker.
@@ -319,6 +326,7 @@ def export_once(n: int, metric_arg: str):
         var_lines += [
             f"\\newcommand{{\\run{word}Name}}{{{latex_escape(r['name'])}}}",
             f"\\newcommand{{\\run{word}Hash}}{{{latex_escape(r['hash'])}}}",
+            f"\\newcommand{{\\run{word}Label}}{{{run_label(r['name'], r['hash'])}}}",
             f"\\newcommand{{\\run{word}Final}}{{{final_val:.4g}}}",
             f"\\newcommand{{\\run{word}Steps}}{{{final_step}}}",
         ]
@@ -328,7 +336,7 @@ def export_once(n: int, metric_arg: str):
         plot_lines.append(
             f"\\addplot[{opts}] table[x=step,y=val,col sep=comma]{{{rel}}};"
         )
-        plot_lines.append(f"\\addlegendentry{{{latex_escape(r['name'])}}}")
+        plot_lines.append(f"\\addlegendentry{{{run_label(r['name'], r['hash'])}}}")
         summary.append(
             {
                 "rank": i + 1,

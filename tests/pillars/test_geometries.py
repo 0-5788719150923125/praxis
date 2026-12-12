@@ -75,6 +75,7 @@ def test_caption_names_the_classifier_the_run_actually_used():
     def geo(classifier_type):
         return {
             "name": "abstractinator-n",
+            "hash": "0123abcde",
             "label": "branch 0 - expert 0",
             "intra_run": True,
             "classifier_type": classifier_type,
@@ -83,6 +84,8 @@ def test_caption_names_the_classifier_the_run_actually_used():
     tex = figure_tex(["figures/geometry_1.png"], [geo("prismatic6")])
     assert "prismatic6's VEAR crystal bank" in tex
     assert "prismatic4" not in tex
+    # One name can build several models, so the run is named with its hash.
+    assert "abstractinator-n (\\texttt{0123abcde})" in tex
 
     # No spec on disk: say nothing rather than assert a classifier name.
     tex = figure_tex(["figures/geometry_1.png"], [geo(None)])
