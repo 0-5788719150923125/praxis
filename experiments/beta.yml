@@ -19,7 +19,7 @@
 #     learned, signed mix of its input at that loop and the two loops before
 #     (praxis/attention/source_mixing.py). Same model as the private
 #     byte-latent-n; the run differs in data (the public focused collection
-#     only), optimizer (Lion) and device (CPU). Design, predictions and cards to
+#     only), optimizer (Muon) and device (CPU). Design, predictions and cards to
 #     read: section 9 of next/switching_equilibria.md.
 
 
@@ -483,13 +483,26 @@ no_compile: true
 # Options: AdamW, Lion, MARS, Muon, MuonGeo, LionGeo, Prodigy
 # Default: Lion
 #
-# Lion: Lion, a sign update on interpolated momentum, with gradient
-#     centralization, AdaNorm and cautious masking. The default optimizer.
+# Muon: Muon over the interior >=2D matrices: each momentum update is
+#     orthogonalized by Newton-Schulz, a bounded step, and ``use_adjusted_lr``
+#     scales the LR by sqrt(max(1, rows/cols)) (Keller Jordan's rule, the scale
+#     lr 0.01-0.02 is set for; Moonlight's 0.2*sqrt(max dim) is the False branch
+#     and wants an AdamW-sized lr), which is automatic and robust to variable
+#     latent shapes. Embeddings, the classifier, norms and biases never reach
+#     Muon, since orthogonalizing an embedding matrix is the classic
+#     instability; they go to a Lion secondary through CompositeOptimizer, whose
+#     sign signal suits token-frequency geometry beside Muon's full-spectrum
+#     signal in the interior. The lr is conservative for small-model LM; warmup
+#     ramps it in.
 #
-# Note: Lion over -n's AdamW: one moment buffer instead of two, and a sign
-#     update.
+# Note: Muon over -n's AdamW. An equilibrium solve converges when the loop's
+#     Jacobian has spectral norm below 1, and Muon is steepest descent in that
+#     norm: each matrix moves about lr (0.02 after schedule-free's doubling) in
+#     spectral norm per step, where Lion's sign step on a low-rank gradient
+#     moves up to lr*sqrt(rows*cols), about 0.15 on a 256x256 matrix.
+#     Embeddings, classifier, norms and biases stay on Lion.
 
-optimizer: Lion
+optimizer: Muon
 
 
 # The loss function to use.
