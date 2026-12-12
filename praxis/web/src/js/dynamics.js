@@ -1279,6 +1279,18 @@ function deckCardParked(canvas) {
     return !card.classList.contains('deck-active');
 }
 
+/**
+ * Animation clock shared by every spinning snapshot card, in frames at the
+ * card's nominal rate, read from wall time. A card is rebuilt from scratch
+ * whenever a new snapshot arrives; a counter local to the render restarted
+ * every spin at angle zero (the visible "reset"). Wall time keeps each angle
+ * continuous across rebuilds, and the speed no longer depends on the display's
+ * refresh rate.
+ */
+function spinFrame(fps = 60) {
+    return performance.now() * fps / 1000;
+}
+
 function renderHarmonicSpiral(canvas, data) {
     if (canvas._harmonicRAF) cancelAnimationFrame(canvas._harmonicRAF);
     const path = Array.isArray(data.path) ? data.path : [];
@@ -1290,7 +1302,7 @@ function renderHarmonicSpiral(canvas, data) {
     const HEIGHT = 2.4;               // tower height in world units
     const BAND_GAIN = 0.6;
     const PERIOD = 720;               // frames for the tracer to climb once
-    let frame = 0, cachedTheme = null, accent = 'rgb(26, 161, 121)';
+    let cachedTheme = null, accent = 'rgb(26, 161, 121)';
 
     const draw = () => {
         if (!canvas.isConnected) { canvas._harmonicRAF = null; return; }
@@ -1309,6 +1321,7 @@ function renderHarmonicSpiral(canvas, data) {
 
         const cx = w / 2, cy = h / 2;
         const scale = Math.min(w, h) * 0.30;
+        const frame = spinFrame();
         const cosA = Math.cos(frame * 0.005), sinA = Math.sin(frame * 0.005);  // slow spin
         const cosE = Math.cos(TILT), sinE = Math.sin(TILT);
 
@@ -1392,7 +1405,6 @@ function renderHarmonicSpiral(canvas, data) {
             ctx.fillText(`eff. dim ${pr.toFixed(1)} · band = spread off-plane`, w - 6, 16);
         }
 
-        frame++;
         canvas._harmonicRAF = requestAnimationFrame(draw);
     };
 
@@ -1414,10 +1426,10 @@ function renderHarmonicCurve(canvas, data) {
 
     const ctx = canvas.getContext('2d');
     const PERIOD = 600; // frames per full sweep (~10s at 60fps)
-    let frame = 0;
     let cachedTheme = null, accent = 'rgb(26, 161, 121)';
 
     const draw = () => {
+        const frame = spinFrame();
         if (!canvas.isConnected) { canvas._harmonicRAF = null; return; }
         if (deckCardParked(canvas)) { canvas._harmonicRAF = requestAnimationFrame(draw); return; }
         if (cachedTheme !== state.theme) {
@@ -1507,7 +1519,6 @@ function renderHarmonicCurve(canvas, data) {
             ctx.fillText(`eff. dim ${pr.toFixed(1)} · ${modes.length} modes`, w - 6, 16);
         }
 
-        frame++;
         canvas._harmonicRAF = requestAnimationFrame(draw);
     };
 
@@ -1685,10 +1696,11 @@ function renderHarmonicStaircase(canvas, data) {
     const TILT = 24 * Math.PI / 180, HEIGHT = 2.4;
     const LIGHT = [0.4, -0.4, 0.82];
     const n = steps.length;
-    let frame = 0, cachedTheme = null, accent = [26, 161, 121];
+    let cachedTheme = null, accent = [26, 161, 121];
     const parseRGB = (s) => { const m = (s || '').match(/\d+/g); return m ? [+m[0], +m[1], +m[2]] : [26, 161, 121]; };
 
     const draw = () => {
+        const frame = spinFrame();
         if (!canvas.isConnected) { canvas._harmonicRAF = null; return; }
         if (deckCardParked(canvas)) { canvas._harmonicRAF = requestAnimationFrame(draw); return; }
         if (cachedTheme !== state.theme) { cachedTheme = state.theme; accent = parseRGB(readAccentColor()); }
@@ -1798,7 +1810,6 @@ function renderHarmonicStaircase(canvas, data) {
         ctx.textAlign = 'right';
         ctx.fillText(`${n} harmonics · height = energy, angle = phase, plank = frequency`, w - 6, 16);
 
-        frame++;
         canvas._harmonicRAF = requestAnimationFrame(draw);
     };
     canvas._harmonicRAF = requestAnimationFrame(draw);
@@ -1827,7 +1838,6 @@ function renderHarmonicStrands(canvas, data) {
     // behind the turn instead of unwinding into it.
     const TILT = 26 * Math.PI / 180, HEIGHT = 2.4, STEPS = 28, TWIST = -Math.PI * 1.25;
     const SAMP = STEPS + 1, cosE = Math.cos(TILT), sinE = Math.sin(TILT);
-    let frame = 0;
 
     // Precompute ONCE: per-feature color along the diverging bias/variance
     // spectrum (t = variance/(bias+variance); blue = pure bias, red = pure
@@ -1880,6 +1890,7 @@ function renderHarmonicStrands(canvas, data) {
     for (let i = 0; i < N; i++) order[i] = i;
 
     const draw = () => {
+        const frame = spinFrame();
         if (!canvas.isConnected) { canvas._strandsRAF = null; return; }
         if (deckCardParked(canvas)) { canvas._strandsRAF = requestAnimationFrame(draw); return; }
         const wrapper = canvas.parentElement;
@@ -1960,7 +1971,6 @@ function renderHarmonicStrands(canvas, data) {
         ctx.fillStyle = `rgb(${hi[0]}, ${hi[1]}, ${hi[2]})`;
         ctx.fillText('variance (spiral)', 92, h - 10);
 
-        frame++;
         canvas._strandsRAF = requestAnimationFrame(draw);
     };
     canvas._strandsRAF = requestAnimationFrame(draw);
@@ -2138,12 +2148,12 @@ function renderRLCTMesh(canvas, data) {
 
     const ctx = canvas.getContext('2d');
     const cosE = Math.cos(TILT), sinE = Math.sin(TILT);
-    let frame = 0;
     const sx = new Float32Array(R * C), sy = new Float32Array(R * C), sd = new Float32Array(R * C);
 
     const lam = (typeof data.lambda_hat === 'number') ? data.lambda_hat : null;
 
     const draw = () => {
+        const frame = spinFrame();
         if (!canvas.isConnected) { canvas._rlctRAF = null; return; }
         if (deckCardParked(canvas)) { canvas._rlctRAF = requestAnimationFrame(draw); return; }
 
@@ -2199,7 +2209,6 @@ function renderRLCTMesh(canvas, data) {
             ctx.fillText(`step ${data.step}`, w - 10, 18);
         }
 
-        frame++;
         canvas._rlctRAF = requestAnimationFrame(draw);
     };
     draw();
@@ -2263,10 +2272,11 @@ function terrainMesh(canvas, spec) {
 
     const ctx = canvas.getContext('2d');
     const cosE = Math.cos(tilt), sinE = Math.sin(tilt);
-    let frame = 0, lastT = 0;
+    let lastT = 0;
     const sx = new Float32Array(n), sy = new Float32Array(n), sd = new Float32Array(n);
 
     const draw = (t) => {
+        const frame = spinFrame(1000 / 32);
         if (!canvas.isConnected) { canvas[rafKey] = null; return; }
         if (deckCardParked(canvas)) { canvas[rafKey] = requestAnimationFrame(draw); return; }
         // Throttle to ~30fps: these are ambient spinning terrains, and several
@@ -2312,7 +2322,6 @@ function terrainMesh(canvas, spec) {
         }
 
         if (spec.overlay) spec.overlay(ctx, w, h, textColor);
-        frame++;
         canvas[rafKey] = requestAnimationFrame(draw);
     };
     draw();
