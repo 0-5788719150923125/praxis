@@ -367,10 +367,9 @@ class HarmonicField(nn.Module):
         },
         "harmonic_delta_norm": {
             "description": (
-                "rms(delta) / rms(static) of the field: how much input-conditional "
-                "variance rides on the standing wave, read at a representative "
-                "envelope. 0 = pure bias, and exactly 0 for a field that builds no "
-                "delta."
+                "rms(delta) / rms(static): how much input-conditional variance "
+                "rides on the standing wave. 0 = pure bias, as in a field that "
+                "builds no delta."
             ),
             "chart": {
                 "title": "Delta Norm",

@@ -196,6 +196,34 @@ TRAINING_METRIC_REGISTRY: Dict[str, Dict[str, Any]] = {
     "val_code_readout_rank": {
         "description": "Effective rank of the classifier's input, over its width."
     },
+    # Predictive states (praxis/metrics/state_probe.py): the patterns a model
+    # expresses, counted as the next-token predictions it tells apart.
+    "val_state_count": {
+        "description": (
+            "Distinguishable next-token predictions that beat the consensus "
+            "(Hellinger radius 0.25), as a fraction of the positions read."
+        ),
+        "chart": {
+            "title": "Predictive States",
+            "y_label": "fraction of positions",
+            "y_scale": "linear",
+            "order": 59,
+            "is_validation": True,
+        },
+    },
+    "val_state_dimension": {
+        "description": (
+            "Box-counting dimension of the predictions: how fast the state "
+            "count grows as the resolution sharpens."
+        ),
+        "chart": {
+            "title": "Predictive State Dimension",
+            "y_label": "dimension",
+            "y_scale": "linear",
+            "order": 59.5,
+            "is_validation": True,
+        },
+    },
     "val_codec_bpb": {
         "description": (
             "Teacher-forced reconstruction bits/byte for codec encoders (CALM, "
