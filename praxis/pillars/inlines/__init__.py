@@ -158,7 +158,7 @@ def _head_name() -> Optional[str]:
     """The current run's classifier as a prose noun phrase ("harmonic head",
     "prismatic head", ...), derived from its resolved config rather than
     hardcoded into the body. ``None`` when no run exists. The phrase keeps the
-    paper's own noun (``\\paperHeadName`` in research/body.tex)."""
+    paper's own noun (``\\paperHeadName``)."""
     from praxis.pillars.framing import newest_experiment, resolve_config
 
     experiment = newest_experiment()

@@ -25,7 +25,13 @@ Matching: a fragment is active when, for every key in ``requires``, the run's
 value matches at least one accepted value (``fnmatch`` patterns allowed, e.g.
 ``calm*``). An empty/absent ``requires`` always renders. The export tool groups
 active fragments by ``section`` and concatenates each group's bodies (in
-``order``) into one ``\\paperFraming<Section>`` macro that ``main.tex`` drops in.
+``order``) into one ``\\paperFraming<Section>`` macro that ``body.tex`` drops in.
+
+Threads: the paper being built is one more gate key, ``thread`` (the
+``--title`` layout, :mod:`praxis.pillars.thread`). Prose that argues one
+paper's thesis names it (``thread: blind_watchmaking``), so another thread
+built on the same ``body.tex`` hooks does not inherit it. A fragment that only
+describes a mechanism gates on the config alone and is shared.
 
 Switches: a phrase or a figure detail that turns on one gate key is not worth
 a fragment, so each key in ``SWITCHES`` is also emitted as a TeX conditional
@@ -48,6 +54,7 @@ from praxis.cli.loaders.experiments import load_rendered_config
 from praxis.pillars.prose import paragraphs, read_document
 from praxis.pillars.proofs import PROOFS, render_proof
 from praxis.pillars.runs import experiment_name, experiment_stems
+from praxis.pillars.thread import DEFAULT_THREAD
 from praxis.migrations import rename_legacy_config
 
 # Fragment definitions live in this package's own directory, beside this file.
@@ -166,15 +173,16 @@ def newest_experiment() -> Optional[str]:
     return name or None
 
 
-def resolve_config(experiment: str) -> Dict:
+def resolve_config(experiment: str, thread: Optional[str] = None) -> Dict:
     """Flat config dict for an experiment (extends chain resolved, legacy keys
     such as ``head_type`` translated), augmented with derived keys that
-    fragments can gate on."""
+    fragments can gate on. ``thread`` is the paper being built (default: the
+    default thread)."""
     path = EXP_DIR / f"{experiment}.yml"
     if not path.exists():
         raise FileNotFoundError(f"no experiment '{experiment}' at {path}")
     config = rename_legacy_config(load_rendered_config(path, experiments_dir=EXP_DIR))
-    return _augment(config)
+    return _augment({**config, "thread": thread})
 
 
 def _encoder_traits(encoder: str) -> Dict[str, bool]:
@@ -238,6 +246,10 @@ def _augment(config: Dict) -> Dict:
     shows up under more than one config (the matcher itself only ORs within a
     single key)."""
     derived: Dict = {}
+
+    # Which paper is being built. Not a property of the run, but gated on the
+    # same way: thesis prose names its thread, mechanism prose does not.
+    derived["thread"] = config.get("thread") or DEFAULT_THREAD
 
     # recurrent_steps: how many times the same physical layers are revisited. The
     # decoder loops ``depth`` times over ``num_layers`` experts, so depth>num_layers
@@ -400,14 +412,17 @@ def render(config: Dict) -> Tuple[str, Dict]:
     return "\n".join(lines) + "\n", summary
 
 
-def export_framing(experiment: Optional[str] = None) -> Dict:
+def export_framing(
+    experiment: Optional[str] = None, thread: Optional[str] = None
+) -> Dict:
     """Resolve the run's active fragments and write research/framing.tex.
-    ``experiment`` defaults to the newest run's. Returns a summary dict."""
+    ``experiment`` defaults to the newest run's, ``thread`` to the default
+    thread. Returns a summary dict."""
     if experiment is None:
         experiment = newest_experiment()
     if not experiment:
         raise ValueError("could not determine an experiment (none found)")
-    body, summary = render(resolve_config(experiment))
+    body, summary = render(resolve_config(experiment, thread))
     OUT_PATH.write_text(body)
     summary["experiment"] = experiment
     return summary

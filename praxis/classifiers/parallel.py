@@ -1003,7 +1003,7 @@ class SurgicalParallelClassifier(ParallelClassifier):
     # vote, not that it is being fought.
     #
     # Consistent with the rest of the system: LionGeo's sign and spectral arms
-    # discard gradient magnitude anyway, and research/body.tex argues magnitude
+    # discard gradient magnitude anyway, and the paper argues magnitude
     # is the wrong readout for significance (a boundary flip is silent in norm).
     equalize_rows = True
 

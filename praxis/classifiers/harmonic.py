@@ -97,7 +97,7 @@ SMOOTHNESS_PROBE_LEN: int = 256  # positions sampled for the target measurement
 # f_t modes was a hard cap doing the job of a prior: it bounded the
 # input-conditional delta - the variance axis - to six degrees of freedom on one
 # axis, while the static grid it modulates has F_t*F_d. By the interference-
-# capacity proposition (research/body.tex, Sec. 5) the configurations a harmonic
+# capacity proposition (praxis/pillars/proofs/proof-interference-capacity.md) the configurations a harmonic
 # field can distinguish are counted in the SPREAD of its spectrum, so a delta
 # capped at six coefficients cannot carry them however large the grid grows.
 # Completeness costs O(F_t + F_d) coefficients and is a strict generalisation:

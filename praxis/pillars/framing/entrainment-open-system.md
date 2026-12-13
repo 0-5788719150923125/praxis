@@ -1,5 +1,6 @@
 ---
-# Discussion, closing paragraphs of "A note on reconciliation". Replaces the
+# Discussion, closing paragraphs of "A note on reconciliation"
+# (entrainment-reconciliation opens it). Replaces the
 # "intuition we will name but not bank": a claim named and not defended costs a
 # reader's trust and buys nothing. Three moves, each with a different status.
 #
@@ -13,9 +14,11 @@
 # claim a view from outside thought. The belief that minds are small is a prior
 # too (Mitchell: no learner is without one), and is not exempt from evidence.
 #
-# Unconditional (no requires). In a fragment because it carries citations.
+# Gated on the thread only.
 section: entrainment
 order: 10
+requires:
+  thread: blind_watchmaking
 ---
 
 Carried to its edge, the same thought reaches a claim worth defending rather

@@ -1,14 +1,16 @@
 ---
-# Section 3.2, immediately after the time-series reframe in body.tex. The
+# "The outer representation", immediately after the time-series reframe. The
 # reframe on its own is a genre statement, not a claim: every architecture that
 # embeds discrete symbols in R^d can be narrated as fitting a real-valued
 # signal, so the description separates nothing. This fragment gives it the same
 # treatment the Koopman claim gets in Section 2 - a stated boundary and a
 # falsifier - and names the two places where the fitted-signal reading and the
-# token reading actually disagree. Always active: the boundary belongs wherever
-# the reframe appears, and the reframe is unconditional prose in the body.
+# token reading actually disagree. Gated on the thread only: the boundary
+# belongs wherever the reframe appears.
 section: extrapolation
 order: 10
+requires:
+  thread: blind_watchmaking
 ---
 
 Stated that loosely the reading buys nothing. Any architecture that embeds

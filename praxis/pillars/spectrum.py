@@ -22,8 +22,8 @@ Checkpoints written before the heads -> classifiers rename are read through
 Output (all generated, none committed):
 - ``research/figures/spectrum_N.png`` - one magnitude heatmap per field.
 - ``research/spectrum.tex`` - defines ``\\paperSpectrumFigure``, the figure
-  body. ``research/body.tex`` drops the macro after the ``Bias is the static
-  spectrum`` paragraph, and ``main.tex`` falls back to an empty
+  body. ``framing/manifold-field.md`` drops the macro after its ``Bias is the
+  static spectrum`` paragraph, and ``main.tex`` falls back to an empty
   ``\\providecommand`` on a clean checkout, so the prose renders without it.
 
 Entry point: :func:`export_spectrum`, driven by :mod:`praxis.pillars.build`.

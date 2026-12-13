@@ -9,7 +9,8 @@
 # representation"; drawn in fig:density. 2026-12-07: the first deviation probe
 # (August) read flat on a loop never shown to settle; the falsifier now names
 # a settling loop, the untrained null and causal propagation as the rival
-# (body.tex, the passage after fig:density; next/information_density.md).
+# (framing/rim-information-density.md and rim-density-measurement.md;
+# next/information_density.md).
 # Companion to developmental-revert (order 18), which reads the same depth
 # loop for punctuated returns to the basis - this one reads it for where the
 # deviation sits.

@@ -1,8 +1,10 @@
 ---
 # Section 6 bullet: memory and auxiliary objectives. Formerly folded into the
-# harmonic-head bullet; framework-wide, so no requires.
+# harmonic-head bullet; framework-wide, so gated on the thread only.
 section: framework
 order: 40
+requires:
+  thread: blind_watchmaking
 ---
 
 \item \textbf{Memory and auxiliary objectives}: a test-time neural memory and a

@@ -3,6 +3,8 @@
 # families, then the run's own clause from the run-head bank.
 section: framework
 order: 30
+requires:
+  thread: blind_watchmaking
 ---
 
 \item \textbf{Output heads}: a linear readout, or the harmonic, crystal and

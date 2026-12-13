@@ -80,7 +80,7 @@ def _step_runs(ctx):
 
 def _step_framing(ctx):
     try:
-        f = framing.export_framing(ctx["experiment"])
+        f = framing.export_framing(ctx["experiment"], ctx["thread"])
         print(f"framing: {', '.join(f['active']) or '(none)'} for '{f['experiment']}'")
         return f
     except (ValueError, FileNotFoundError) as e:
@@ -205,6 +205,36 @@ STEPS = {
     "proofs": _step_proofs,
 }
 
+# The research/ files each step writes. main.tex inputs whichever exist, so a
+# thread that leaves a step out must not find the last build's copy there.
+OUTPUTS = {
+    "runs": (os.path.join(runs.OUT_DIR, "variables.tex"),),
+    "datasets": (datasets.OUT_TEX,),
+    "framing": (framing.OUT_PATH,),
+    "geometries": (geometries.OUT_TEX,),
+    "spectrum": (spectrum.OUT_TEX,),
+    "strands": (strands.OUT_TEX,),
+    "evolution": (evolution.OUT_VARS,),
+    "halting": (halting.OUT_TEX,),
+    "ghostmax": (ghostmax.OUT_TEX,),
+    "inlines": (inlines.OUT_PATH,),
+    "optimization": (optimization.OUT_TEX,),
+    "conjectures": (conjectures.OUT_PATH,),
+}
+
+
+def _clear_unused(pillars) -> list:
+    """Remove the outputs of every step the thread does not run."""
+    removed = []
+    for name, paths in OUTPUTS.items():
+        if name in pillars:
+            continue
+        for path in paths:
+            if os.path.exists(path):
+                os.remove(path)
+                removed.append(os.path.basename(path))
+    return removed
+
 
 def build_all(
     n=4,
@@ -229,6 +259,7 @@ def build_all(
     run); written to the paper's \\author block."""
     layout = resolve_thread(thread)
     summary = {"thread": write_thread(layout)}
+    summary["cleared"] = _clear_unused(layout.pillars)
 
     import shutil
 
@@ -246,6 +277,7 @@ def build_all(
         scan=scan,
         as_json=as_json,
         model=model,
+        thread=layout.key,
     )
     for name in layout.pillars:
         summary[name] = STEPS[name](ctx)

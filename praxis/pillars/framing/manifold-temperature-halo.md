@@ -6,10 +6,10 @@
 # (section: harmonic, order 25) does not already carry. Forward-references
 # fig:halo-ring; both fragments gate on uses_halo, so the reference cannot dangle.
 section: manifold
-order: 20
+order: 60
 requires:
   uses_halo: true
-  # Mutually exclusive with the CALM variant (order 10): both fragments close on
+  # Mutually exclusive with the CALM variant (order 50): both fragments close on
   # the same summarizing sentence, so a run that is both CALM and HALO must pick
   # one. CALM wins there because the patch vote is the more specific mechanism.
   codec_mode: [byte_latent, standard]

@@ -6,11 +6,21 @@
 # Sheridan and James on group-stalking reports); the effect on the watched is
 # what survives, and it is the part with evidence behind it.
 #
-# Unconditional (no requires): nothing here depends on the run. It lives in a
-# fragment because it carries its own citations.
+# Gated on the thread only: nothing here depends on the run.
 section: coupling
 order: 10
+requires:
+  thread: blind_watchmaking
 ---
+
+\subsection{When the observer is felt}
+\label{sec:coupling}
+
+Section~\ref{sec:constructor} asked whether observing a model changes what it
+learns, and the first artifact it found was the plainest: a flag that tells the
+model it is being evaluated changes what the model does. Nothing about the
+watcher enters the computation; only the flag does. Carried to people, that is
+the form of the observer effect we defend.
 
 The folk version is \textit{feeling watched} as detection: a sense that
 registers an unseen gaze. On the evidence it is best explained away. Detection

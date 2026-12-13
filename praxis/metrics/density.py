@@ -1,5 +1,5 @@
 """Whole-sequence readout by position: the instrument for the paper's
-information-density conjecture (body.tex, "Information density at the rim",
+information-density conjecture (praxis/pillars/framing/rim-information-density.md,
 Figure fig:density).
 
 THE CONJECTURE. The whole sequence, compressed as far as one vector's capacity

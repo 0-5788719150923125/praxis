@@ -13,7 +13,7 @@
 A claim is soft when the answer to **"which architecture would fail this
 description?"** is *none*. A statement true of every model distinguishes no
 model, however well it reads. The paper already applies this test correctly
-once, to the Koopman claim (`body.tex:44`):
+once, to the Koopman claim (`framing/definitions-vocabulary.md`):
 
 > The claim has a boundary, and is therefore falsifiable: a representation
 > whose basis depends on the input, that is not a superposition of a fixed set
@@ -28,9 +28,10 @@ That is the standard. Every entry below is measured against it.
 2. **Name the observation** - an existing logged metric wherever possible, not
    a study that would have to be commissioned.
 3. **Name the falsifier** - the outcome that retires the claim, in advance.
-4. **Put it in a framing fragment**, not in `body.tex`. Even run-independent
-   prose belongs in an always-active fragment: the body is meant to shrink,
-   and a fragment carries its own `\cite` with it. See
+4. **Put it in a framing fragment**, not in `body.tex`, which is a skeleton
+   of hooks and holds no prose. Run-independent prose belongs in a fragment
+   gated on the thread alone (`requires: thread: blind_watchmaking`), and a
+   fragment carries its own `\cite` with it. See
    `feedback_paper_conditional_references` in memory.
 
 ## Entries

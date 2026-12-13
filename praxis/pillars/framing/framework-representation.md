@@ -4,6 +4,8 @@
 # bank (exactly one of those fragments fires).
 section: framework
 order: 10
+requires:
+  thread: blind_watchmaking
 ---
 
 \item \textbf{Input representations}: subword tokens; bytes through

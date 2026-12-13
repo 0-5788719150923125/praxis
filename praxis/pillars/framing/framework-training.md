@@ -4,6 +4,8 @@
 # then the run's own clause from the run-training bank.
 section: framework
 order: 20
+requires:
+  thread: blind_watchmaking
 ---
 
 \item \textbf{Trainers}: end-to-end backpropagation, or

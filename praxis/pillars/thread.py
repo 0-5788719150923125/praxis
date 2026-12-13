@@ -12,15 +12,17 @@ layout. Its front matter carries
 and its entries are the COMPONENTS (``# abstract``, ``# introduction``,
 ``# theory``, ``# conclusion``, ...): LaTeX prose, written as macros into
 research/thread.tex and plugged into the single unified research/body.tex at
-its hooks (\\paperThreadAbstract, \\paperThreadIntroduction, ...). Migrating
-another section out of the body is a COMPONENTS entry plus a hook - no
-further code.
+its hooks (\\paperThreadAbstract, \\paperThreadIntroduction, ...). A new
+component is a COMPONENTS entry plus a hook - no further code.
 
 There is one master (main.tex) and one body (body.tex); threads reconfigure
-them rather than forking them. The long-term direction is to migrate the
-body's inline prose into thread components as-data until the body is a
-skeleton. ``--title`` selects a thread at runtime, exactly like the other
-registries; the Blind Watchmaking layout is the default.
+them rather than forking them. The body is a skeleton of hooks and holds no
+prose: a thread's frame (abstract, introduction, conclusion) is its components
+here, and the sections between are framing fragments that name the thread
+they argue for (``requires: thread``, :mod:`praxis.pillars.framing`), so a
+thread renders nothing at a hook it does not own. ``--title`` selects a thread
+at runtime, exactly like the other registries; the Blind Watchmaking layout is
+the default.
 """
 
 import glob
@@ -39,14 +41,21 @@ THREAD_TEX = os.path.join(RESEARCH_DIR, "thread.tex")
 
 DEFAULT_THREAD = "blind_watchmaking"
 
-# Component key -> the body.tex hook macro it fills. Order = emission order;
-# "abstract" is special-cased (wrapped in the abstract environment).
+# Component key -> the body.tex hook macro it fills. Order = emission order.
 COMPONENTS = {
     "abstract": "paperThreadAbstract",
     "introduction": "paperThreadIntroduction",
     "theory": "paperThreadTheory",
     "watchmaker": "paperThreadWatchmaker",
     "conclusion": "paperThreadConclusion",
+}
+
+# What goes around a component's prose: its environment or its heading, so a
+# thread without the component leaves no empty section behind.
+FRAMES = {
+    "abstract": ("\\begin{abstract}\n", "\n\\end{abstract}"),
+    "introduction": ("\\section{Introduction}\n\n", ""),
+    "conclusion": ("\\section{Conclusion}\n\n", ""),
 }
 
 
@@ -126,7 +135,7 @@ def write_thread(thread: Thread) -> dict:
         )
         for name, prose in thread.components:
             written.append(name)
-            if name == "abstract":
-                prose = "\\begin{abstract}\n" + prose + "\n\\end{abstract}"
+            before, after = FRAMES.get(name, ("", ""))
+            prose = before + prose + after
             fh.write("\\newcommand{\\" + COMPONENTS[name] + "}{%\n" + prose + "\n}\n")
     return {"thread": thread.key, "components": written}

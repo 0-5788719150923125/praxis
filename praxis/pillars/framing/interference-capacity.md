@@ -1,13 +1,15 @@
 ---
 # Scaling-section fragment, slotted directly after the conjecture is stated.
 # Carries proof-interference-capacity, which derives the "exponentially many
-# configurations" claim the conjecture leans on. No requires: the proposition is
+# configurations" claim the conjecture leans on. Gated on the thread only: the proposition is
 # about the harmonic basis itself. The dashboard falsifier is switched on
 # paperHarmonic, since only a run with a field has one; the code-shape read
 # (praxis/metrics/code_probe.py) applies to every run.
 section: interference
 order: 10
 proofs: [proof-interference-capacity]
+requires:
+  thread: blind_watchmaking
 ---
 
 The exponential count is the half of that claim the rest of it rests on, so it

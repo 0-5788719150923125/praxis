@@ -103,8 +103,8 @@ def test_every_mtp_type_has_a_mechanism_paragraph():
 
 # ─── Prose lint: stock phrases a reader notices ──────────────────────────────
 #
-# Counted per RENDERED paper (body + the fragments this run activates + the
-# thread's prose), never globally: the codec_mode variants of one family are
+# Counted per RENDERED paper (the fragments this run activates + the thread's
+# prose), never globally: the codec_mode variants of one family are
 # alternates that deliberately share parallel phrasing, and only one of them ever
 # reaches a reader. Three separate "is not a metaphor" assertions shipped in the
 # first nine pages before anyone counted them, which is what this guards.
@@ -121,18 +121,14 @@ STOCK_PHRASES = {
 
 def _rendered_prose(experiment: str) -> str:
     """Everything a reader of this run's PDF actually sees, minus TikZ."""
-    parts = [(REPO_ROOT / "research" / "body.tex").read_text()]
-    parts += [f.body for f in active_fragments(_config(experiment))]
+    parts = [f.body for f in active_fragments(_config(experiment))]
     parts += [
         prose for _, prose in registry.lookup("threads", "blind_watchmaking").components
     ]
     blob = "\n".join(parts)
-    blob = re.sub(
+    return re.sub(
         r"\\begin\{tikzpicture\}.*?\\end\{tikzpicture\}", " ", blob, flags=re.S
     )
-    # Drop LaTeX comments - build.py leaves explanatory ones in body.tex, and a
-    # comment naming a phrase is not the paper using it.
-    return re.sub(r"(?m)^\s*%.*$", " ", blob)
 
 
 @pytest.mark.parametrize("experiment", CODEC_EXPERIMENTS)
@@ -301,10 +297,9 @@ def test_attention_sinks_are_claimed_only_where_built():
         assert sinks(attention) == neither, attention
 
     main = (REPO_ROOT / "research" / "main.tex").read_text()
-    body = (REPO_ROOT / "research" / "body.tex").read_text()
     assert "\\newif\\ifpaperGhostmax" in main and "\\newif\\ifpaperDropoff" in main
-    # Every rendered "outer (ours)" sits behind the switch (TeX comments aside).
-    prose = re.sub(r"(?m)^\s*%.*$", "", body)
+    # Every rendered "outer (ours)" sits behind the switch.
+    prose = FRAMING["rim-masks-figure"].body
     hits = list(re.finditer(r"[Oo]uter \(ours\)", prose))
     assert hits
     for match in hits:
@@ -364,3 +359,78 @@ def test_the_body_does_not_claim_every_run_or_cite_everything():
     body = (REPO_ROOT / "research" / "body.tex").read_text()
     assert "In Praxis the amplitudes are learned" not in body
     assert "\\nocite{*}" not in re.sub(r"(?m)%.*$", "", body)
+
+
+def _body_hooks():
+    """body.tex above the generated appendix, comments and blank lines dropped."""
+    body = (REPO_ROOT / "research" / "body.tex").read_text()
+    skeleton = body.split("\\ifpaperRuns", 1)[0]
+    return [
+        line.strip()
+        for line in skeleton.splitlines()
+        if line.strip() and not line.lstrip().startswith("%")
+    ]
+
+
+def test_the_body_is_hooks_and_holds_no_prose():
+    """Text in body.tex reaches every thread, so above the appendix it is one
+    macro per line and nothing else. Prose goes in a fragment."""
+    for line in _body_hooks():
+        assert re.fullmatch(r"\\paper[A-Za-z]+", line), f"not a hook: {line[:70]}"
+
+
+def test_every_section_has_a_fallback_and_a_place():
+    """A fragment's ``section`` renders only if its macro is called, from
+    body.tex or from other prose, and compiles on a clean checkout only if
+    main.tex declares a fallback for it."""
+    from praxis.pillars.framing import _section_macro
+
+    main = (REPO_ROOT / "research" / "main.tex").read_text()
+    callers = "\n".join(_body_hooks())
+    callers += "\n".join(f.body for f in FRAMING.values())
+    callers += "\n".join(
+        prose
+        for key in registry.namespace("threads")
+        for _, prose in registry.lookup("threads", key).components
+    )
+    for section in sorted({f.section for f in FRAMING.values()}):
+        macro = _section_macro(section)
+        assert f"\\providecommand{{\\{macro}}}" in main, f"no fallback: {macro}"
+        assert re.search(rf"\\{macro}(?![A-Za-z])", callers), f"never called: {macro}"
+
+
+def test_thesis_prose_stays_with_its_thread():
+    """A fragment with no claim on the run is one paper's argument, so it
+    names that paper; under another thread none of them render."""
+    from praxis.pillars.framing import _augment
+
+    for fragment in FRAMING.values():
+        assert fragment.requires, f"{fragment.id}: gate on the run or name a thread"
+
+    base = {"encoder_type": "byte_latent_conv", "attention_type": "self_attention"}
+    ours = {f.id for f in active_fragments(_augment(base))}
+    theirs = {f.id for f in active_fragments(_augment({**base, "thread": "other"}))}
+    assert "definitions-vocabulary" in ours and "limitations" in ours
+    for name in theirs:
+        assert "thread" not in FRAMING[name].requires
+    assert not any(FRAMING[name].body.startswith("\\section") for name in theirs)
+
+
+def test_unbuilt_mechanisms_are_not_defined_or_drawn():
+    """A run without an attention sink gets neither its definition nor the
+    mask figure; the delta's sizing detail needs a delta."""
+    from praxis.pillars.framing import _augment
+
+    def fired(**config):
+        base = {"encoder_type": "byte_latent_conv", "classifier_type": "forward"}
+        return {f.id for f in active_fragments(_augment({**base, **config}))}
+
+    sinks = {"definitions-ghostmax", "rim-sinks-head", "rim-masks-figure"}
+    assert sinks <= fired(attention_type="self_attention")
+    assert not (sinks | {"rim-sinks-both"}) & fired(attention_type="vanilla")
+    both = fired(attention_type="self_attention_dropoff_always")
+    assert {"definitions-dropoff", "rim-sinks-both"} <= both
+    assert "rim-sinks-head" not in both
+    detail = {"manifold-field-concentration", "manifold-delta-basis"}
+    assert not detail & fired(attention_type="self_attention")
+    assert "manifold-field" in fired(attention_type="self_attention")

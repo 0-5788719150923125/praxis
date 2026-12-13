@@ -1,5 +1,7 @@
 ---
-# Section 5 ("The exponential edge"), the empirical grounding: floating-point
+# Section 5.5, "The exponential edge": the heading and the claim that the
+# transformer already computes on an exponential substrate, then the
+# empirical grounding: floating-point
 # arithmetic is itself a computational nonlinearity, and the optimizer cannot
 # see it. This is also where the term "measurement-induced rounding" is defined,
 # which Section 9's limitations paragraph cites back to - it was being used
@@ -12,13 +14,25 @@
 # (>99% train). Mechanism is underflow/denormals NEAR ZERO - do not describe it
 # as the large-magnitude end, which is a different boundary.
 #
-# Unconditional (no requires): the claim is about float arithmetic, so it holds
-# for every run. It lives here rather than in body.tex anyway - the prose is
-# thread-specific (it lands on this paper's cumulative-selection argument), and
-# body.tex is meant to drain toward a skeleton, not grow.
+# Gated on the thread only: the claim is about float arithmetic, so it holds for
+# every run, but the prose lands on this paper's cumulative-selection argument.
 section: edge
 order: 10
+requires:
+  thread: blind_watchmaking
 ---
+
+\subsection{The exponential edge}
+
+Why should a learned network be able to live in the interference regime at all?
+Because the transformer already computes on an exponential substrate. Every
+attention layer is a softmax, $\exp(\cdot)/\sum\exp(\cdot)$, which amplifies
+small differences and converts addition into multiplication; the network is kept
+numerically alive only by normalization holding activations in the narrow band
+where the exponential is both sensitive and stable. The same function, given an
+imaginary argument, is a rotation: the exponential that makes attention
+multiplicative is the one that makes a phase turn. The harmonic head writes
+interference patterns onto a substrate that was always exponential.
 
 There is a sharper version of this available, and it is empirical rather than
 rhetorical. A network's arithmetic is not the arithmetic of the reals it is

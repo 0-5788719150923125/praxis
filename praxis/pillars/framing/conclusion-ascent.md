@@ -1,13 +1,18 @@
 ---
-# Swappable conclusion coda (section: conclusion -> \paperFramingConclusion,
-# appended after the default conclusion prose in main.tex). No requires: a
-# general closing reflection. Other config-gated conclusion fragments can be
+# The Discussion's last subsection, "A direction: the moving point" (section:
+# conclusion -> \paperFramingConclusion, placed before the thread's conclusion
+# so the closing argument lands last). Gated on the thread only: a general
+# closing reflection. Other config-gated conclusion fragments can be
 # added later and the backend will swap them in by the same mechanism. Honest:
 # marked as a direction, not a result; reuses lemma-three-plane.
 section: conclusion
 order: 10
 proofs: [lemma-three-plane]
+requires:
+  thread: blind_watchmaking
 ---
+
+\subsection{A direction: the moving point}
 
 One reading the geometry keeps inviting is worth stating as we close, marked as
 a direction rather than a result. The case for the third state was that two

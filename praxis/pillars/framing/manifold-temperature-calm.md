@@ -3,10 +3,10 @@
 # mechanism that makes "temperature as a coordinate" literal for this run. CALM
 # variant - the patch vote. Was hardcoded in body.tex, which put a CALM claim in
 # front of every reader regardless of what the run actually samples. Compatible
-# with the HALO variant (order 20); when neither fires the paragraph simply ends
+# with the HALO variant (order 60); when neither fires the paragraph simply ends
 # on the general claim, which is self-contained.
 section: manifold
-order: 10
+order: 50
 requires:
   codec_mode: [calm]
 ---
