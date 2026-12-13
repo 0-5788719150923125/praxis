@@ -1,8 +1,8 @@
 ---
 # next/lottery_engineering.md, distilled to its falsifiable one-liner. Not "we
 # prove the lottery ticket hypothesis" - we engineer the lottery; mixture-of-
-# widths trains a population of tickets. The proof is the reachability/depth-cost
-# experiment, not the project's existence.
+# widths trains a population of tickets. The proof is the
+# reachability/depth-cost experiment, not the project's existence.
 tag: Lottery engineering
 order: 30
 cite: [frankle2019lottery]

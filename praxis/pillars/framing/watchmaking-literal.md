@@ -36,13 +36,11 @@ blind.
 The gerund is the whole of the difference, and it is a correction rather than a
 flourish. Dawkins' point is that there \textit{is} no watchmaker, so a title
 naming the agent quietly reinstates the thing the argument removes; naming the
-activity does not. It is also the more honest description of what this framework
-does. We are not presenting a watch and asking to be believed about how it was
-made. We are building them - many of them, in configurations whose outcomes we
-do not know in advance, keeping what survives contact with the data and
-discarding what does not - and the paper is a report from inside that process
-rather than a verdict delivered after it. Section~\ref{sec:proof} makes the same
-point about proof; the title makes it about the work.
+activity does not. It is also the more honest description of the work: we are
+building watches, many of them, in configurations whose outcomes we do not know
+in advance, and keeping what survives contact with the data. The paper is a
+report from inside that process, not a verdict delivered after it
+(Section~\ref{sec:proof}).
 
 \paperThreadWatchmaker
 

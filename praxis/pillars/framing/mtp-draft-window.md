@@ -75,41 +75,60 @@ refutation instrumented.
 \tikzset{cb/.style={draw=black!30, line width=0.2pt},
 tok/.style={font=\bfseries\scriptsize, text=white, inner sep=0pt},
 }
-\node[font=\scriptsize, text=black!55, anchor=west] at (0,1.45) {one sequence, drawn as a field of frequencies};
+\node[font=\scriptsize, text=black!55, anchor=west] at (0,1.45) {one sequence,
+  drawn as a field of frequencies};
 \draw[black!45, line width=0.5pt, domain=0:25, samples=460, smooth]
-plot (\x, {0.55 + (0.08 + 0.24*exp(-(\x/3.5)^2) + 0.24*exp(-((25-\x)/1.4)^2)) * sin(mod(50*\x + 15*\x*\x, 360))});
+plot (\x, {0.55 + (0.08 + 0.24*exp(-(\x/3.5)^2) + 0.24*exp(-((25-\x)/1.4)^2)) *
+  sin(mod(50*\x + 15*\x*\x, 360))});
 \draw[black!45, line width=0.5pt, domain=0:6.1, samples=320, smooth]
-plot ({-0.55 + (0.06 + 0.22*exp(-(\x/1.6)^2) + 0.22*exp(-((6.1-\x)/0.9)^2)) * sin(mod(120*\x + 45*\x*\x, 360))}, {-\x});
-\foreach \c/\l/\r in {0/32/4,1/4/0,2/0/0,4/35/5,5/5/0,6/0/0,7/0/0,8/0/0,10/40/7,11/7/0,12/0/0,13/0/0,14/0/0,16/45/8,17/8/0,18/0/0,20/48/9,21/9/0,22/0/0,23/0/0,24/0/0}{
+plot ({-0.55 + (0.06 + 0.22*exp(-(\x/1.6)^2) + 0.22*exp(-((6.1-\x)/0.9)^2)) *
+  sin(mod(120*\x + 45*\x*\x, 360))}, {-\x});
+\foreach \c/\l/\r in
+  {0/32/4,1/4/0,2/0/0,4/35/5,5/5/0,6/0/0,7/0/0,8/0/0,10/40/7,11/7/0,12/0/0,
+   13/0/0,14/0/0,16/45/8,17/8/0,18/0/0,20/48/9,21/9/0,22/0/0,23/0/0,24/0/0}{
 \shade[left color=blue!\l, right color=blue!\r] (\c,0) rectangle (\c+1,-1);
 \draw[cb] (\c,0) rectangle (\c+1,-1); }
-\foreach \ch/\px in {T/0.30,h/0.63,e/1.46,q/4.30,u/4.54,i/5.15,c/6.05,k/7.24,b/10.30,r/10.54,o/11.15,w/12.05,n/13.24,f/16.30,o/16.63,x/17.46,j/20.30,u/20.54,m/21.15,p/22.05,s/23.24}{
+\foreach \ch/\px in
+  {T/0.30,h/0.63,e/1.46,q/4.30,u/4.54,i/5.15,c/6.05,k/7.24,b/10.30,r/10.54,
+   o/11.15,w/12.05,n/13.24,f/16.30,o/16.63,x/17.46,j/20.30,u/20.54,m/21.15,
+   p/22.05,s/23.24}{
 \node[tok] at (\px, -0.5) {\contour{black}{\ch}}; }
 \foreach \c in {3,9,15,19}{
 \fill[white] (\c,0) rectangle (\c+1,-1);
 \draw[cb] (\c,0) rectangle (\c+1,-1); }
-\foreach \c/\l/\r in {0/47/10,1/10/0,2/0/0,3/0/0,4/0/0,6/53/12,7/12/0,8/0/0,9/0/0,10/0/0,12/59/15,13/15/0,14/0/0,16/64/16,17/16/0,18/0/0,19/0/0,20/0/0}{
+\foreach \c/\l/\r in
+  {0/47/10,1/10/0,2/0/0,3/0/0,4/0/0,6/53/12,7/12/0,8/0/0,9/0/0,10/0/0,12/59/15,
+   13/15/0,14/0/0,16/64/16,17/16/0,18/0/0,19/0/0,20/0/0}{
 \shade[left color=blue!\l, right color=blue!\r] (\c,-1.7) rectangle (\c+1,-2.7);
 \draw[cb] (\c,-1.7) rectangle (\c+1,-2.7); }
-\foreach \ch/\px in {q/0.30,u/0.48,i/0.93,c/1.62,k/2.51,b/6.30,r/6.48,o/6.93,w/7.62,n/8.51,f/12.30,o/12.55,x/13.17,j/16.30,u/16.48,m/16.93,p/17.62,s/18.51}{
+\foreach \ch/\px in
+  {q/0.30,u/0.48,i/0.93,c/1.62,k/2.51,b/6.30,r/6.48,o/6.93,w/7.62,n/8.51,
+   f/12.30,o/12.55,x/13.17,j/16.30,u/16.48,m/16.93,p/17.62,s/18.51}{
 \node[tok] at (\px, -2.2) {\contour{black}{\ch}}; }
 \foreach \c in {5,11,15}{
 \fill[white] (\c,-1.7) rectangle (\c+1,-2.7);
 \draw[cb] (\c,-1.7) rectangle (\c+1,-2.7); }
 \foreach \c in {21,...,24}{ \draw[cb, dashed] (\c,-1.7) rectangle (\c+1,-2.7); }
-\foreach \c/\l/\r in {0/0/0,2/65/18,3/18/2,4/2/0,5/0/0,6/0/0,8/72/20,9/20/3,10/3/0,12/77/22,13/22/3,14/3/0,15/0/0,16/0/0}{
+\foreach \c/\l/\r in
+  {0/0/0,2/65/18,3/18/2,4/2/0,5/0/0,6/0/0,8/72/20,9/20/3,10/3/0,12/77/22,
+   13/22/3,14/3/0,15/0/0,16/0/0}{
 \shade[left color=blue!\l, right color=blue!\r] (\c,-2.8) rectangle (\c+1,-3.8);
 \draw[cb] (\c,-2.8) rectangle (\c+1,-3.8); }
-\foreach \ch/\px in {k/0.30,b/2.30,r/2.42,o/2.72,w/3.18,n/3.77,f/8.30,o/8.47,x/8.88,j/12.30,u/12.42,m/12.72,p/13.18,s/13.77}{
+\foreach \ch/\px in
+  {k/0.30,b/2.30,r/2.42,o/2.72,w/3.18,n/3.77,f/8.30,o/8.47,x/8.88,j/12.30,
+   u/12.42,m/12.72,p/13.18,s/13.77}{
 \node[tok] at (\px, -3.3) {\contour{black}{\ch}}; }
 \foreach \c in {1,7,11}{
 \fill[white] (\c,-2.8) rectangle (\c+1,-3.8);
 \draw[cb] (\c,-2.8) rectangle (\c+1,-3.8); }
 \foreach \c in {17,...,24}{ \draw[cb, dashed] (\c,-2.8) rectangle (\c+1,-3.8); }
-\foreach \c/\l/\r in {0/6/0,1/0/0,2/0/0,4/85/27,5/27/7,6/7/0,8/91/29,9/29/8,10/8/1,11/1/0,12/0/0}{
+\foreach \c/\l/\r in
+  {0/6/0,1/0/0,2/0/0,4/85/27,5/27/7,6/7/0,8/91/29,9/29/8,10/8/1,11/1/0,12/0/0}{
 \shade[left color=blue!\l, right color=blue!\r] (\c,-3.9) rectangle (\c+1,-4.9);
 \draw[cb] (\c,-3.9) rectangle (\c+1,-4.9); }
-\foreach \ch/\px in {o/0.30,w/0.39,n/0.62,f/4.30,o/4.39,x/4.62,j/8.30,u/8.37,m/8.54,p/8.79,s/9.12}{
+\foreach \ch/\px in
+  {o/0.30,w/0.39,n/0.62,f/4.30,o/4.39,x/4.62,j/8.30,u/8.37,m/8.54,p/8.79,
+   s/9.12}{
 \node[tok] at (\px, -4.4) {\contour{black}{\ch}}; }
 \foreach \c in {3,7}{
 \fill[white] (\c,-3.9) rectangle (\c+1,-4.9);
@@ -128,32 +147,69 @@ plot ({-0.55 + (0.06 + 0.22*exp(-(\x/1.6)^2) + 0.22*exp(-((6.1-\x)/0.9)^2)) * si
 \node[font=\scriptsize, text=black!55, anchor=east] at (-1.05,-3.3) {$t{+}2K$};
 \node[font=\scriptsize, text=black!55, anchor=east] at (-1.05,-4.4) {$t{+}3K$};
 \node[font=\scriptsize, text=black!55, anchor=east] at (-1.05,-5.5) {$t{+}4K$};
-\draw[black!75, line width=0.8pt, rounded corners=1.5pt] (8.03,0.05) rectangle (11.97,-6.15);
+\draw[black!75, line width=0.8pt, rounded corners=1.5pt] (8.03,0.05) rectangle
+  (11.97,-6.15);
 \draw[black!60, line width=0.8pt, densely dotted, rounded corners=1.9pt]
 (6.575,-0.5) rectangle (11.5,-8.25);
 \draw[black, line width=1.3pt] plot[domain=0:1, samples=340, smooth]
-({11.5 + \x*(-10.880) + (0.012 + 0.30*exp(-((\x/0.30)^2)) + 0.085*exp(-(((1-\x)/0.15)^2)))*sin(mod(360*(1.0*\x + 8.5*\x*\x), 360))*(1.3077)}, {-0.5 + \x*(-4.750) + (0.012 + 0.30*exp(-((\x/0.30)^2)) + 0.085*exp(-(((1-\x)/0.15)^2)))*sin(mod(360*(1.0*\x + 8.5*\x*\x), 360))*(-2.0051)});
+({11.5 + \x*(-10.880) + (0.012 + 0.30*exp(-((\x/0.30)^2)) +
+  0.085*exp(-(((1-\x)/0.15)^2)))*sin(mod(360*(1.0*\x + 8.5*\x*\x),
+  360))*(1.3077)}, {-0.5 + \x*(-4.750) + (0.012 + 0.30*exp(-((\x/0.30)^2)) +
+  0.085*exp(-(((1-\x)/0.15)^2)))*sin(mod(360*(1.0*\x + 8.5*\x*\x),
+  360))*(-2.0051)});
 \draw[white, line width=0.6pt] plot[domain=0:1, samples=340, smooth]
-({11.5 + \x*(-10.880) + (0.012 + 0.30*exp(-((\x/0.30)^2)) + 0.085*exp(-(((1-\x)/0.15)^2)))*sin(mod(360*(1.0*\x + 8.5*\x*\x), 360))*(1.3077)}, {-0.5 + \x*(-4.750) + (0.012 + 0.30*exp(-((\x/0.30)^2)) + 0.085*exp(-(((1-\x)/0.15)^2)))*sin(mod(360*(1.0*\x + 8.5*\x*\x), 360))*(-2.0051)});
+({11.5 + \x*(-10.880) + (0.012 + 0.30*exp(-((\x/0.30)^2)) +
+  0.085*exp(-(((1-\x)/0.15)^2)))*sin(mod(360*(1.0*\x + 8.5*\x*\x),
+  360))*(1.3077)}, {-0.5 + \x*(-4.750) + (0.012 + 0.30*exp(-((\x/0.30)^2)) +
+  0.085*exp(-(((1-\x)/0.15)^2)))*sin(mod(360*(1.0*\x + 8.5*\x*\x),
+  360))*(-2.0051)});
 \draw[black, line width=1.3pt] plot[domain=0:1, samples=340, smooth]
-({10.5 + \x*(-9.880) + (0.012 + 0.30*exp(-((\x/0.30)^2)) + 0.085*exp(-(((1-\x)/0.15)^2)))*sin(mod(360*(1.0*\x + 8.5*\x*\x), 360))*(0.9806)}, {-2.2 + \x*(-3.050) + (0.012 + 0.30*exp(-((\x/0.30)^2)) + 0.085*exp(-(((1-\x)/0.15)^2)))*sin(mod(360*(1.0*\x + 8.5*\x*\x), 360))*(-2.1264)});
+({10.5 + \x*(-9.880) + (0.012 + 0.30*exp(-((\x/0.30)^2)) +
+  0.085*exp(-(((1-\x)/0.15)^2)))*sin(mod(360*(1.0*\x + 8.5*\x*\x),
+  360))*(0.9806)}, {-2.2 + \x*(-3.050) + (0.012 + 0.30*exp(-((\x/0.30)^2)) +
+  0.085*exp(-(((1-\x)/0.15)^2)))*sin(mod(360*(1.0*\x + 8.5*\x*\x),
+  360))*(-2.1264)});
 \draw[white, line width=0.6pt] plot[domain=0:1, samples=340, smooth]
-({10.5 + \x*(-9.880) + (0.012 + 0.30*exp(-((\x/0.30)^2)) + 0.085*exp(-(((1-\x)/0.15)^2)))*sin(mod(360*(1.0*\x + 8.5*\x*\x), 360))*(0.9806)}, {-2.2 + \x*(-3.050) + (0.012 + 0.30*exp(-((\x/0.30)^2)) + 0.085*exp(-(((1-\x)/0.15)^2)))*sin(mod(360*(1.0*\x + 8.5*\x*\x), 360))*(-2.1264)});
+({10.5 + \x*(-9.880) + (0.012 + 0.30*exp(-((\x/0.30)^2)) +
+  0.085*exp(-(((1-\x)/0.15)^2)))*sin(mod(360*(1.0*\x + 8.5*\x*\x),
+  360))*(0.9806)}, {-2.2 + \x*(-3.050) + (0.012 + 0.30*exp(-((\x/0.30)^2)) +
+  0.085*exp(-(((1-\x)/0.15)^2)))*sin(mod(360*(1.0*\x + 8.5*\x*\x),
+  360))*(-2.1264)});
 \draw[black, line width=1.3pt] plot[domain=0:1, samples=340, smooth]
-({10.5 + \x*(-9.880) + (0.012 + 0.30*exp(-((\x/0.30)^2)) + 0.085*exp(-(((1-\x)/0.15)^2)))*sin(mod(360*(1.0*\x + 8.5*\x*\x), 360))*(0.6514)}, {-3.3 + \x*(-1.950) + (0.012 + 0.30*exp(-((\x/0.30)^2)) + 0.085*exp(-(((1-\x)/0.15)^2)))*sin(mod(360*(1.0*\x + 8.5*\x*\x), 360))*(-2.2094)});
+({10.5 + \x*(-9.880) + (0.012 + 0.30*exp(-((\x/0.30)^2)) +
+  0.085*exp(-(((1-\x)/0.15)^2)))*sin(mod(360*(1.0*\x + 8.5*\x*\x),
+  360))*(0.6514)}, {-3.3 + \x*(-1.950) + (0.012 + 0.30*exp(-((\x/0.30)^2)) +
+  0.085*exp(-(((1-\x)/0.15)^2)))*sin(mod(360*(1.0*\x + 8.5*\x*\x),
+  360))*(-2.2094)});
 \draw[white, line width=0.6pt] plot[domain=0:1, samples=340, smooth]
-({10.5 + \x*(-9.880) + (0.012 + 0.30*exp(-((\x/0.30)^2)) + 0.085*exp(-(((1-\x)/0.15)^2)))*sin(mod(360*(1.0*\x + 8.5*\x*\x), 360))*(0.6514)}, {-3.3 + \x*(-1.950) + (0.012 + 0.30*exp(-((\x/0.30)^2)) + 0.085*exp(-(((1-\x)/0.15)^2)))*sin(mod(360*(1.0*\x + 8.5*\x*\x), 360))*(-2.2094)});
+({10.5 + \x*(-9.880) + (0.012 + 0.30*exp(-((\x/0.30)^2)) +
+  0.085*exp(-(((1-\x)/0.15)^2)))*sin(mod(360*(1.0*\x + 8.5*\x*\x),
+  360))*(0.6514)}, {-3.3 + \x*(-1.950) + (0.012 + 0.30*exp(-((\x/0.30)^2)) +
+  0.085*exp(-(((1-\x)/0.15)^2)))*sin(mod(360*(1.0*\x + 8.5*\x*\x),
+  360))*(-2.2094)});
 \draw[black, line width=1.3pt] plot[domain=0:1, samples=340, smooth]
-({11.5 + \x*(-10.880) + (0.012 + 0.30*exp(-((\x/0.30)^2)) + 0.085*exp(-(((1-\x)/0.15)^2)))*sin(mod(360*(1.0*\x + 8.5*\x*\x), 360))*(0.2640)}, {-4.4 + \x*(-0.850) + (0.012 + 0.30*exp(-((\x/0.30)^2)) + 0.085*exp(-(((1-\x)/0.15)^2)))*sin(mod(360*(1.0*\x + 8.5*\x*\x), 360))*(-2.2624)});
+({11.5 + \x*(-10.880) + (0.012 + 0.30*exp(-((\x/0.30)^2)) +
+  0.085*exp(-(((1-\x)/0.15)^2)))*sin(mod(360*(1.0*\x + 8.5*\x*\x),
+  360))*(0.2640)}, {-4.4 + \x*(-0.850) + (0.012 + 0.30*exp(-((\x/0.30)^2)) +
+  0.085*exp(-(((1-\x)/0.15)^2)))*sin(mod(360*(1.0*\x + 8.5*\x*\x),
+  360))*(-2.2624)});
 \draw[white, line width=0.6pt] plot[domain=0:1, samples=340, smooth]
-({11.5 + \x*(-10.880) + (0.012 + 0.30*exp(-((\x/0.30)^2)) + 0.085*exp(-(((1-\x)/0.15)^2)))*sin(mod(360*(1.0*\x + 8.5*\x*\x), 360))*(0.2640)}, {-4.4 + \x*(-0.850) + (0.012 + 0.30*exp(-((\x/0.30)^2)) + 0.085*exp(-(((1-\x)/0.15)^2)))*sin(mod(360*(1.0*\x + 8.5*\x*\x), 360))*(-2.2624)});
-\node[font=\scriptsize, text=black!55, anchor=east] at (26.2,1.45) {enters with velocity};
+({11.5 + \x*(-10.880) + (0.012 + 0.30*exp(-((\x/0.30)^2)) +
+  0.085*exp(-(((1-\x)/0.15)^2)))*sin(mod(360*(1.0*\x + 8.5*\x*\x),
+  360))*(0.2640)}, {-4.4 + \x*(-0.850) + (0.012 + 0.30*exp(-((\x/0.30)^2)) +
+  0.085*exp(-(((1-\x)/0.15)^2)))*sin(mod(360*(1.0*\x + 8.5*\x*\x),
+  360))*(-2.2624)});
+\node[font=\scriptsize, text=black!55, anchor=east] at (26.2,1.45) {enters with
+  velocity};
 \draw[->, black!55, line width=0.5pt] (25.5,0.62) -- (26.75,1.2);
 \draw[->, black!55, line width=0.5pt] (-0.58,-6.45) -- (-1.55,-7.05);
-\node[font=\scriptsize, text=black!55, anchor=north west] at (1.25,-6.1) {phase-locks at the head};
-\node[font=\scriptsize, text=black!55, anchor=north west] at (11.6,-6.1) {pulls $K$ through each step};
+\node[font=\scriptsize, text=black!55, anchor=north west] at (1.25,-6.1)
+  {phase-locks at the head};
+\node[font=\scriptsize, text=black!55, anchor=north west] at (11.6,-6.1) {pulls
+  $K$ through each step};
 \node[font=\footnotesize] at (12.5,-9.7) {byte-latent MTP (ours)};
-\node[font=\scriptsize, text=black!55] at (12.5,-10.6) {each step re-derives the full sequence, with a band of $K$ bytes transforming through it};
+\node[font=\scriptsize, text=black!55] at (12.5,-10.6) {each step re-derives the
+  full sequence, with a band of $K$ bytes transforming through it};
 \end{tikzpicture} \caption{The fox at every step: the strip of
 Figure~\ref{fig:density}, reorganized as this head reads it. \textbf{Top:}
 the sequence as a field of frequencies; spaces stay in the lattice as

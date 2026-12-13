@@ -5,23 +5,22 @@
 # and is the reason ghosting is not interchangeable with compression. Kept
 # deliberately short and free of results: no arm has yet separated the algebra
 # from the halving, and this must not read as if one had.
-section: scaling
+section: turning
 order: 38
 requires:
   transform_type: ["ghost_*"]
 ---
-
 One of the ways that structure substitutes for parameters is worth stating
-precisely, because it is easy to mistake for compression. The construction
-used here is the one introduced as \emph{ghost features} by Vieira Neto and
-Valle \cite{vieiraneto2026ghost}, and we keep their term for it: it stores a tensor of $1/d$ the size and derives the
-remaining $d-1$ blocks from it by fixed signed permutation. Every structure
-matrix of a non-degenerate hypercomplex algebra is such a permutation, so the
-construction needs no algebraic arithmetic at all: it is an index gather and a
-sign flip, and the only property inherited from the algebra is
-non-degeneracy - that each $P_k$ is non-singular, which is what carries the
-universal approximation result to any dimension $d$ rather than only to the
-division algebras.
+precisely, because it is easy to mistake for compression. The construction used
+here is the one introduced as \emph{ghost features} by Vieira Neto and Valle
+\cite{vieiraneto2026ghost}, and we keep their term for it: it stores a tensor of
+$1/d$ the size and derives the remaining $d-1$ blocks from it by fixed signed
+permutation. Every structure matrix of a non-degenerate hypercomplex algebra is
+such a permutation, so the construction needs no algebraic arithmetic at all: it
+is an index gather and a sign flip, and the only property inherited from the
+algebra is non-degeneracy - that each $P_k$ is non-singular, which is what
+carries the universal approximation result to any dimension $d$ rather than only
+to the division algebras.
 
 The distinguishing property is which axis the permutation acts on. Each $P_k$
 permutes the \emph{input} axis in groups of $d$, so the $d$ expanded output

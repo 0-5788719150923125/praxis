@@ -147,6 +147,6 @@ claim: that tractability is not a fixed property of a problem but a relation
 between a problem and the observer solving it. For the bounded, structured
 problems real solvers face, the same instance can be costly in one
 representation and nearly free in another, and changing the representation is
-how it moves. The speculative figure is gone; the conjectures that replace it
-are falsifiable. What remains is praxis: the answer manifests through direct
-experimentation, and what you choose to attend to determines what we find next.
+how it moves. Each conjecture names what would refute it. What remains is
+praxis: the answer manifests through direct experimentation, and what you choose
+to attend to determines what we find next.

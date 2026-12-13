@@ -225,18 +225,14 @@ def evolution_data() -> dict:
 CAPTION = (
     r"Praxis's git history as an isometric terrain over the last "
     r"\evoCommitCount{} commits. Each cell is one subsystem in one time window: "
-    r"a stack of base blocks for its accumulated size (total lines, "
-    r"recency-weighted) topped by a vivid cap for that window's line churn - "
-    r"the standing codebase carrying the recent activity. Both are weighted by "
-    r"recency (the kernel the model applies to a sequence, turned on the "
-    r"repository): recent windows stack tall with bright caps while history "
-    r"thins toward the always-present prior - the low valley we roll into. "
-    r"Color fades from each subsystem's hue toward a neutral prior into the "
-    r"past, banded in phased strata over a non-linear timescale. It is the "
-    r"bias/variance geometry read along the frequency axis (see the project "
-    r"notes): loud recent corrections over the quiet, ever-present base. By "
-    r"recency-weighted churn the current center of gravity is \evoFocus. The "
-    r"framework charts the hand that builds it."
+    r"a stack of base blocks for its accumulated size, topped by a cap for that "
+    r"window's line churn. Both are weighted by recency - the kernel the model "
+    r"applies to a sequence, turned on the repository - so recent windows stand "
+    r"tall and bright while history thins and fades toward a neutral prior: "
+    r"loud recent corrections over a quiet, ever-present base, the "
+    r"bias/variance picture read off the repository. By recency-weighted churn "
+    r"the current center of gravity is \evoFocus. The framework charts the "
+    r"hand that builds it."
 )
 
 

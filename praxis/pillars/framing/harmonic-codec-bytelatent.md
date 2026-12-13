@@ -9,9 +9,9 @@
 # variants) sets patching_mode="space", and no experiment overrides it - so the
 # runs actually cut on whitespace, per the BLT reference's space patcher. The
 # prose now describes the boundary rule the runs use. If a profile ever selects
-# entropy patching, this fragment needs a patching_mode gate rather than an edit.
-# 2026-12-07: the sentence on the harmonic head writing its standing wave over
-# the patch features moved to harmonic-codec-bytelatent-field, gated on
+# entropy patching, this fragment needs a patching_mode gate rather than an
+# edit. 2026-12-07: the sentence on the harmonic head writing its standing wave
+# over the patch features moved to harmonic-codec-bytelatent-field, gated on
 # has_harmonic_field; byte-latent-g and its forks run a plain forward head.
 section: harmonic
 order: 10

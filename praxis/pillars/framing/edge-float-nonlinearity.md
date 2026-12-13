@@ -1,11 +1,11 @@
 ---
-# Section 5.5, "The exponential edge": the heading and the claim that the
-# transformer already computes on an exponential substrate, then the
-# empirical grounding: floating-point
-# arithmetic is itself a computational nonlinearity, and the optimizer cannot
-# see it. This is also where the term "measurement-induced rounding" is defined,
-# which Section 9's limitations paragraph cites back to - it was being used
-# there with no antecedent a reader could recall.
+# Section 5, "The exponential edge": the heading and the claim that the
+# transformer already computes on an exponential substrate, then the empirical
+# grounding: floating-point arithmetic is itself a computational nonlinearity,
+# and the optimizer cannot see it. This is also where the term
+# "measurement-induced rounding" is defined, which Section 9's limitations
+# paragraph cites back to - it was being used there with no antecedent a reader
+# could recall.
 #
 # Source: Jakob Foerster, "Nonlinear Computation in Deep Linear Networks"
 # (OpenAI, September 2017). Numbers are the post's own: a deep linear network

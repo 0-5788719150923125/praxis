@@ -36,27 +36,34 @@ enumerating its parts.
 \begin{figure}[ht]
     \centering
     \begin{tikzpicture}[scale=0.92]
-        \draw[->] (0,0) -- (10,0) node[below left,font=\small] {Patterns to express ($N$)};
+        \draw[->] (0,0) -- (10,0) node[below left,font=\small] {Patterns to
+          express ($N$)};
         \draw[->] (0,0) -- (0,5.2) node[above,font=\small] {Resources};
 
         \draw[thick,blue,domain=0:9.2,smooth,samples=60] plot (\x,{0.52*\x});
         \node[blue,font=\small] at (5.2,3.45) {consensus $O(N)$};
 
-        \draw[thick,red,domain=0.05:9.2,smooth,samples=120] plot (\x,{1.35*ln(\x+1)});
+        \draw[thick,red,domain=0.05:9.2,smooth,samples=120] plot
+          (\x,{1.35*ln(\x+1)});
         \node[red,font=\small] at (6.7,2.05) {harmonic $O(\log N)$};
 
         \draw[densely dotted,gray] (8.6,{0.52*8.6}) -- (8.6,{1.35*ln(9.6)});
-        \node[gray,font=\scriptsize,align=left,right] at (8.7,3.2) {the gap\\widens};
+        \node[gray,font=\scriptsize,align=left,right] at (8.7,3.2) {the
+          gap\\widens};
 
-        \node[font=\scriptsize,gray,align=left] at (3.15,0.55) {overhead dominates\\at small $N$};
+        \node[font=\scriptsize,gray,align=left] at (3.15,0.55) {overhead
+          dominates\\at small $N$};
 
         \begin{scope}[xshift=2.0cm,yshift=3.7cm,scale=0.95]
-            \fill[gray!12,opacity=0.6] (0,0) -- (1.2,0) -- (1.8,0.35) -- (0.6,0.35) -- cycle;
-            \draw[gray!40,thin] (0,0) -- (1.2,0) -- (1.8,0.35) -- (0.6,0.35) -- cycle;
+            \fill[gray!12,opacity=0.6] (0,0) -- (1.2,0) -- (1.8,0.35) --
+              (0.6,0.35) -- cycle;
+            \draw[gray!40,thin] (0,0) -- (1.2,0) -- (1.8,0.35) -- (0.6,0.35) --
+              cycle;
             \draw[gray!30,very thin] (0.3,0.088) -- (1.5,0.088);
             \draw[gray!30,very thin] (0.6,0.175) -- (1.8,0.175);
             \shade[ball color=gray!30,opacity=0.85] (0.9,0.5) circle (0.26);
-            \node[gray!70,font=\scriptsize,align=center] at (0.9,1.05) {shared\\pattern space};
+            \node[gray!70,font=\scriptsize,align=center] at (0.9,1.05)
+              {shared\\pattern space};
         \end{scope}
     \end{tikzpicture}
     \caption{Conjectured scaling regimes. To express $N$ patterns, consensus
@@ -66,7 +73,6 @@ enumerating its parts.
     harmonic basis carries fixed overhead, so it loses at small $N$ and wins at
     scale, where the gap widens without bound. Both must ultimately represent
     the same target (the shared pattern space, top); the claim is about the cost
-    of getting there, not the destination. This figure states a conjecture, and
-    replaces the speculative measured-curve figure of earlier drafts.}
+      of getting there, not the destination.}
     \label{fig:scaling}
 \end{figure}

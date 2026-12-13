@@ -1,14 +1,14 @@
 ---
-# Scaling-section fragment, slotted directly after the scaling figure: Figure 1's
-# U read as a supply-and-demand chart. What it adds to the paper, in order: the
-# minimum is a marginal condition, not the crossing; "efficient" is relative to
-# a frontier, so the paper's claim is a frontier shift, not a better point;
+# Scaling-section fragment, slotted directly after the scaling figure: Figure
+# 1's U read as a supply-and-demand chart. What it adds to the paper, in order:
+# the minimum is a marginal condition, not the crossing; "efficient" is relative
+# to a frontier, so the paper's claim is a frontier shift, not a better point;
 # double descent already broke the U, by abundance (scale), which a
 # million-parameter model cannot use; a local code is a rival good and a
 # distributed one non-rival, with interference (crosstalk) as the congestion
 # price, affordable under sparse demand; the two figures are the two economies.
-# Gated on the thread only: a reading of the paper's own figures. Idea and corrections are in
-# next/abundance.md.
+# Gated on the thread only: a reading of the paper's own figures. Idea and
+# corrections are in next/abundance.md.
 section: abundance
 order: 10
 requires:
@@ -17,18 +17,19 @@ requires:
 
 \subsection{Scarcity and abundance}
 
-The left panel of Figure~\ref{fig:landscape} has the shape of a supply-and-demand
-chart, and reading it as one sharpens the claim this paper makes. Demand is the
-complexity of the signal; supply is the model's capacity. Bias is a shortage,
-signal the model cannot express. Variance is a surplus, capacity left over to
-fit noise. Model selection matches supply to demand, and the bottom of the U is
-where it succeeds: where the last unit of complexity removes as much bias as it
-adds variance, marginal benefit against marginal cost. Figure~\ref{fig:landscape}
-draws totals, so its curves need not cross at that point. Supply and demand are
-drawn in margins, and redrawn in margins the two charts are twins
-(Figure~\ref{fig:market}): the curves cross at the minimum, and a model held
-away from it by a ceiling or a floor on complexity loses a triangle of error,
-as a market held away from equilibrium loses a triangle of surplus.
+The left panel of Figure~\ref{fig:landscape} has the shape of a
+supply-and-demand chart, and reading it as one sharpens the claim this paper
+makes. Demand is the complexity of the signal; supply is the model's capacity.
+Bias is a shortage, signal the model cannot express. Variance is a surplus,
+capacity left over to fit noise. Model selection matches supply to demand, and
+the bottom of the U is where it succeeds: where the last unit of complexity
+removes as much bias as it adds variance, marginal benefit against marginal
+cost. Figure~\ref{fig:landscape} draws totals, so its curves need not cross at
+that point. Supply and demand are drawn in margins, and redrawn in margins the
+two charts are twins (Figure~\ref{fig:market}): the curves cross at the minimum,
+and a model held away from it by a ceiling or a floor on complexity loses a
+triangle of error, as a market held away from equilibrium loses a triangle of
+surplus.
 
 \begin{figure}[ht]
   \centering
@@ -40,22 +41,30 @@ as a market held away from equilibrium loses a triangle of surplus.
       xtick=\empty, ytick=\empty,
       axis lines=left, enlargelimits=true, clip=false,
       domain=0:4, samples=2, ymin=0, ymax=3.2,
-      every axis x label/.style={at={(axis description cs:0.5,-0.05)},anchor=north,font=\small},
-      every axis y label/.style={at={(axis description cs:-0.03,0.5)},rotate=90,anchor=south,font=\small},
+      every axis x label/.style={at={(axis description
+        cs:0.5,-0.05)},anchor=north,font=\small},
+      every axis y label/.style={at={(axis description
+        cs:-0.03,0.5)},rotate=90,anchor=south,font=\small},
     ]
-      \fill[gray!25] (axis cs:1.4,2.160) -- (axis cs:2.364,1.582) -- (axis cs:1.4,1.100) -- cycle;
-      \fill[gray!25] (axis cs:3.4,2.100) -- (axis cs:2.364,1.582) -- (axis cs:3.4,0.960) -- cycle;
+      \fill[gray!25] (axis cs:1.4,2.160) -- (axis cs:2.364,1.582) -- (axis
+        cs:1.4,1.100) -- cycle;
+      \fill[gray!25] (axis cs:3.4,2.100) -- (axis cs:2.364,1.582) -- (axis
+        cs:3.4,0.960) -- cycle;
       \addplot[blue!55, dashed, thick] {3 - 0.6*x};
       \addplot[blue!55, dotted, thick] {0.4 + 0.5*x};
-      \node[font=\scriptsize, blue!55, anchor=west] at (axis cs:3.9,0.6) {demand};
-      \node[font=\scriptsize, blue!55, anchor=west] at (axis cs:3.9,2.35) {supply};
+      \node[font=\scriptsize, blue!55, anchor=west] at (axis cs:3.9,0.6)
+        {demand};
+      \node[font=\scriptsize, blue!55, anchor=west] at (axis cs:3.9,2.35)
+        {supply};
       \draw[densely dashed, gray] (axis cs:1.4,0) -- (axis cs:1.4,3.1);
-      \node[font=\scriptsize, gray, anchor=south] at (axis cs:1.4,3.1) {ceiling};
+      \node[font=\scriptsize, gray, anchor=south] at (axis cs:1.4,3.1)
+        {ceiling};
       \draw[densely dashed, gray] (axis cs:3.4,0) -- (axis cs:3.4,3.1);
       \node[font=\scriptsize, gray, anchor=south] at (axis cs:3.4,3.1) {floor};
       \fill[black] (axis cs:2.364,1.582) circle (1.6pt);
       \draw[gray] (axis cs:2.364,1.482) -- (axis cs:2.364,0.35);
-      \node[font=\scriptsize, anchor=north] at (axis cs:2.364,0.35) {equilibrium};
+      \node[font=\scriptsize, anchor=north] at (axis cs:2.364,0.35)
+        {equilibrium};
     \end{axis}
   \end{tikzpicture}
   \end{minipage}\hfill
@@ -67,19 +76,49 @@ as a market held away from equilibrium loses a triangle of surplus.
       xtick=\empty, ytick=\empty,
       axis lines=left, enlargelimits=true, clip=false,
       domain=0:4, samples=80, ymin=0, ymax=2.0,
-      every axis x label/.style={at={(axis description cs:0.5,-0.05)},anchor=north,font=\small},
-      every axis y label/.style={at={(axis description cs:-0.03,0.5)},rotate=90,anchor=south,font=\small},
+      every axis x label/.style={at={(axis description
+        cs:0.5,-0.05)},anchor=north,font=\small},
+      every axis y label/.style={at={(axis description
+        cs:-0.03,0.5)},rotate=90,anchor=south,font=\small},
     ]
-      \fill[gray!25] (axis cs:1.010,0.847) -- (axis cs:1.066,0.810) -- (axis cs:1.122,0.774) -- (axis cs:1.179,0.740) -- (axis cs:1.235,0.708) -- (axis cs:1.291,0.676) -- (axis cs:1.347,0.647) -- (axis cs:1.403,0.618) -- (axis cs:1.459,0.591) -- (axis cs:1.516,0.565) -- (axis cs:1.572,0.540) -- (axis cs:1.628,0.517) -- (axis cs:1.684,0.494) -- (axis cs:1.740,0.472) -- (axis cs:1.796,0.451) -- (axis cs:1.853,0.432) -- (axis cs:1.909,0.413) -- (axis cs:1.909,0.413) -- (axis cs:1.853,0.402) -- (axis cs:1.796,0.391) -- (axis cs:1.740,0.381) -- (axis cs:1.684,0.370) -- (axis cs:1.628,0.359) -- (axis cs:1.572,0.349) -- (axis cs:1.516,0.338) -- (axis cs:1.459,0.327) -- (axis cs:1.403,0.317) -- (axis cs:1.347,0.306) -- (axis cs:1.291,0.295) -- (axis cs:1.235,0.285) -- (axis cs:1.179,0.274) -- (axis cs:1.122,0.263) -- (axis cs:1.066,0.253) -- (axis cs:1.010,0.242) -- cycle;
-      \fill[gray!25] (axis cs:1.909,0.413) -- (axis cs:1.971,0.425) -- (axis cs:2.034,0.436) -- (axis cs:2.096,0.448) -- (axis cs:2.159,0.460) -- (axis cs:2.222,0.472) -- (axis cs:2.284,0.484) -- (axis cs:2.347,0.496) -- (axis cs:2.409,0.508) -- (axis cs:2.472,0.520) -- (axis cs:2.535,0.532) -- (axis cs:2.597,0.543) -- (axis cs:2.660,0.555) -- (axis cs:2.722,0.567) -- (axis cs:2.785,0.579) -- (axis cs:2.847,0.591) -- (axis cs:2.910,0.603) -- (axis cs:2.910,0.185) -- (axis cs:2.847,0.195) -- (axis cs:2.785,0.205) -- (axis cs:2.722,0.215) -- (axis cs:2.660,0.226) -- (axis cs:2.597,0.238) -- (axis cs:2.535,0.250) -- (axis cs:2.472,0.263) -- (axis cs:2.409,0.276) -- (axis cs:2.347,0.291) -- (axis cs:2.284,0.306) -- (axis cs:2.222,0.321) -- (axis cs:2.159,0.338) -- (axis cs:2.096,0.355) -- (axis cs:2.034,0.373) -- (axis cs:1.971,0.393) -- (axis cs:1.909,0.413) -- cycle;
+      \fill[gray!25] (axis cs:1.010,0.847) -- (axis cs:1.066,0.810) -- (axis
+        cs:1.122,0.774) -- (axis cs:1.179,0.740) -- (axis cs:1.235,0.708) --
+        (axis cs:1.291,0.676) -- (axis cs:1.347,0.647) -- (axis cs:1.403,0.618)
+        -- (axis cs:1.459,0.591) -- (axis cs:1.516,0.565) -- (axis
+        cs:1.572,0.540) -- (axis cs:1.628,0.517) -- (axis cs:1.684,0.494) --
+        (axis cs:1.740,0.472) -- (axis cs:1.796,0.451) -- (axis cs:1.853,0.432)
+        -- (axis cs:1.909,0.413) -- (axis cs:1.909,0.413) -- (axis
+        cs:1.853,0.402) -- (axis cs:1.796,0.391) -- (axis cs:1.740,0.381) --
+        (axis cs:1.684,0.370) -- (axis cs:1.628,0.359) -- (axis cs:1.572,0.349)
+        -- (axis cs:1.516,0.338) -- (axis cs:1.459,0.327) -- (axis
+        cs:1.403,0.317) -- (axis cs:1.347,0.306) -- (axis cs:1.291,0.295) --
+        (axis cs:1.235,0.285) -- (axis cs:1.179,0.274) -- (axis cs:1.122,0.263)
+        -- (axis cs:1.066,0.253) -- (axis cs:1.010,0.242) -- cycle;
+      \fill[gray!25] (axis cs:1.909,0.413) -- (axis cs:1.971,0.425) -- (axis
+        cs:2.034,0.436) -- (axis cs:2.096,0.448) -- (axis cs:2.159,0.460) --
+        (axis cs:2.222,0.472) -- (axis cs:2.284,0.484) -- (axis cs:2.347,0.496)
+        -- (axis cs:2.409,0.508) -- (axis cs:2.472,0.520) -- (axis
+        cs:2.535,0.532) -- (axis cs:2.597,0.543) -- (axis cs:2.660,0.555) --
+        (axis cs:2.722,0.567) -- (axis cs:2.785,0.579) -- (axis cs:2.847,0.591)
+        -- (axis cs:2.910,0.603) -- (axis cs:2.910,0.185) -- (axis
+        cs:2.847,0.195) -- (axis cs:2.785,0.205) -- (axis cs:2.722,0.215) --
+        (axis cs:2.660,0.226) -- (axis cs:2.597,0.238) -- (axis cs:2.535,0.250)
+        -- (axis cs:2.472,0.263) -- (axis cs:2.409,0.276) -- (axis
+        cs:2.347,0.291) -- (axis cs:2.284,0.306) -- (axis cs:2.222,0.321) --
+        (axis cs:2.159,0.338) -- (axis cs:2.096,0.355) -- (axis cs:2.034,0.373)
+        -- (axis cs:1.971,0.393) -- (axis cs:1.909,0.413) -- cycle;
       \addplot[blue!55, dashed, thick] {1.9*exp(-0.8*x)};
       \addplot[blue!55, dotted, thick] {0.05 + 0.19*x};
-      \node[font=\scriptsize, blue!55, anchor=west, align=left] at (axis cs:3.9,0.12) {bias\\removed};
-      \node[font=\scriptsize, blue!55, anchor=west, align=left] at (axis cs:3.9,0.86) {variance\\added};
+      \node[font=\scriptsize, blue!55, anchor=west, align=left] at (axis
+        cs:3.9,0.12) {bias\\removed};
+      \node[font=\scriptsize, blue!55, anchor=west, align=left] at (axis
+        cs:3.9,0.86) {variance\\added};
       \draw[densely dashed, gray] (axis cs:1.01,0) -- (axis cs:1.01,1.95);
-      \node[font=\scriptsize, gray, anchor=south] at (axis cs:1.01,1.95) {ceiling};
+      \node[font=\scriptsize, gray, anchor=south] at (axis cs:1.01,1.95)
+        {ceiling};
       \draw[densely dashed, gray] (axis cs:2.91,0) -- (axis cs:2.91,1.95);
-      \node[font=\scriptsize, gray, anchor=south] at (axis cs:2.91,1.95) {floor};
+      \node[font=\scriptsize, gray, anchor=south] at (axis cs:2.91,1.95)
+        {floor};
       \fill[black] (axis cs:1.909,0.413) circle (1.6pt);
       \draw[gray] (axis cs:1.909,0.353) -- (axis cs:1.909,0.12);
       \node[font=\scriptsize, anchor=north] at (axis cs:1.909,0.12) {min};

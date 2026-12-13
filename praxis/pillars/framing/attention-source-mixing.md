@@ -6,7 +6,7 @@
 # expect near-equal late turns to carry anything, the risk that the answer comes
 # to depend on the path, and the readings that tell the two apart; splices the
 # measured values through paperSourceMixingReading.
-section: scaling
+section: turning
 order: 31
 requires:
   halting_type: [equilibrium]

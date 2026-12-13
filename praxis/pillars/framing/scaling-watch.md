@@ -1,8 +1,8 @@
 ---
-# Section 5 heading and 5.1, "The watch": the title's metaphor held
-# literally. Gears that turn in unison against gears turned in sequence; the
-# frozen phases as the teeth, the amplitude grid as the mainspring. The
-# run's own loop (recurrent-watch, halting-*) extends it by order.
+# Section 5 heading and 5.1, "The watch": the title's metaphor held literally.
+# Gears that turn in unison against gears turned in sequence; the frozen phases
+# as the teeth, the amplitude grid as the mainspring. How a run turns it is
+# "Turning the gears" (section: turning), after the conjecture.
 section: scaling
 order: 10
 requires:
@@ -48,8 +48,7 @@ coupling; the smoothness prior protects the form.
 
 This is why the geometric framing is not ornament. Nearly anything we can
 imagine can be written as a shape - a configuration in some space, a standing
-wave, a mesh of constraints that must move together or not at all. A model that
-builds shapes and protects them over time models that structure directly, in
-unison, where a model that enumerates is forever turning one gear and hoping the
-rest follow. There is something here, and the rest of this section is an attempt
-to say how much.
+wave, a mesh of constraints that must move together or not at all - and a model
+that builds shapes and protects them over time models that structure directly,
+where a model that enumerates is forever turning one gear and hoping the rest
+follow. The rest of this section is an attempt to say how much that buys.

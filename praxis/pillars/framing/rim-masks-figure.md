@@ -51,8 +51,10 @@ requires:
         \draw[cb] (8,-7) rectangle (9,-8);
       \fi
       \node[font=\scriptsize,text=black!55] at (0.5,0.8) {ghost};
-      \node[font=\footnotesize] at (4.5,-9.4) {\ifpaperDropoff outer (ours)\else ghostmax\fi};
-      \node[font=\scriptsize,text=black!55] at (4.5,-10.4) {\ifpaperDropoff learns the rim\else anchored at the head\fi};
+      \node[font=\footnotesize] at (4.5,-9.4) {\ifpaperDropoff outer (ours)\else
+        ghostmax\fi};
+      \node[font=\scriptsize,text=black!55] at (4.5,-10.4) {\ifpaperDropoff
+        learns the rim\else anchored at the head\fi};
     \end{scope}
     \begin{scope}[shift={(23,0)}]
       \foreach \r in {0,...,7}{

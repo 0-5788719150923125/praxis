@@ -1,8 +1,9 @@
 ---
 # Backs the attention-sink framing. The off-by-one softmax (softmax1) is due to
 # Evan Miller, "Attention Is Off By One" (2023); Praxis implements it as a zero
-# key/value ghost token (praxis/functional/ghostmax.py, praxis/attention/causal.py).
-# Verified numerically by praxis/pillars/ghostmax.py (Figure~\ref{fig:ghostmax}).
+# key/value ghost token (praxis/functional/ghostmax.py,
+# praxis/attention/causal.py). Verified numerically by
+# praxis/pillars/ghostmax.py (Figure~\ref{fig:ghostmax}).
 kind: lemma
 supports: [attention-sink]
 ---

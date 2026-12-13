@@ -6,9 +6,10 @@
 # active (identity), this one on the magnitude/position of the state relative to
 # the frozen basis (dynamics). The shared prediction is stasis broken by events,
 # not smooth drift; convergent predictions from two readings strengthen rather
-# than duplicate. The named falsifier is a continuously drifting state that never
-# returns to the basis. Companion: next/harmonic_memory_velocity.md battery
-# test 1 (the cluster-hopping plot is the same measurement read as identity).
+# than duplicate. The named falsifier is a continuously drifting state that
+# never returns to the basis. Companion: next/harmonic_memory_velocity.md
+# battery test 1 (the cluster-hopping plot is the same measurement read as
+# identity).
 tag: Development reverts to the basis
 order: 18
 cite: [dawkins1986, eldredge1972]

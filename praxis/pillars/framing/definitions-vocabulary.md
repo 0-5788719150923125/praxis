@@ -53,20 +53,14 @@ Section~\ref{sec:manifold} uses to pull bias and variance apart.
 \textbf{Symbol.} A \textit{symbol} is a discrete, reusable geometry - a
 configuration the model commits to and recombines, not a one-off point. The
 crystal-head centers (Figure~\ref{fig:geometry}) are symbols in this sense: a
-finite, sparsely populated set of geometric units that recur across inputs. A
-symbol can be a geometry, but not every geometry is a symbol - the added content
-is that it is discrete and reused. We mean this in the literal, measurable sense
-(a clustered, low-dimensional set of recurring configurations), not the semiotic
-one. Read across training, this set is what grokking discovers - the periodic
-algorithm a network recovers only after its delayed memorize-then-generalize
-transition~\cite{nanda2023grokking,power2022grokking}; a model with frozen
-phases is handed that basis at init, so it begins \textit{post-grok} rather than
-working toward the transition. Reading computation as a \textit{change in
-symbolism over time} - which symbol is active, and how it shifts across position
-and depth - is the temporal companion to the static picture above: the symbol
-set is fixed, and what moves is which symbol is active, re-fitted per input (the
-\textit{always grokking} conjecture, collected with the others in the
-Discussion).
+finite, sparsely populated set of geometric units that recur across inputs. Not
+every geometry is a symbol; the added content is that it is discrete and reused,
+in the literal, measurable sense (a clustered, low-dimensional set of recurring
+configurations), not the semiotic one. A \textit{change in symbolism over time}
+is which symbol is active, and how that shifts across position and depth. The
+claim that the symbol set is fixed from initialization, so that only the active
+symbol moves, is the \textit{always grokking} conjecture, collected with the
+others in the Discussion.
 
 \textbf{Bias and variance, in these terms.} \textit{Bias} is the time-invariant
 part of the spectrum, the amplitudes shared across all inputs (the corpus
@@ -77,14 +71,12 @@ across inputs, and what moves with them - and not over resamples of the training
 set, which is the axis the classical decomposition's variance term measures. Two
 distinct quantities share the name; this paper means the first one throughout,
 and Section~\ref{sec:manifold} says why that is the one an architecture can put
-coordinates on. The two do not stop being a spectrum: at any single decision
-boundary, a neuron's value still sets a \textit{ratio} - how much corpus rhythm
-and how much input-conditional deviation pass downstream - a point between the
-ends. What the harmonic latent removes is the assumption that \textit{one} such
-ratio stands for the whole model. There are many - a consensus of independent
-decision boundaries, each free to sit at its own point - and it is the aggregate
-of those ratios, not any single one, that lets bias and variance move as
-orthogonal coordinates rather than the two ends of a single dial.
+coordinates on. Any single decision boundary still sets a \textit{ratio} between
+the two - how much corpus rhythm and how much deviation pass downstream. What
+the harmonic latent removes is the assumption that \textit{one} such ratio
+stands for the whole model: there are many boundaries, each free to sit at its
+own point, and it is their aggregate that lets bias and variance move as
+orthogonal coordinates rather than as the two ends of a single dial.
 
 \textbf{Harmonics over time (Koopman).} When the representation \textit{evolves}
 - across sequence position, or across recurrent-depth steps - the harmonic claim

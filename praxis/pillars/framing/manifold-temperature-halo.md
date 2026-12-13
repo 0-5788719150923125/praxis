@@ -4,7 +4,8 @@
 # the dial is literally a radius, which is the same reading the consensus-shell
 # figure already draws - so this claims nothing the halo-energy-ring fragment
 # (section: harmonic, order 25) does not already carry. Forward-references
-# fig:halo-ring; both fragments gate on uses_halo, so the reference cannot dangle.
+# fig:halo-ring; both fragments gate on uses_halo, so the reference cannot
+# dangle.
 section: manifold
 order: 60
 requires:

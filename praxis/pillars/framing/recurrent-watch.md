@@ -10,19 +10,19 @@
 # Off for a loop solved to a fixed point (folds_depth): every turn there is one
 # function, not a re-forming under per-depth modulation, and halting-equilibrium
 # takes this place.
-section: scaling
+section: turning
 order: 30
 requires:
   recurrent_steps: [">1"]
   folds_depth: ["False"]
 proofs: [lemma-xor-circle]
 ---
-
 The watch has a second axis of motion, and it is the one the architecture
 actually runs on. In recurrent mode Praxis does not stack a distinct gear per
-layer; it applies the same small mesh again and again - here \paperPhysicalLayers{}
-physical layers turned over \paperRecurrentSteps{} recurrent steps - so depth is
-not a taller machine but the same machine revisited.\paperArcTurning{}
+layer; it applies the same small mesh again and again - here
+\paperPhysicalLayers{} physical layers turned over \paperRecurrentSteps{}
+recurrent steps - so depth is not a taller machine but the same machine
+revisited.\paperArcTurning{}
 
 This is the watch again, rotated into the depth dimension. At each step you turn
 the gear and force the geometric structure to comply: the field is not advanced

@@ -11,42 +11,34 @@ requires:
 ---
 
 Information density is a term and a conjecture, and its first measurement did
-not support it. We built a probe that measured how far each position's hidden
-state moves from one depth step to the next, grouped the positions into buckets
-from head to tip, and compared each bucket with the average. On the one run it
-was taken on, the profile came back flat: every bucket was within a percent of
-the average. Symbol occupancy, read through a random partition standing in for
-the learned codebook, leaned slightly toward the head - the opposite of the
-prediction. Taken literally, the falsifier below fired, and we record that
-rather than redefine the term around it.
-
-That does not settle the question, because the probe never checked the one thing
-the prediction depends on: whether its loop settled at all. The idea is about
-where a recurrence \textit{stops} moving. A loop that never settles moves every
-position by about the same amount at every step, harmonic or not, so a flat
-profile is what any such loop would show. The probe also standardized each state
-first, which hides the differences in scale between positions - exactly where
-the attention sinks cited above show up. A fair test needs a loop that settles,
-and the framework now has one: a recurrence solved to its fixed point, where how
-far each position still moves can be read at every
+not support it. A probe of how far each position's hidden state moves from one
+depth step to the next, bucketed from head to tip, came back flat on the one run
+it was taken on - every bucket within a percent of the average - and symbol
+occupancy, read through a random partition standing in for the learned codebook,
+leaned slightly toward the head, the opposite of the prediction. Taken literally
+the falsifier fired, and we record that rather than redefine the term around it.
+It does not settle the question, because the conjecture is about where a
+recurrence \textit{stops} moving and that probe's loop was never shown to
+settle: a loop that does not settle moves every position by about the same
+amount, harmonic or not. The probe also standardized each state first, which
+hides the differences in scale where the attention sinks cited above show up.
+The framework now has a loop that settles, a recurrence solved to its fixed
+point, where how far each position still moves can be read at every
 step.\paperDensityProfile{}\paperDepthTiltSlope{}
 
-So the falsifier stays, restated for a loop that settles. If density is pushed
-to the edges of the window, early positions should settle toward a fixed point
-while the tip keeps moving, and that gap should widen as the loop runs deeper.
-The same shape should appear wherever a recurrence is harmonized, not only in
-the depth loop here. Two controls make the reading fair. The first is the
-untrained model, whose profile shows what the architecture produces before
-anything is learned. The second is causality itself: each position inherits
-whatever the positions before it have not yet settled, so a tip that settles
-last is expected from error propagation alone. Only a gap that widens faster
-than propagation explains counts as evidence for the hum and the chirp; one way
-to measure that is to run the same solve with each position cut off from the
-others. If the head and the tip move equally on a loop that settles, or the gap
-widens no faster than propagation would widen it, the conjecture fails. Where an
-adaptive-depth loop runs, the per-position halting distribution reads the same
-profile through compute: early positions should halt early while the tip holds
-out.
+So the falsifier is restated for a loop that settles: early positions should
+settle toward a fixed point while the tip keeps moving, the gap should widen as
+the loop runs deeper, and the same shape should appear wherever a recurrence is
+harmonized. Two controls make the reading fair. The untrained model shows what
+the architecture produces before anything is learned. Causality is the rival
+explanation: each position inherits whatever the positions before it have not
+yet settled, so a tip that settles last is expected from error propagation
+alone, and only a gap that widens faster than that counts (one way to measure it
+is to run the same solve with each position cut off from the others). If the
+head and the tip move equally, or the gap widens no faster than propagation
+would widen it, the conjecture fails. Where an adaptive-depth loop runs, the
+per-position halting distribution reads the same profile through compute: early
+positions should halt early while the tip holds out.
 
 That falsifier, as first stated, has a blind spot, and closing it sharpens the
 term. A deviation profile reads magnitude, and magnitude can miss the event: at

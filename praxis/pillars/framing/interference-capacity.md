@@ -1,10 +1,10 @@
 ---
 # Scaling-section fragment, slotted directly after the conjecture is stated.
 # Carries proof-interference-capacity, which derives the "exponentially many
-# configurations" claim the conjecture leans on. Gated on the thread only: the proposition is
-# about the harmonic basis itself. The dashboard falsifier is switched on
-# paperHarmonic, since only a run with a field has one; the code-shape read
-# (praxis/metrics/code_probe.py) applies to every run.
+# configurations" claim the conjecture leans on. Gated on the thread only: the
+# proposition is about the harmonic basis itself. The dashboard falsifier is
+# switched on paperHarmonic, since only a run with a field has one; the
+# code-shape read (praxis/metrics/code_probe.py) applies to every run.
 section: interference
 order: 10
 proofs: [proof-interference-capacity]
@@ -16,22 +16,16 @@ The exponential count is the half of that claim the rest of it rests on, so it
 is worth deriving rather than asserting. It follows from one property of the
 basis, and the property is less exotic than the machinery around it suggests.
 
-Modes at distinct frequencies are orthogonal \emph{whatever their phases}. The
-phase of a sinusoid does not affect its inner product with a sinusoid at a
-different frequency - the cross terms integrate over a full period either way.
-So the map from a coefficient vector to a field is a scaled isometry: distances
-in coefficient space are distances in field space, exactly, with no compression
-and nothing lost in the transform. Whatever the model can distinguish among its
-amplitudes, it can distinguish among its fields.
-
-That is what makes the counting argument sound rather than merely suggestive.
-Fix a resolution - the finest difference in a coefficient the rest of the
-network can still act on. The distinguishable amplitude settings are then a
-grid in $K$ dimensions, and a grid in $K$ dimensions has exponentially many
-points in $K$. The isometry carries every one of them to a distinct, equally
-separated field. Expressing $N$ configurations therefore costs $\log N$
-components, which is the conjecture's logarithmic side, now with a derivation
-under it.
+Modes at distinct frequencies are orthogonal \emph{whatever their phases}, so
+the map from a coefficient vector to a field is a scaled isometry
+(Proposition~\ref{prf:proof-interference-capacity}, part \emph{(i)}): whatever
+the model can distinguish among its amplitudes, it can distinguish among its
+fields. Fix a resolution - the finest difference in a coefficient the rest of
+the network can still act on. The distinguishable amplitude settings are then a
+grid in $K$ dimensions, with exponentially many points in $K$, and the isometry
+carries every one of them to a distinct, equally separated field. Expressing $N$
+configurations therefore costs $\log N$ components: the conjecture's logarithmic
+side, now with a derivation under it.
 
 One caution about what this does and does not separate. The count belongs to
 the coefficient vector, not to the sinusoids: every orthonormal basis is an

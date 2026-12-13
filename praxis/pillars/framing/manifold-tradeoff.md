@@ -1,8 +1,8 @@
 ---
-# Section 3 heading and 3.1: the one-knob U, and the claim that it stops
-# holding when bias and variance come from different parts of the
-# architecture. Carries fig:landscape (left: the U; right: error as a
-# surface over two coordinates), which Section 5.3 reads as a market.
+# Section 3 heading and 3.1: the one-knob U, and the claim that it stops holding
+# when bias and variance come from different parts of the architecture. Carries
+# fig:landscape (left: the U; right: error as a surface over two coordinates),
+# which "Scarcity and abundance" reads as a market.
 section: manifold
 order: 10
 requires:
@@ -38,8 +38,10 @@ optimized independently. A harmonic latent space is exactly such an architecture
       xtick=\empty, ytick=\empty,
       axis lines=left, enlargelimits=true, clip=false,
       domain=0:4, samples=120,
-      every axis x label/.style={at={(axis description cs:0.5,-0.05)},anchor=north,font=\small},
-      every axis y label/.style={at={(axis description cs:-0.03,0.5)},rotate=90,anchor=south,font=\small},
+      every axis x label/.style={at={(axis description
+        cs:0.5,-0.05)},anchor=north,font=\small},
+      every axis y label/.style={at={(axis description
+        cs:-0.03,0.5)},rotate=90,anchor=south,font=\small},
     ]
       \addplot[blue!55, dashed, thick] {1.6*exp(-1.3*x)};
       \addplot[blue!55, dotted, thick] {0.085*x^2};
@@ -62,9 +64,12 @@ optimized independently. A harmonic latent space is exactly such an architecture
       xlabel={bias}, ylabel={variance}, zlabel={error},
       xtick=\empty, ytick=\empty, ztick=\empty,
       enlargelimits=false,
-      every axis x label/.style={at={(axis description cs:0.45,-0.02)},anchor=north,font=\small},
-      every axis y label/.style={at={(axis description cs:0.97,0.13)},anchor=west,font=\small},
-      every axis z label/.style={at={(axis description cs:0.02,0.52)},rotate=90,anchor=south,font=\small},
+      every axis x label/.style={at={(axis description
+        cs:0.45,-0.02)},anchor=north,font=\small},
+      every axis y label/.style={at={(axis description
+        cs:0.97,0.13)},anchor=west,font=\small},
+      every axis z label/.style={at={(axis description
+        cs:0.02,0.52)},rotate=90,anchor=south,font=\small},
     ]
       \addplot3[surf] {
         -1.2*exp(-((x+1)^2+(y+1)^2)/1.6)
