@@ -24,7 +24,7 @@ is a question the field tends to defer: the reflex is to hand the burden of
 proof back to whoever raised it, as if demanding evidence were the neutral
 posture and asking was the indulgence. That reflex is not neutral. It is a
 prior, learned so early in life it passes for common sense. We take up the
-burden regardless - each conjecture below names an observation that would retire
+burden - each conjecture below names an observation that would retire
 it - and ask only that the default be held to the same standard. The dominant
 program in machine learning rests on one such prior: that a single architecture,
 given enough parameters, data, and compute, can reach anything worth learning -
