@@ -24,11 +24,11 @@ is a question the field tends to defer: the reflex is to hand the burden of
 proof back to whoever raised it, as if demanding evidence were the neutral
 posture and asking was the indulgence. That reflex is not neutral. It is a
 prior, learned so early in life it passes for common sense. We take up the
-burden - each conjecture below names an observation that would retire
-it - and ask only that the default be held to the same standard. The dominant
-program in machine learning rests on one such prior: that a single architecture,
-given enough parameters, data, and compute, can reach anything worth learning -
-that the architecture itself is neutral ground. This leans on the Universal
+burden - each conjecture below names an observation that would retire it - and
+ask only that the default be held to the same standard. The dominant program in
+machine learning rests on one such prior: that a single architecture, given
+enough parameters, data, and compute, can reach anything worth learning - that
+the architecture itself is neutral ground. This leans on the Universal
 Approximation Theorem, and we do not contest it. The theorem is a promise of
 existence: with enough width, a network can represent the target. It is silent
 on what follows - which of those representable functions finite training
@@ -50,9 +50,10 @@ than as a theorem. This reframing motivates a central conjecture: consensus
 modeling - learning the mean of a corpus - scales linearly in the patterns it
 must express, while harmonic modeling, which composes patterns by interference,
 scales logarithmically, because $K$ frequency components address exponentially
-many configurations. The counting half is proved here; whether training reaches
-it is what remains to measure. The framework exists so that the reader can test
-it.
+many configurations. That $K$ components can represent this many configurations
+is proved in Section~\ref{sec:scaling}; whether training actually finds them is
+not, and remains to be measured. The framework exists so that the reader can
+test it.
 
 # introduction
 

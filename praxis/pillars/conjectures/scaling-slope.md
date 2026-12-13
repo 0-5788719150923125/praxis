@@ -8,11 +8,11 @@ cite: [kaplan2020, bengio2013]
 Covering $N$ patterns by their consensus means costs resources linearly in $N$,
 while composing them by harmonic interference costs only $\log N$, so the
 coverage-versus-resources slope a basis buys is measurable and basis-dependent.
-The counting half is proved, and proved for any distributed code rather than
-only a harmonic one - $K$ coefficients on an orthonormal basis address
-exponentially many separated configurations - so it separates nothing by itself.
-What it leaves to measure is the conjecture: whether a consensus objective lands
-a model nearer a local code, with capacity linear in patterns, than a fixed
-harmonic basis does; whether gradient descent reaches the distributed
-configurations; and whether the spectrum stays spread enough to hold them, since
-capacity saturates in $K$ under a fixed envelope with bounded amplitudes.
+That $K$ coefficients on an orthonormal basis address exponentially many
+separated configurations is proved, and proved for any distributed code rather
+than only a harmonic one, so it separates nothing by itself. What it leaves to
+measure is the conjecture: whether a consensus objective lands a model nearer a
+local code, with capacity linear in patterns, than a fixed harmonic basis does;
+whether gradient descent reaches the distributed configurations; and whether the
+spectrum stays spread enough to hold them, since capacity saturates in $K$ under
+a fixed envelope with bounded amplitudes.
