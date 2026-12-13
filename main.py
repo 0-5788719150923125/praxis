@@ -187,8 +187,21 @@ def main():
     print_training_banner(bundle, services)
     update_license_timestamp()
 
+    # A run that stops without crashing (a deploy, a reboot) is no crash loop:
+    # clear its --reset-after count, or three restarts between checkpoints
+    # would wipe a healthy run.
+    from praxis.data.runs import RunManager
+
     return run_training(
-        trainer, train_model, dataintegration, ckpt_path, services, progress_bar
+        trainer,
+        train_model,
+        dataintegration,
+        ckpt_path,
+        services,
+        progress_bar,
+        on_clean_stop=lambda: RunManager(cfg.cache_dir).clear_reset_marker(
+            run.truncated_hash
+        ),
     )
 
 

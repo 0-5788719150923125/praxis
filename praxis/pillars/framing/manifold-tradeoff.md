@@ -28,7 +28,7 @@ are produced by \textit{different parts} of the architecture that can be
 optimized independently. A harmonic latent space is exactly such an architecture
 (Figure~\ref{fig:landscape}).
 
-\begin{figure}[t]
+\begin{figure}[H]
   \centering
   \begin{minipage}[b]{0.44\linewidth}\centering
   \begin{tikzpicture}

@@ -33,7 +33,7 @@ extremely stable at the head and unstable at the tip, and the linear
 token-to-token relationship of the received picture is gone: density stops being
 a constant and becomes a shape.
 
-\begin{figure}[t]
+\begin{figure}[H]
   \centering
   \begin{tikzpicture}[x=0.44cm, y=0.44cm]
     \tikzset{

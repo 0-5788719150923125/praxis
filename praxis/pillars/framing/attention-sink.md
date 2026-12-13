@@ -20,6 +20,8 @@ every key/value sequence. The weight on real tokens is then strictly less than
 one and falls toward zero when nothing matches (Lemma~\ref{prf:proof-ghostmax}):
 the head may attend to nothing.
 
+\paperGhostmaxFigure
+
 The escape valve was first proposed for \emph{precision}, not poetry: a head
 with no way to say ``no match'' dumps its forced weight somewhere, producing the
 activation outliers that wreck low-bit quantization. The ghost removes them.
@@ -31,5 +33,3 @@ then cancel. The sink lets attention go quiet where there is no signal, so the
 harmonic field is shaped against silence rather than against noise the head was
 obligated to emit. Dampening is not a side effect here; it is the mechanism by
 which the geometry is allowed to stay clean.
-
-\paperGhostmaxFigure

@@ -128,7 +128,13 @@ def print_training_banner(bundle, services):
 
 
 def run_training(
-    trainer, train_model, dataintegration, ckpt_path, services, progress_bar
+    trainer,
+    train_model,
+    dataintegration,
+    ckpt_path,
+    services,
+    progress_bar,
+    on_clean_stop=None,
 ):
     """Run ``trainer.fit`` and tear down cleanly. Returns an exit code.
 
@@ -136,6 +142,10 @@ def run_training(
     set, and exits ``128 + signal`` by the shell's convention: 130 for SIGINT,
     143 for SIGTERM, which is how every container stop arrives. A supervisor
     reading the exit code must never see a stopped run as a finished one.
+
+    ``on_clean_stop`` runs whenever the fit ended without crashing (finished,
+    or stopped by a signal or the user) and never after a crash, so the
+    crash-loop breaker (``--reset-after``) counts crashes, not deploys.
     """
     import traceback
 
@@ -149,7 +159,12 @@ def run_training(
         print("\n⚠️  Forcing exit...")
         os._exit(130)
 
-    def teardown(code, reason):
+    def teardown(code, reason, clean=True):
+        if clean and on_clean_stop is not None:
+            try:
+                on_clean_stop()
+            except Exception as e:  # never let bookkeeping block a shutdown
+                print(f"[TRAIN] clean-stop hook failed: {e}")
         signal.signal(signal.SIGINT, cleanup_signal_handler)
         signal.signal(signal.SIGTERM, cleanup_signal_handler)
         graceful_shutdown(api_server, exit_code=code, reason=reason)
@@ -165,7 +180,7 @@ def run_training(
         # Ctrl+C exits 130) still goes through the teardown with its code.
         code = e.code if isinstance(e.code, int) and e.code else 1
         print(f"\n[TRAIN] Exiting {code}")
-        return teardown(code, "terminated")
+        return teardown(code, "terminated", clean=False)
     except Exception:
         # A shutdown already in flight reclassifies this as a cancellation.
         # Tearing a running trainer down races with the code still executing in

@@ -13,7 +13,7 @@ requires:
   uses_ghostmax: [true]
 ---
 
-\begin{figure}[t]
+\begin{figure}[H]
   \centering
   \begin{tikzpicture}[x=0.34cm, y=0.34cm]
     \tikzset{

@@ -29,7 +29,7 @@ def teardown(monkeypatch):
     return calls
 
 
-def _run(raises=None, stop_signal=None):
+def _run(raises=None, stop_signal=None, on_clean_stop=None):
     """Drive run_training against a trainer whose fit does one thing."""
 
     class Trainer:
@@ -39,7 +39,9 @@ def _run(raises=None, stop_signal=None):
                 raise raises
 
     services = SimpleNamespace(api_server=None)
-    return runtime.run_training(Trainer(), None, None, None, services, None)
+    return runtime.run_training(
+        Trainer(), None, None, None, services, None, on_clean_stop=on_clean_stop
+    )
 
 
 def test_a_completed_fit_exits_zero(teardown):
@@ -78,3 +80,32 @@ def test_keyboard_interrupt_still_exits_130(teardown):
 def test_a_real_crash_still_exits_one(teardown):
     assert _run(raises=RuntimeError("boom")) == 1
     assert teardown[0]["exit_code"] == 1
+
+
+@pytest.mark.parametrize(
+    "case,clean",
+    [
+        ({"stop_signal": 15}, True),  # a deploy or a reboot: SIGTERM
+        ({"stop_signal": 2}, True),
+        ({}, True),
+        ({"raises": KeyboardInterrupt()}, True),
+        ({"raises": RuntimeError("boom")}, False),
+        ({"raises": SystemExit(2)}, False),
+    ],
+)
+def test_only_a_crash_keeps_the_crash_loop_count(teardown, case, clean):
+    """The bug: on 2026-12-13 a deploy, a patch-window reboot and another
+    deploy, all within one checkpoint interval, counted as three crashed
+    launches, and --reset-after 3 wiped a healthy 1536-step run. A stop by
+    signal is no crash, so it clears the count; a crash never does."""
+    calls = []
+    _run(on_clean_stop=lambda: calls.append(1), **case)
+    assert bool(calls) is clean
+
+
+def test_a_failing_clean_stop_hook_never_blocks_the_shutdown(teardown):
+    def broken():
+        raise OSError("read-only")
+
+    assert _run(stop_signal=15, on_clean_stop=broken) == 143
+    assert teardown[0]["exit_code"] == 143

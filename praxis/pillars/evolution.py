@@ -311,7 +311,7 @@ def export_evolution() -> dict:
         fh.write(f"\\newcommand{{\\evoFocus}}{{{', '.join(focus[:3])}}}\n")
         fh.write(
             "\\newcommand{\\paperEvolutionFigure}{%\n"
-            "\\begin{figure}[tbp]\n"
+            "\\begin{figure}[H]\n"
             "  \\centering\n"
             f"  \\includegraphics[width=0.9\\linewidth]{{{rel}}}\n"
             f"  \\caption{{{CAPTION}}}\n"

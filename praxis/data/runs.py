@@ -65,7 +65,9 @@ def setup_training_run(cfg) -> RunContext:
     # that don't advance the checkpoint; once N is reached, force a reset so a
     # wedged checkpoint self-heals in a respawning (systemd) environment. A launch
     # that finds the checkpoint advanced since last time is treated as healthy and
-    # resets the counter, so a stable run is never wiped by routine restarts.
+    # resets the counter, and a launch that ends without crashing (a deploy or a
+    # reboot stops it by signal) clears it (run_training's on_clean_stop), so
+    # routine restarts between checkpoints never wipe a stable run.
     # Every rank re-enters main(); only one process per node may delete or
     # count launches, or a later rank would wipe the run rank 0 is training.
     lead = int(os.environ.get("LOCAL_RANK", 0) or 0) == 0
@@ -179,7 +181,8 @@ class RunManager:
         return attempts
 
     def clear_reset_marker(self, truncated_hash: str) -> None:
-        """Drop a run's reset counter (after an auto-reset fires)."""
+        """Drop a run's reset counter: after an auto-reset fires, and when a
+        launch ends without crashing."""
         try:
             self._reset_marker_path(truncated_hash).unlink()
         except OSError:

@@ -80,7 +80,7 @@ def figure_tex(path: str) -> str:
     )
     return (
         "\\newcommand{\\paperGhostmaxFigure}{%\n"
-        "\\begin{figure}[tbp]\n  \\centering\n  "
+        "\\begin{figure}[H]\n  \\centering\n  "
         f"\\includegraphics[width=0.6\\linewidth]{{{path}}}\n"
         f"  \\caption{{{caption}}}\n  \\label{{fig:ghostmax}}\n"
         "\\end{figure}\n}\n"
