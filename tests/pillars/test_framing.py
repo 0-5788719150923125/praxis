@@ -434,3 +434,19 @@ def test_unbuilt_mechanisms_are_not_defined_or_drawn():
     detail = {"manifold-field-concentration", "manifold-delta-basis"}
     assert not detail & fired(attention_type="self_attention")
     assert "manifold-field" in fired(attention_type="self_attention")
+
+
+def test_a_generated_figure_is_placed_once_per_run():
+    """Two fragments may hold the same figure macro only if no run fires both;
+    a second placement prints the figure twice under one label."""
+    holders = {}
+    for fragment in FRAMING.values():
+        for macro in set(re.findall(r"\\paper[A-Za-z]+Figure", fragment.body)):
+            holders.setdefault(macro, set()).add(fragment.id)
+    shared = {macro: ids for macro, ids in holders.items() if len(ids) > 1}
+    experiments = sorted((REPO_ROOT / "experiments").glob("*.yml"))
+    assert experiments
+    for path in experiments:
+        fired = {f.id for f in active_fragments(resolve_config(path.stem))}
+        for macro, ids in shared.items():
+            assert len(ids & fired) <= 1, f"{path.stem}: {macro} placed by {ids & fired}"

@@ -1,9 +1,9 @@
 """Center-PCA figure layout: the panel grid must fit inside the text block.
 
-Regression guard for a failure that only appears at 5+ panels, which is rare
-enough to ship unnoticed: a fixed 0.46\\linewidth panel width put three rows plus
-a seven-line caption past \\textheight, and the caption printed over the page
-number. The width now scales with the row count.
+Regression guard for a failure that only appears on a tall grid, which is rare
+enough to ship unnoticed: a fixed panel width put the rows plus a seven-line
+caption past \\textheight, and the caption printed over the page number. The
+width scales with the row count.
 """
 
 from praxis.pillars.geometries import (
@@ -11,6 +11,7 @@ from praxis.pillars.geometries import (
     _MAX_PANEL_WIDTH,
     _PANEL_ASPECT,
     _TEXT_HEIGHT,
+    _grid_width,
     _panel_width,
     figure_tex,
 )
@@ -32,11 +33,12 @@ def test_grid_plus_caption_fits_the_text_block():
         assert height <= _TEXT_HEIGHT + 1e-9, f"{rows} rows overflow: {height:.3f}"
 
 
-def test_five_panels_emit_a_narrowed_three_row_grid():
-    tex = figure_tex([f"figures/geometry_{i}.png" for i in range(1, 6)], [])
-    assert tex.count("includegraphics") == 5
-    assert tex.count(r"\\[6pt]") == 2  # three rows -> two row breaks
-    assert "0.460\\linewidth" not in tex
+def test_nine_panels_emit_a_narrowed_five_row_grid():
+    assert _panel_width(5) < _MAX_PANEL_WIDTH
+    tex = figure_tex([f"figures/geometry_{i}.png" for i in range(1, 10)], [])
+    assert tex.count("includegraphics") == 9
+    assert tex.count(r"\\[6pt]") == 4  # five rows -> four row breaks
+    assert f"{{{_grid_width(_MAX_PANEL_WIDTH):.3f}\\linewidth}}" not in tex
 
 
 def test_halo_prototypes_are_not_mistaken_for_crystal_geometry():

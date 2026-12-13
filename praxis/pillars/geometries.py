@@ -295,21 +295,22 @@ def render_png(geo, index):
     return os.path.relpath(out, RESEARCH_DIR)
 
 
-# Float-page height budget, all in \linewidth units so the arithmetic is
-# resolution- and paper-independent. A fixed 0.46 panel width overflowed as soon
-# as the bank produced 5 geometries: three rows plus a seven-line caption ran past
-# \textheight and the caption printed over the page number. The grid now shrinks
-# to fit instead, which leaves the common 1-2 row case untouched.
+# Height budget, all in \linewidth units so the arithmetic is resolution- and
+# paper-independent. The caption sits beside the grid, so two rows at the
+# default width take under 40% of a page and the figure can sit under the
+# paragraph that cites it. A taller grid shrinks its panels to stay on the page.
 _PANEL_ASPECT = 1.08  # rendered panel height / width (3x3in axes + title strip)
 _TEXT_HEIGHT = 1.55  # article \textheight / \linewidth (~1.59), with margin
 _CAPTION_ALLOWANCE = 0.30  # caption + \captionsetup skip, ~8 lines
-_MAX_PANEL_WIDTH = 0.46  # two-up width; never exceeded, only reduced
+_MAX_PANEL_WIDTH = 0.27  # two-up width; never exceeded, only reduced
+_COLUMN_GAP = 0.02  # between the two panels of a row, in \linewidth
+_CAPTION_GAP = 0.04  # between the grid and the caption beside it
 _ROW_GAP_PT = 6
 
 
 def _panel_width(n_rows: int) -> float:
-    """Panel width (in \\linewidth) that keeps ``n_rows`` plus the caption inside
-    the text block. Returns the two-up default whenever the grid already fits."""
+    """Panel width (in \\linewidth) that keeps ``n_rows`` inside the text block.
+    Returns the two-up default whenever the grid already fits."""
     if n_rows < 1:
         return _MAX_PANEL_WIDTH
     budget = _TEXT_HEIGHT - _CAPTION_ALLOWANCE
@@ -317,22 +318,24 @@ def _panel_width(n_rows: int) -> float:
 
 
 def figure_tex(paths, geometries):
-    """The ``\\paperGeometryFigure`` macro: a 2-column grid of the panels.
+    """The ``\\paperGeometryFigure`` macro: a 2-column grid of the panels with
+    the caption beside it.
 
-    ``[tbp]`` lets it take a dedicated float page if the block is too tall to sit
-    with text, which keeps it near its section instead of drifting to the end.
-    Panel width scales down past two rows so the caption cannot overrun the
-    footer - see ``_panel_width``.
+    ``[H]`` pins it under the paragraph that cites it; a floating placement put
+    it on a page of its own inside the next subsection. The side caption keeps
+    the block short enough to share a page with that paragraph. Panel width
+    scales down on a tall grid - see ``_panel_width``.
     """
     width = _panel_width((len(paths) + 1) // 2)
+    grid = _grid_width(width)
     rows = []
     for i in range(0, len(paths), 2):
-        cells = " \\hfill\n  ".join(
-            f"\\includegraphics[width={width:.3f}\\linewidth]{{{p}}}"
+        cells = f"\\hspace{{{_COLUMN_GAP / grid:.3f}\\linewidth}}%\n    ".join(
+            f"\\includegraphics[width={width / grid:.3f}\\linewidth]{{{p}}}"
             for p in paths[i : i + 2]
         )
         rows.append(cells)
-    body = f" \\\\[{_ROW_GAP_PT}pt]\n  ".join(rows)
+    body = f" \\\\[{_ROW_GAP_PT}pt]\n    ".join(rows)
     grid_desc = (
         f"the top-2 PCA projection of a head's vocabulary centers, binned to a "
         f"{GRID_SIZE}$\\times${GRID_SIZE} density grid (log color) - the same "
@@ -369,12 +372,30 @@ def figure_tex(paths, geometries):
             f"is {grid_desc} Different runs settle into structurally different "
             "geometries, not noise."
         )
+    return _layout(body, grid, caption)
+
+
+def _grid_width(width: float) -> float:
+    """Width of the two-panel column, in the page's \\linewidth. Panels inside
+    it are sized as fractions of the column, since a minipage resets
+    \\linewidth and \\textwidth to its own width."""
+    return 2 * width + _COLUMN_GAP + 0.01  # slack so a row never wraps
+
+
+def _layout(body: str, grid: float, caption: str) -> str:
+    """Grid in a left column, caption in the right one, centered on each other."""
+    side = 1.0 - grid - _CAPTION_GAP
     return (
         "\\newcommand{\\paperGeometryFigure}{%\n"
-        "\\begin{figure}[tbp]\n  \\centering\n  "
-        f"{body}\n"
-        f"  \\caption{{{caption}}}\n"
-        "  \\label{fig:geometry}\n"
+        "\\begin{figure}[H]\n"
+        f"  \\begin{{minipage}}[c]{{{grid:.3f}\\linewidth}}\n    \\centering\n"
+        f"    {body}\n"
+        "  \\end{minipage}\\hfill\n"
+        f"  \\begin{{minipage}}[c]{{{side:.3f}\\linewidth}}\n"
+        "    \\captionsetup{justification=raggedright,singlelinecheck=false,margin=0pt}\n"
+        f"    \\caption{{{caption}}}\n"
+        "    \\label{fig:geometry}\n"
+        "  \\end{minipage}\n"
         "\\end{figure}\n}\n"
     )
 

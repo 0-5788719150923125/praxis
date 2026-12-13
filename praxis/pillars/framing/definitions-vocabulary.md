@@ -1,8 +1,10 @@
 ---
 # Section 2: the heading and the terms every build of this thread defines
 # (harmonic, amplitude/frequency/phase/velocity, frozen phases, geometry,
-# symbol, bias and variance, Koopman). The mechanism terms follow as their
-# own fragments, each gated on the run building the mechanism.
+# symbol, bias and variance, Koopman). Places fig:geometry after the Geometry
+# and Symbol entries, which both define their term by pointing at it. The
+# mechanism terms follow as their own fragments, each gated on the run
+# building the mechanism.
 section: definitions
 order: 1
 requires:
@@ -61,6 +63,8 @@ is which symbol is active, and how that shifts across position and depth. The
 claim that the symbol set is fixed from initialization, so that only the active
 symbol moves, is the \textit{always grokking} conjecture, collected with the
 others in the Discussion.
+
+\paperGeometryFigure
 
 \textbf{Bias and variance, in these terms.} \textit{Bias} is the time-invariant
 part of the spectrum, the amplitudes shared across all inputs (the corpus
