@@ -39,7 +39,7 @@ Every run is capped at 80% of physical RAM (plus a quarter of that in swap) - a 
 | `--cache-dir` | str | `build` | Paths to a directory where artifacts will be saved |
 | `--no-checkpoints` | bool | `False` | Disable periodic checkpointing |
 | `--no-paper` | bool | `False` | Disable the periodic research-paper rebuild (research/main.pdf, regenerated on the --save-every cadence as a background task) |
-| `--save-every` | int | `256` | Save a checkpoint every N completed batches |
+| `--save-every` | int | `256` | Save a checkpoint every N optimizer steps |
 
 ### architecture
 

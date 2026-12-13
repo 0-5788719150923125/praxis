@@ -65,6 +65,14 @@ def test_excluded_flags_in_yaml_stay_out_of_the_hash():
     )
 
 
+def test_save_every_is_not_part_of_the_model_hash():
+    """How often a run checkpoints changes nothing about what it trains."""
+    argv = ["--beta"]
+    assert compute_args_hash(argv, config={"depth": 32}) == compute_args_hash(
+        [*argv, "--save-every", "16"], config={"depth": 32, "save_every": 32}
+    )
+
+
 def test_nested_yaml_values_hash():
     argv = ["--beta"]
     assert compute_args_hash(

@@ -288,6 +288,9 @@ def build_model_info(cfg, config, bundle, run) -> Dict[str, Any]:
     # surfaces from drifting.
     encoder = getattr(bundle.model, "encoder", None)
     if encoder:
+        # A byte tokenizer echoes --vocab-size back, so cfg.vocab_size can name a
+        # number nothing is built at; the encoder knows what its scorer targets.
+        info["vocab_size"] = getattr(encoder, "output_vocab_size", cfg.vocab_size)
         for key, value in encoder.info_overrides().items():
             if value is None:
                 info.pop(key, None)

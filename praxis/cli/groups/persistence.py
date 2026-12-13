@@ -30,7 +30,8 @@ class PersistenceGroup:
             "--save-every",
             type=int,
             default=256,
-            help="Save a checkpoint every N completed batches",
+            help="Save a checkpoint every N optimizer steps",
+            exclude_hash=True,
         )
 
         group.add_argument(
