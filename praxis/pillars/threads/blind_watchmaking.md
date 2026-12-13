@@ -50,10 +50,9 @@ than as a theorem. This reframing motivates a central conjecture: consensus
 modeling - learning the mean of a corpus - scales linearly in the patterns it
 must express, while harmonic modeling, which composes patterns by interference,
 scales logarithmically, because $K$ frequency components address exponentially
-many configurations. That $K$ components can represent this many configurations
-is proved in Section~\ref{sec:scaling}; whether training actually finds them is
-not, and remains to be measured. The framework exists so that the reader can
-test it.
+many configurations. That much is proved in Section~\ref{sec:scaling}; whether
+training actually finds them is not, and remains to be measured. The framework
+exists so that the reader can test it.
 
 # introduction
 
