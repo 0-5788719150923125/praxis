@@ -22,17 +22,18 @@ model it is being evaluated changes what the model does. Nothing about the
 watcher enters the computation; only the flag does. Carried to people, that is
 the form of the observer effect we defend.
 
-The folk version is \textit{feeling watched} as detection: a sense that
-registers an unseen gaze. On the evidence it is best explained away. Detection
-falls to chance once ordinary sensory channels are removed and the looking
-sequence is properly randomized~\cite{colwell2000}, and the experience is what
-an error-managing detector should produce: a cheap false alarm against a
-costly miss selects for a hair trigger~\cite{haselton2000}, which predicts
-both how common the feeling is and how poorly it tracks an actual watcher. In
-its extreme form, the conviction of being followed by an organized group, the
-one systematic study judged none of the cases it examined likely to be real,
-and found the distress to be severe all the same~\cite{sheridan2015}. We take
-those results as they stand.
+Most people know the feeling of \textit{being watched}: the sense that someone's
+eyes are on you before you have seen them. The common belief is that this
+feeling detects a real watcher. On the evidence it does not, and is best
+explained away. Detection falls to chance once ordinary sensory channels are
+removed and the looking sequence is properly randomized~\cite{colwell2000}, and
+the experience is what an error-managing detector should produce: a cheap false
+alarm against a costly miss selects for a hair trigger~\cite{haselton2000},
+which predicts both how common the feeling is and how poorly it tracks an actual
+watcher. In its extreme form, the conviction of being followed by an organized
+group, the one systematic study judged none of the cases it examined likely to
+be real, and found the distress to be severe all the same~\cite{sheridan2015}.
+We take those results as they stand.
 
 What the explaining-away leaves untouched is the effect on the watched. A
 person who believes they are observed behaves differently from one who does
