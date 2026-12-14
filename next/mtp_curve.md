@@ -199,7 +199,7 @@ next word.
 
 - `experiments/abstractinator-b.yml` - the run config and its MTP comment block
 - `praxis/classifiers/mtp/vear.py` - the sliding-window bank
-- `praxis/pillars/inlines/mtp-field-concentration.yml` - the Serpent-spectrum
+- `praxis/pillars/inlines/mtp-field-concentration.md` - the Serpent-spectrum
   Hoyer inline that already fed the paper
 - [information_density.md](information_density.md) - the parent reading
 - [integration_backlog.md](integration_backlog.md) - where the rest of the

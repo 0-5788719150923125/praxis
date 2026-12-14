@@ -18,22 +18,21 @@ parameters to memorize. At that size capacity cannot come from count, so it has
 to come from somewhere else, and the architecture's wager is that it comes from
 computation: the recurrent depth that turns the same small mesh again and
 again\ifpaperHarmonic, and the harmonic coupling that moves every feature in one
-motion\fi. Capacity is paid in the turning of the gears, not in their number.
+motion\fi. Capacity is paid in the turning of the gears.
 
 The forced structure is the mechanism by which that payment buys anything. A
 harmonic field, a continuous latent, an autoregressive factorization - each is
 an inductive bias that makes the model compute the way a particular mathematics
-computes, importing that domain's structure rather than treating the
-architecture as neutral ground. Some of what is imported is exact: an
-autoregressive factorization is a proper normalized likelihood by the chain
-rule, not an approximation of one. Most of it is structure, not a theorem - a
+computes, importing that domain's structure into the architecture. Some of what
+is imported is exact: an autoregressive factorization is an exact normalized
+likelihood, by the chain rule. Most of it is structure without a guarantee - a
 smoothness, a basis, a fixed point to iterate toward - and we keep the
 distinction honest. The stronger reading, that computing in a domain's
 mathematics confers that domain's guarantees, is the question the framework
-exists to test, not a result it assumes; the conjecture above is its measurable
-edge. If composing by interference costs $\log N$, a model with few parameters
-but many coupled turns should reach what a far larger consensus model
-reaches\ifpaperHarmonic{} - which is exactly the experiment a million-parameter
-run is for\else. This run builds no harmonic basis, so it is not that
-experiment; it is the consensus side of the comparison, and the code shape it
-reads, described above, is what a run with a basis would be held against\fi.
+exists to test; the conjecture above is its measurable edge. If composing by
+interference costs $\log N$, a model with few parameters but many coupled turns
+should reach what a far larger consensus model reaches\ifpaperHarmonic{} - which
+is exactly the experiment a million-parameter run is for\else. This run builds
+no harmonic basis, so it is not that experiment; it is the consensus side of the
+comparison, and the code shape it reads, described above, is what a run with a
+basis would be held against\fi.

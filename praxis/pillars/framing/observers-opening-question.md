@@ -25,11 +25,11 @@ same place. It is the \textit{path} that differs - which patterns manifest, in
 what order, at what cost (Figure~\ref{fig:paths}) - and the path is set by
 architecture.
 
-The same lens has to account for its harder cases - the readings that are not
-merely different but look incoherent from outside. A shared document can anchor
-an elaborate, internally consistent interpretation across a large community and
-read as noise to everyone else; the declassified Gateway Process and
-psychotronics assessments in the intelligence archives are a standing
+The same lens has to account for its harder cases - the readings that look
+incoherent from outside. A shared document can anchor an elaborate, internally
+consistent interpretation across a large community and read as noise to everyone
+else; the declassified Gateway Process and psychotronics assessments in the
+intelligence archives are a standing
 example~\cite{gateway1983,psychotronicuniverse}, self-evident inside one
 geometry and opaque from another. The framework neither endorses such a reading
 nor waves it away - it names it. On the shared field the corpus rhythm is the

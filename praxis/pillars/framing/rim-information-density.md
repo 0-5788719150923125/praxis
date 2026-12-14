@@ -108,12 +108,12 @@ essentially every large causal model
 measured~\cite{xiao2024streamingllm,sun2024massive}. Gradient descent visibly
 strains to build a hum at the head of an architecture that gives it no
 coordinates for one, and the sink it improvises is a bug the architecture
-tolerates rather than a feature it provides - the gradient cannot tell bias from
-variance inside a single scalar loss (Section~\ref{sec:manifold}), so it detects
-the significance of the split and overshoots it. The harmonic model makes the
-same structure constitutive. \ifpaperGhostmax Ghostmax is the head sink by
-construction,\ifpaperDropoff{} dropoff is the tip sink by construction,\fi{} and
-the\else The\fi{} frozen phases fix which modes are slow and which are fast, so
-hum-at-the-head, chirp-at-the-tip has an address before training begins. Encode
-the algorithm into the architecture and the model reaches solutions the gradient
-would otherwise miss - or find only as this unstable, undirected approximation.
+tolerates - the gradient cannot tell bias from variance inside a single scalar
+loss (Section~\ref{sec:manifold}), so it detects the significance of the split
+and overshoots it. The harmonic model makes the same structure constitutive.
+\ifpaperGhostmax Ghostmax is the head sink by construction,\ifpaperDropoff{}
+dropoff is the tip sink by construction,\fi{} and the\else The\fi{} frozen
+phases fix which modes are slow and which are fast, so hum-at-the-head,
+chirp-at-the-tip has an address before training begins. Encode the algorithm
+into the architecture and the model reaches solutions the gradient would
+otherwise miss - or find only as this unstable, undirected approximation.

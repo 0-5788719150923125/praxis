@@ -15,15 +15,15 @@ requires:
 ---
 
 In this run the solve also remembers how it got there. At every turn, the
-attention's keys and values are built not from that turn's state alone but from
-a learned mix of the state at this turn and at the two turns before it, in the
-manner of cross-layer key-value source mixing~\cite{zhang2026whitematter}, with
-turns standing in for layers: every depth of the computation reads a different
-set of three. The mixing weights are signed and unnormalized, so the mix can
-take a difference as easily as an average, and the result is rescaled to the
-current state's magnitude, so a difference between nearly equal states is read
-as a direction rather than lost as a small number. Only the last turn carries
-gradient; the earlier states enter as constants.
+attention's keys and values are built from a learned mix of the state at this
+turn and at the two turns before it, in the manner of cross-layer key-value
+source mixing~\cite{zhang2026whitematter}, with turns standing in for layers:
+every depth of the computation reads a different set of three. The mixing
+weights are signed and unnormalized, so the mix can take a difference as easily
+as an average, and the result is rescaled to the current state's magnitude, so a
+difference between nearly equal states is read as a direction rather than lost
+as a small number. Only the last turn carries gradient; the earlier states enter
+as constants.
 
 Near a fixed point the last few turns differ by little, and a reading of
 magnitude would call them copies. The information-density conjecture says that

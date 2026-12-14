@@ -41,13 +41,13 @@ Read geometrically, the split adds an axis. Each feature no longer carries a
 single activation but a (bias, variance) pair: an orthogonal decomposition
 lifted out of the scalar value, the way an extra coordinate lifts a projection
 into a higher dimension. The crystal centers make that space convex and radial -
-structure grows outward from a focal point, and the field's smoothness holds
-the interior coherent. Yet the per-feature arms that route through it are not
-smooth at all; on the strand card they fan from the center like lightning, each
-hair taking its own chaotic path to its bias/variance position. Convex from the
+structure grows outward from a focal point, and the field's smoothness holds the
+interior coherent. Yet the per-feature arms that route through it are not smooth
+at all; on the strand card they fan from the center like lightning, each hair
+taking its own chaotic path to its bias/variance position. Convex from the
 middle, chaotic in the arms: a representation that is globally organized and
-locally free. We offer this as the reading the geometry invites, not a measured
-result - the falsifiable form is whether the two arms' strand spectra actually
+locally free. We offer this as the reading the geometry invites, unmeasured so
+far - the falsifiable form is whether the two arms' strand spectra actually
 separate (one staying blue, the other spanning) once a prismatic run trains
 under a gradient that reaches both, which is the experiment the dashboard card
 is built to show.

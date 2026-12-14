@@ -2,9 +2,9 @@
 
 Each of these reports a reading the body promises: the copy gain a frozen
 attention geometry is predicted not to earn, the bottleneck's second pole, and
-the density profile's steepening. A format string is prose, so it is pinned -
-a typo here reaches the PDF - and so is the rule that an unmeasured run leaves
-its paragraph alone.
+the density profile's steepening. An inline's sentence is prose, so it is
+pinned - a typo here reaches the PDF - and so is the rule that an unmeasured
+run leaves its paragraph alone.
 """
 
 import pytest
@@ -24,7 +24,7 @@ def test_a_measured_value_lands_in_the_sentence(edit_id, monkeypatch):
     monkeypatch.setitem(PROVIDERS, provider, lambda: value)
     body = INLINES[edit_id].resolve()
     assert body.startswith(" ")  # joins the sentence before it
-    assert "{value" not in body  # the format string was applied
+    assert "{value" not in body  # the value was written in
     assert "current run" in body
 
 
@@ -147,3 +147,20 @@ def test_every_macro_the_build_may_omit_has_a_fallback():
     macros |= {_section_macro(fragment.section) for fragment in FRAMING.values()}
     missing = sorted(m for m in macros if f"\\providecommand{{\\{m}}}" not in main)
     assert not missing, f"no \\providecommand fallback in main.tex for: {missing}"
+
+
+def test_a_sentence_keeps_its_latex_braces(monkeypatch):
+    """Only ``{value}`` is filled in; a sentence may hold any other LaTeX."""
+    from praxis.pillars.inlines import InlineEdit
+
+    monkeypatch.setitem(PROVIDERS, "stub", lambda: 0.5)
+    edit = InlineEdit(
+        id="stub",
+        macro="paperStub",
+        provider="stub",
+        fallback="",
+        sentence=r"It reads \textit{about} \(10^{2}\) and {value:.2f}.",
+    )
+    assert edit.resolve() == r" It reads \textit{about} \(10^{2}\) and 0.50."
+    bare = InlineEdit(id="stub", macro="paperStub", provider="stub", fallback="")
+    assert bare.resolve() == "0.5"

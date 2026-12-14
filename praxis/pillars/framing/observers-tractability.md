@@ -13,22 +13,22 @@ requires:
 \label{sec:tractability}
 
 If the basis a model occupies decides what a structure costs to express
-(Section~\ref{sec:scaling}), then difficulty is not a property of a problem
-alone. It is a property of the pairing between a problem and a solver. Part of
-this is not conjecture: the depth-separation results this paper imports exhibit
-targets that one architecture represents at polynomial size and another only at
-exponential size, though both can represent them in the limit. The same instance
-is expensive in one representation and cheap in another. The hardness did not
-vanish. It moved into the choice of basis.
+(Section~\ref{sec:scaling}), then difficulty is a property of the pairing
+between a problem and a solver. Part of this is not conjecture: the
+depth-separation results this paper imports exhibit targets that one
+architecture represents at polynomial size and another only at exponential size,
+though both can represent them in the limit. The same instance is expensive in
+one representation and cheap in another. The hardness did not vanish. It moved
+into the choice of basis.
 
 Carried to observers, that is this paper's thesis in one line: for the bounded,
 structured, approximate problems that real minds and real models face, what is
 tractable depends on who is solving. Some observers hold a basis in which an
 instance is smooth, and for them it is nearly free; others can only enumerate
-(Figure~\ref{fig:paths}), and are blocked not by the problem but by their own
-architecture, perspective, or alignment. The watchmaker who cannot perceive the
-gear cannot build the watch, however long he is given. The difficulty was never
-only in the watch.
+(Figure~\ref{fig:paths}), and are blocked by their own architecture,
+perspective, or alignment, with the problem unchanged. The watchmaker who cannot
+perceive the gear cannot build the watch, however long he is given. The
+difficulty was never only in the watch.
 
 \begin{figure}[H]
     \centering
@@ -101,19 +101,16 @@ only in the watch.
               (predicted)};
         \end{scope}
 
-    \end{tikzpicture}
-    \caption{Schematic, not measured. The same convergence as
-    Figure~\ref{fig:scaling}, read in the time domain rather than the resource
-    domain. Different observers reach the same shared pattern space (the sphere
-    over the plane, top right) along different temporal complexities: a harmonic
-    observer composes by interference and has near-immediate, $O(1)$-like access
-    (red, tracking the theoretical bound); an enumerating observer accumulates
-    the same patterns one at a time, $O(n)$ (blue), and other architectures
-    (dashed) sit between. All converge asymptotically - the destination is
-    shared, and it is the \emph{path} to it, set by architecture, that differs.
-    This is the intuitive companion to the cost figure.}
-    \label{fig:paths}
-\end{figure}
+\end{tikzpicture} \caption{Schematic, not measured. The same convergence as
+Figure~\ref{fig:scaling}, read in the time domain. Different observers reach the
+same shared pattern space (the sphere over the plane, top right) along different
+temporal complexities: a harmonic observer composes by interference and has
+near-immediate, $O(1)$-like access (red, tracking the theoretical bound); an
+enumerating observer accumulates the same patterns one at a time, $O(n)$ (blue),
+and other architectures (dashed) sit between. All converge asymptotically - the
+destination is shared, and it is the \emph{path} to it, set by architecture,
+that differs. This is the intuitive companion to the cost figure.}
+\label{fig:paths} \end{figure}
 
 The claim has a boundary. It says nothing about worst-case complexity classes,
 which are defined over all inputs and all machines precisely so that the answer

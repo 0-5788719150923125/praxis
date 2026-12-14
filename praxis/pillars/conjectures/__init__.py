@@ -93,7 +93,7 @@ def render(conjectures: Dict[str, Conjecture]) -> str:
         "\\subsection{Standing conjectures}\n"
         "We gather the paper's falsifiable conjectures in one place; each is "
         "discussed where it arises. They are bets about reachability and cost, "
-        "not theorems, and each names what would refute it.\n"
+        "and each names what would refute it.\n"
         "\\begin{itemize}\n"
         f"{items}\n"
         "\\end{itemize}\n}\n"

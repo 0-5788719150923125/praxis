@@ -20,6 +20,6 @@ count as proof here. A benchmark number proves that one model beat another on
 one distribution. It does not establish a claim about regimes of representation.
 The framework's proof, if it has one, is of a different kind: it is the practice
 itself. \textit{Praxis} is the Greek word for theory enacted - for doing as a
-form of knowing. The demonstration on offer is not a leaderboard but a method
-you can run, whose intuitions arrive only by stepping through it yourself. The
-argument is in the name: the proof is in the doing.
+form of knowing. The demonstration on offer is a method you can run, whose
+intuitions arrive only by stepping through it yourself. The argument is in the
+name: the proof is in the doing.

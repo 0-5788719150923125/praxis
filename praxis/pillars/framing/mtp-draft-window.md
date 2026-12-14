@@ -49,27 +49,24 @@ its scale. And every view stays tied to the head - the first token, the
 hum the whole corpus shares - so the depths are phase-locked: every
 feature contributes to every representation.
 
-Figure~\ref{fig:mtp-window} redraws the fox strip as this head reads it -
-not $K$-byte fragments cut from the sequence but the whole sequence
-re-derived step after step, slid $K$ at a time - and the strip now keeps
-its spaces: byte-latent patching cuts on them, so each space stays in the
-lattice as a tooth, a byte-wide cell holding no content, pure entropy.
+Figure~\ref{fig:mtp-window} redraws the fox strip as this head reads it - the
+whole sequence re-derived step after step, slid $K$ at a time - and the strip
+now keeps its spaces: byte-latent patching cuts on them, so each space stays in
+the lattice as a tooth, a byte-wide cell holding no content, pure entropy.
 Density is drawn per patch - heaviest at a patch's first byte, where the
-information arrives, decaying through its predictable tail - the
-characters float leftward off their cells the way the density figure
-floats them, and each step runs denser than the last as context
-accumulates. The reading closes
-with its own instrument: if each step is a genuine re-approximation,
-density inside the window is once again a shape rather than a constant,
-and that shape is already measured - the per-depth draft-acceptance
-profile, the expected accepted-run length that sets the achievable
-speedup, is the within-window analogue of the density curve, logged per
-head. The failure mode is equally concrete: a flat acceptance profile
-alongside a collapsed depth-distinctness readout
-(the transforms settled into one function; each mechanism logs its own)
-would mean the depths bought nothing that independent heads lacked, and
-both series are on the dashboard, so the claim arrives with its
-refutation instrumented.
+information arrives, decaying through its predictable tail - the characters
+float leftward off their cells the way the density figure floats them, and each
+step runs denser than the last as context accumulates. The reading closes with
+its own instrument: if each step is a genuine re-approximation, density inside
+the window is once again a shape rather than a constant, and that shape is
+already measured - the per-depth draft-acceptance profile, the expected
+accepted-run length that sets the achievable speedup, is the within-window
+analogue of the density curve, logged per head. The failure mode is equally
+concrete: a flat acceptance profile alongside a collapsed depth-distinctness
+readout (the transforms settled into one function; each mechanism logs its own)
+would mean the depths bought nothing that independent heads lacked, and both
+series are on the dashboard, so the claim arrives with its refutation
+instrumented.
 
 \begin{figure}[!tp] \centering \begin{tikzpicture}[x=0.36cm, y=0.44cm]
 \tikzset{cb/.style={draw=black!30, line width=0.2pt},

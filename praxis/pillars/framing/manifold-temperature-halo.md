@@ -19,11 +19,10 @@ requires:
 Under the HALO objective this run trains against, the dial acquires a direct
 geometric reading. Scores are distances to the crystal centroids rather than
 dot-product logits (Section~\ref{sec:harmonic}), so temperature scales a
-distance: it sets how far off the consensus shell a sample is permitted to
-land. Low temperature pins the draw to the ring itself - the settled, shared
-structure that is the bias term - while raising it admits the abstain interior
-and the scattered exterior alike (Figure~\ref{fig:halo-ring}). On this
-objective the coordinate has units: it is a radius, and the same dial that
-reads as noise elsewhere reads here as a position on a one-dimensional radial
-law. Temperature is not adding randomness to a fixed distribution; it is
-choosing where on the manifold to stand.
+distance: it sets how far off the consensus shell a sample is permitted to land.
+Low temperature pins the draw to the ring itself - the settled, shared structure
+that is the bias term - while raising it admits the abstain interior and the
+scattered exterior alike (Figure~\ref{fig:halo-ring}). On this objective the
+coordinate has units: it is a radius, and the same dial that reads as noise
+elsewhere reads here as a position on a one-dimensional radial law. Temperature
+chooses where on the manifold to stand.

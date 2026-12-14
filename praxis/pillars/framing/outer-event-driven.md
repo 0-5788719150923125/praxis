@@ -21,8 +21,7 @@ sequence from another is a sparse scatter of large deviations on a shared
 standing shape that the smoothness prior carries forward. This is the
 event-driven reading above taken to its limit, closer in spirit to the sparse
 activity of spiking systems - a point of contact with biological plausibility we
-flag as motivation, not as a claim that the architecture is neural. Its test is
-the one already named: a delta that is diffuse across positions and features,
-rather than concentrated, would refute it. It leaves open whether a downstream
-consensus - a vote taken over decoded candidates rather than a single argmax -
-could itself raise such events and fold them back into the field.
+flag as motivation only. Its test is the one already named: a delta that is
+diffuse across positions and features would refute it. It leaves open whether a
+downstream consensus - a vote taken over decoded candidates rather than a single
+argmax - could itself raise such events and fold them back into the field.

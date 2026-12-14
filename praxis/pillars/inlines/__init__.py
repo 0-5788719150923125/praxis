@@ -2,22 +2,33 @@
 
 Where a :mod:`~praxis.pillars.framing` fragment injects a whole section, an
 inline edit replaces one token - a count, a rate, a metric - with a value
-computed from the repository. Each edit is one YAML file in ``inlines/`` (data
-only); the value comes from a named *provider* registered here in code.
+computed from the repository. Each edit is one ``.md`` document in ``inlines/``
+(:mod:`~praxis.pillars.prose`); the value comes from a named *provider*
+registered here in code.
 
-An inline file::
+An inline document::
 
-    macro: paperRunsLogged      # the \\paperRunsLogged command in main.tex
-    provider: run_count         # a @provider function below
+    ---
+    macro: paperTrunkSwap       # the \\paperTrunkSwap command in main.tex
+    provider: trunk_swap        # a @provider function below
     args: {}                    # optional kwargs passed to the provider
-    format: "{value}"           # how to render a non-None value
-    fallback: "Thousands of"    # macro body when the provider yields None
+    fallback: ""                # macro body when the provider yields None
+    ---
+
+    Decoding a row on another row's trunk output costs \\(\\approx
+    {value:.3f}\\) bits per token on the current run.
+
+The prose after the front matter is the sentence the value lands in, in LaTeX.
+``{value}`` marks where it goes and takes a format spec (``{value:.3f}``);
+every other brace is LaTeX's. A sentence follows the paragraph it is spliced
+into, so it is emitted with one space before it. A document with no prose
+renders the bare value, with no space.
 
 Resolution: the provider is called with ``args``; if it returns ``None`` the
 edit is *absent* and the paper's ``\\providecommand`` fallback stands, so a
 metric that does not exist for a given run simply leaves the prose unchanged.
-Otherwise the value is rendered through ``format`` and emitted as a
-``\\newcommand`` that overrides the fallback.
+Otherwise the rendered value is emitted as a ``\\newcommand`` that overrides
+the fallback.
 """
 
 from __future__ import annotations
@@ -29,7 +40,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Dict, Optional
 
-import yaml
+from praxis.pillars.prose import paragraphs, read_document
 
 # Inline-edit definitions live in this package's own directory, beside this file.
 INLINES_DIR = Path(__file__).parent
@@ -38,6 +49,8 @@ REPO_ROOT = Path(__file__).parents[3]
 OUT_PATH = REPO_ROOT / "research" / "inlines.tex"
 
 PROVIDERS: Dict[str, Callable[..., Optional[Any]]] = {}
+# Where a value lands in an inline's sentence: {value}, or {value:.3f}.
+_VALUE = re.compile(r"\{value(?::([^{}]*))?\}")
 
 
 def provider(name: str):
@@ -101,7 +114,7 @@ def _arc_turning() -> Optional[str]:
     ``None`` when neither is configured, so the sentence drops out entirely
     rather than naming a module the run did not build.
 
-    Prose lives here rather than in the yaml because subject and verb agreement
+    Prose lives here rather than in the document because subject and verb agreement
     differ per case; the invariant tail stays in the inline's format string.
     (Same shape as ``head_name``, which also returns a rendered noun phrase.)"""
     from praxis.pillars.framing import newest_experiment, resolve_config
@@ -496,13 +509,13 @@ def _mtp_field_concentration() -> Optional[float]:
 
 @dataclass(frozen=True)
 class InlineEdit:
-    """One macro substitution, loaded from an inlines/*.yml file."""
+    """One macro substitution, loaded from an inlines/*.md document."""
 
     id: str
     macro: str
     provider: str
     fallback: str
-    fmt: str = "{value}"
+    sentence: str = ""
     args: Dict[str, Any] = field(default_factory=dict)
 
     def resolve(self) -> Optional[str]:
@@ -513,11 +526,15 @@ class InlineEdit:
         value = fn(**self.args)
         if value is None:
             return None
-        return self.fmt.format(value=value)
+        if not self.sentence:
+            return str(value)
+        return " " + _VALUE.sub(
+            lambda spec: format(value, spec.group(1) or ""), self.sentence
+        )
 
 
 def _load_inline(path: Path) -> InlineEdit:
-    raw = yaml.safe_load(path.read_text()) or {}
+    raw, prose = read_document(path)
     for key in ("macro", "provider", "fallback"):
         if key not in raw:
             raise ValueError(f"{path.name}: inline must define '{key}'")
@@ -526,14 +543,14 @@ def _load_inline(path: Path) -> InlineEdit:
         macro=raw["macro"],
         provider=raw["provider"],
         fallback=raw["fallback"],
-        fmt=raw.get("format", "{value}"),
+        sentence=paragraphs(prose),
         args=raw.get("args") or {},
     )
 
 
 def load_inlines() -> Dict[str, InlineEdit]:
     """All inline edits from ``inlines/``, keyed by id (filename stem)."""
-    return {p.stem: _load_inline(p) for p in sorted(INLINES_DIR.glob("*.yml"))}
+    return {p.stem: _load_inline(p) for p in sorted(INLINES_DIR.glob("*.md"))}
 
 
 INLINES: Dict[str, InlineEdit] = load_inlines()

@@ -58,17 +58,17 @@ working at all is not the result. The question is whether making the blend a
 function of the input beats making it a parameter.
 
 \paragraph{Where the expression lives.} With the geometry frozen from
-initialization, everything learned is amplitude: the coefficient norm $\lVert
-w \rVert$ sets the score variance and therefore the model's own attention
+initialization, everything learned is amplitude: the coefficient norm $\lVert w
+\rVert$ sets the score variance and therefore the model's own attention
 temperature, a degree of freedom a simplex does not have. This is the same
 arrangement as the harmonic head, whose amplitudes are likewise a free real
 parameter over a frozen basis rather than a distribution over it.
-Section~\ref{sec:scaling}'s proposition~\emph{(iii)} then bites directly. A
-flat dictionary - every mirror at unit scale - is the $\alpha = 0$ corner,
-where nothing is suppressed and amplitude buys capacity without resistance.
-Under a $k^{-\alpha}$ envelope over the dictionary, the same radial prior the
-frequency grid carries, capacity is available only if the blend spends
-amplitude against it. That is not a matter of taste: the log-slope of $\lvert
-w_k \rvert$ against $\log k$, normalized by $\alpha$, reads $0$ when the blend
-accepted the prior and $1$ when it cancelled it, and a run that sits near zero
-has falsified the useful form of the capacity claim on this axis.
+Section~\ref{sec:scaling}'s proposition~\emph{(iii)} then bites directly. A flat
+dictionary - every mirror at unit scale - is the $\alpha = 0$ corner, where
+nothing is suppressed and amplitude buys capacity without resistance. Under a
+$k^{-\alpha}$ envelope over the dictionary, the same radial prior the frequency
+grid carries, capacity is available only if the blend spends amplitude against
+it. It can be measured: the log-slope of $\lvert w_k \rvert$ against $\log k$,
+normalized by $\alpha$, reads $0$ when the blend accepted the prior and $1$ when
+it cancelled it, and a run that sits near zero has falsified the useful form of
+the capacity claim on this axis.

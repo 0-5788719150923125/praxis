@@ -13,17 +13,16 @@ requires:
 
 \subsubsection*{Two codecs over one patch}
 
-The preceding construction reads residual codes as harmonic amplitudes and
-asks whether a discrete address can stand in for a continuous latent. This
-run declines the substitution and carries both. Over the same patch features
-the encoder produces, a residual quantizer yields a discrete code and a
-continuous autoencoder~\cite{calm2025} - encoder, decoder, its own
-reconstruction objective and a free-bits Kullback-Leibler term - yields a
-Gaussian posterior. The global transformer receives their sum, the
-quantized latent plus a bounded fraction of the continuous one, so the two
-are not alternatives being compared but a single representation each is
-responsible for part of. Both are trained in one stage, by their own
-objectives, with no freeze and no pretraining phase.
+The preceding construction reads residual codes as harmonic amplitudes and asks
+whether a discrete address can stand in for a continuous latent. This run
+declines the substitution and carries both. Over the same patch features the
+encoder produces, a residual quantizer yields a discrete code and a continuous
+autoencoder~\cite{calm2025} - encoder, decoder, its own reconstruction objective
+and a free-bits Kullback-Leibler term - yields a Gaussian posterior. The global
+transformer receives their sum, the quantized latent plus a bounded fraction of
+the continuous one, so the two form a single representation, each responsible
+for part of it. Both are trained in one stage, by their own objectives, with no
+freeze and no pretraining phase.
 
 What makes this more than a second bottleneck is the direction the
 supervision runs. The energy score CALM trains its head with is

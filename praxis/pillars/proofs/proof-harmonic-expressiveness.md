@@ -18,14 +18,14 @@ $O(1/\sqrt{F_t F_d})$ error.
 
 # proof
 
-Under additive coupling $\mathrm{out} = h + b$, the upstream can emit
-$h'(x) = h_{\text{target}}(x) - b(t)$ and route around the field entirely - the
-head is a no-op gate. Under multiplicative coupling, recovering
-$\mathrm{out} = h_{\text{target}}$ needs $h = h_{\text{target}}/(1+b)$, which is
+Under additive coupling $\mathrm{out} = h + b$, the upstream can emit $h'(x) =
+h_{\text{target}}(x) - b(t)$ and route around the field entirely - the head is a
+no-op gate. Under multiplicative coupling, recovering $\mathrm{out} =
+h_{\text{target}}$ needs $h = h_{\text{target}}/(1+b)$, which is
 content-dependent ($b$ varies with $t$) and cannot be precomputed upstream, so
 the field participates in every gradient. Expressiveness follows from 2D Weyl
 equidistribution: $\{1,\pi,e\}$ are linearly independent over $\mathbb{Q}$, so
 the phase grid is a deterministic, well-spread basis, and the field spans an
 $F_t\times F_d$ subspace of the length-$T\times D$ signal - approximating any
-such band-limited $g$ to $O(1/\sqrt{F_t F_d})$. This is a sketch, not a closed
-proof: it asserts realizability, not an optimization guarantee.
+such band-limited $g$ to $O(1/\sqrt{F_t F_d})$. This is a sketch: it asserts
+realizability and gives no optimization guarantee.

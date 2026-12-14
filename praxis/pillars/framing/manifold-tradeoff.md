@@ -85,8 +85,7 @@ optimized independently. A harmonic latent space is exactly such an architecture
   error traces a single U with one minimum; the best you can do is find the
   bottom of that curve. \textbf{Right:} when bias and variance are separate
   coordinates, error becomes a surface over a two-dimensional space - a
-  landscape of basins and ridges navigated in two directions at once, not a
-  single curve to slide along. The decoupling is what turns the line into the
-  landscape.}
+  landscape of basins and ridges navigated in two directions at once. The
+  decoupling is what turns the line into the landscape.}
   \label{fig:landscape}
 \end{figure}

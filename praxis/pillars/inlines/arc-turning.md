@@ -1,3 +1,4 @@
+---
 # Which Arc modules make the recurrent turn explicit, for the current run. The
 # recurrent-watch fragment used to name ArcAttention AND ArcGLU outright; the
 # abstractinator family runs arc attention with a PEER feedforward (no ArcGLU),
@@ -7,5 +8,8 @@
 # sentence rather than printing a claim the run cannot support.
 macro: paperArcTurning
 provider: arc_turning
-format: " {value}, so the same weights present a different face at every revolution while the frozen coupling underneath is never re-cut."
 fallback: ""
+---
+
+{value}, so the same weights present a different face at every revolution while
+the frozen coupling underneath is never re-cut.

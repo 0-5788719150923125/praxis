@@ -10,9 +10,8 @@ requires:
 ---
 
 This is the least settled part of the picture, and we mark the seam honestly.
-\paperFramingSeam{}
-The outer-representation reading, and the \ifpaperDropoff dropoff\else tip\fi{}
-sink that would complete its symmetry, are a conjecture: the claim that learning
-pressure migrates to earlier positions is exactly what a measurement of
-attention mass would confirm or refute. We offer the axis as a third coordinate
-to look along, not yet as one we have surveyed.
+\paperFramingSeam{} The outer-representation reading, and the \ifpaperDropoff
+dropoff\else tip\fi{} sink that would complete its symmetry, are a conjecture:
+the claim that learning pressure migrates to earlier positions is exactly what a
+measurement of attention mass would confirm or refute. We offer the axis as a
+third coordinate to look along; we have not yet surveyed it.

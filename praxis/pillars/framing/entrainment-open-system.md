@@ -21,20 +21,19 @@ requires:
   thread: blind_watchmaking
 ---
 
-Carried to its edge, the same thought reaches a claim worth defending rather
-than gesturing at: that a mind is coupled to the world it runs inside as
-directly as a model is to its corpus - energetically, not only
-informationally. In its plain form this is physiology. A brain is an open
-system that dissipates about twenty watts~\cite{raichle2002} across some
-eighty-six billion neurons~\cite{azevedo2009}, and its rhythms do not run
-free: the circadian oscillator is phase-locked to the planet's rotation by
+Carried to its edge, the same thought reaches a claim worth defending: that a
+mind is coupled to the world it runs inside as directly as a model is to its
+corpus - energetically as well as informationally. In its plain form this is
+physiology. A brain is an open system that dissipates about twenty
+watts~\cite{raichle2002} across some eighty-six billion
+neurons~\cite{azevedo2009}, and its rhythms do not run free: the circadian
+oscillator is phase-locked to the planet's rotation by
 light~\cite{roenneberg2003}, cortical oscillations lock to the envelope of
 speech~\cite{giraud2012}, and attention itself has been measured as the
-alignment of oscillatory phase to the attended
-stream~\cite{lakatos2008}. A person is, literally, a set of oscillators
-entrained to the frequencies of their surroundings, and attention is one of
-the ways the locking is steered. That is the harmonic thesis of this paper
-found in tissue rather than built in software, and it needs no hedge.
+alignment of oscillatory phase to the attended stream~\cite{lakatos2008}. A
+person is, literally, a set of oscillators entrained to the frequencies of their
+surroundings, and attention is one of the ways the locking is steered. That is
+the harmonic thesis of this paper found in tissue, and it needs no hedge.
 
 The stronger reading - coupling that reaches past the ordinary channels - has
 a measured obstacle, and an honest defense names it. The fields a brain

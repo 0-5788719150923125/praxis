@@ -24,16 +24,15 @@ to the division algebras.
 
 The distinguishing property is which axis the permutation acts on. Each $P_k$
 permutes the \emph{input} axis in groups of $d$, so the $d$ expanded output
-blocks are not linear combinations of the $\text{out}/d$ stored rows: each
-block applies a different transform of the input space, and the rows land in
-different coordinate arrangements. The expanded weight is therefore full rank.
-A factorization spending the same budget on the output axis cannot be - matching
+blocks are not linear combinations of the $\text{out}/d$ stored rows: each block
+applies a different transform of the input space, and the rows land in different
+coordinate arrangements. The expanded weight is therefore full rank. A
+factorization spending the same budget on the output axis cannot be - matching
 parameters on an $[\text{out}, \text{fan}]$ weight forces rank
 $\text{params}/(\text{out} + \text{fan})$, which on this model's encoder
 convolutions is $163$ against a full $544$. Structured tying and low-rank
-approximation are not two settings of one dial; they occupy different rank
-classes at identical cost, and a parameter-matched comparison between them is
-not a rank-matched one.
+approximation occupy different rank classes at identical cost, and a
+parameter-matched comparison between them is not a rank-matched one.
 
 That is a statement about what the parameterization can express, not a claim
 that it helps. Two things remain unshown and are not asserted here. Whether the

@@ -21,16 +21,15 @@ compact-support basis whose knot positions are themselves updated at test
 time - and assigns each to a station in the recurrence rather than blending
 them. One regime runs per recurrent pass, and no more.
 
-What makes this a claim rather than an economy is the ordering. The trunk
-already halts on latent convergence, in the recurrent-depth
-sense~\cite{geiping2025recurrentdepth}: an input whose latent has stopped
-moving exits early and the remaining passes are never executed. Ordering the
-bank cheapest-first therefore turns depth into a price list. The first
-regime is the memory every input has; the expensive ones are reached only by
-inputs that earned the depth to reach them. Nothing selects the memory - the
-halting decision the model was already making selects it, and the module
-keeps the blind, local, continuous discipline described above, since the
-choice is a function of position in the recurrence and never of content.
+The ordering is what makes this a claim. The trunk already halts on latent
+convergence, in the recurrent-depth sense~\cite{geiping2025recurrentdepth}: an
+input whose latent has stopped moving exits early and the remaining passes are
+never executed. Ordering the bank cheapest-first therefore turns depth into a
+price list. The first regime is the memory every input has; the expensive ones
+are reached only by inputs that earned the depth to reach them. Nothing selects
+the memory - the halting decision the model was already making selects it, and
+the module keeps the blind, local, continuous discipline described above, since
+the choice is a function of position in the recurrence and never of content.
 
 This is the cumulative-selection reading applied to compute rather than to
 variation. A protected competition holds several regimes alive by refusing to

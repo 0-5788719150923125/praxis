@@ -24,9 +24,8 @@ phases on a frequency lattice, inverse-transformed into the signal - rather than
 by values in the raw signal space. The field $b =
 \mathrm{IRFFT}(a\,e^{i\varphi}/f^{\alpha})$ of Section~\ref{sec:manifold} is the
 concrete instance: $a$ is a spectrum of amplitudes, $\varphi$ a set of phases,
-$f$ the frequency lattice. The word is not shorthand for ``oscillating'' or
-``smooth''; it is the literal claim that the representation is a sum of fixed
-modes and that only their amplitudes vary.
+$f$ the frequency lattice. The word is meant literally: the representation is a
+sum of fixed modes, and only their amplitudes vary.
 
 \textbf{Amplitude, frequency, phase, velocity.} A mode at frequency $f$
 contributes $a_f\cos(2\pi f x + \varphi_f)$: \textit{amplitude} $a_f$ is how
@@ -53,16 +52,15 @@ quantities can occupy separate modes without interacting - the property
 Section~\ref{sec:manifold} uses to pull bias and variance apart.
 
 \textbf{Symbol.} A \textit{symbol} is a discrete, reusable geometry - a
-configuration the model commits to and recombines, not a one-off point. The
-crystal-head centers (Figure~\ref{fig:geometry}) are symbols in this sense: a
-finite, sparsely populated set of geometric units that recur across inputs. Not
-every geometry is a symbol; the added content is that it is discrete and reused,
-in the literal, measurable sense (a clustered, low-dimensional set of recurring
-configurations), not the semiotic one. A \textit{change in symbolism over time}
-is which symbol is active, and how that shifts across position and depth. The
-claim that the symbol set is fixed from initialization, so that only the active
-symbol moves, is the \textit{always grokking} conjecture, collected with the
-others in the Discussion.
+configuration the model commits to and recombines. The crystal-head centers
+(Figure~\ref{fig:geometry}) are symbols in this sense: a finite, sparsely
+populated set of geometric units that recur across inputs. A symbol is a
+geometry that is also discrete and reused, in the literal, measurable sense: a
+clustered, low-dimensional set of recurring configurations. A \textit{change in
+symbolism over time} is which symbol is active, and how that shifts across
+position and depth. The claim that the symbol set is fixed from initialization,
+so that only the active symbol moves, is the \textit{always grokking}
+conjecture, collected with the others in the Discussion.
 
 \paperGeometryFigure
 
@@ -95,4 +93,4 @@ fixed basis, is \textit{not} harmonic here. The universality - that \textit{any}
 dynamics admits such a description - holds only in an infinite-dimensional
 limit; the working claim is that a \textit{finite} harmonic basis approximates
 this model's behavior well enough to measure, and how well is an empirical
-question, not a definition.
+question.

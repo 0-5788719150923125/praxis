@@ -14,14 +14,13 @@ requires:
 This has a precise literary shape. A fixed alphabet and a fixed page length
 already contain every text that could be written - Borges' Library of Babel,
 whose modern realization stores nothing and instead returns any page from a
-reversible address-to-content function~\cite{libraryofbabel}. The harmonic
-patch is such a library: the frozen phases and the fixed lattice fix the
-alphabet and the page, and the amplitudes are the address. Reconstructing
-the consumed patch and predicting the next are then not searches through
-that space but its two neighboring pages, read off by the same invertible
-transform - the linear solve that carries the field between coefficients and
-content, worked at the edges of a fixed-length window rather than its
-interior.
+reversible address-to-content function~\cite{libraryofbabel}. The harmonic patch
+is such a library: the frozen phases and the fixed lattice fix the alphabet and
+the page, and the amplitudes are the address. Reconstructing the consumed patch
+and predicting the next are then its two neighboring pages, read off by the same
+invertible transform - the linear solve that carries the field between
+coefficients and content, worked at the edges of a fixed-length window rather
+than its interior.
 
 Carry that reading forward and the genre of the problem shifts. If a patch
 is an address into a fixed continuous space, then underneath the tokens the

@@ -26,11 +26,10 @@ and passes through its interior without ever making that interior a target.
 That is where the pressure is designed to fall, which is not the same as where
 it lands.\paperTrunkSwap{}
 
-The patch boundaries themselves are content-adaptive, so the model is not
-imposing a grid on the stream but reading one off it - the cut points follow
-the data's own segmentation rather than a fixed stride, and the patch stream
-inherits that cadence. Where a reconstructing codec pins its ends with an
-explicit loss at each, a byte-latent encoder pins them with a bottleneck the
-gradient has to pass through in both directions. The reading in the rest of
-this section - that learning pressure migrates to the rim of the window rather
-than its middle - is unchanged; only the mechanism that puts it there differs.
+The patch boundaries themselves are content-adaptive, so the model reads its
+grid off the stream: the cut points follow the data's own segmentation, and the
+patch stream inherits that cadence. Where a reconstructing codec pins its ends
+with an explicit loss at each, a byte-latent encoder pins them with a bottleneck
+the gradient has to pass through in both directions. The reading in the rest of
+this section - that learning pressure migrates to the rim of the window - is
+unchanged; only the mechanism that puts it there differs.

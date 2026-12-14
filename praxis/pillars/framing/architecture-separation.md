@@ -34,15 +34,14 @@ not over what an optimizer finds or what a finite sample supports. The value of
 an architecture lives entirely in the second and third layers, which is exactly
 where the existence theorem says nothing.
 
-The foundational mathematics here cuts \textit{for} the framework, not against
-it. Depth-separation results
-(Proposition~\ref{prf:proof-architecture-separation}) exhibit functions whose
-representation cost differs exponentially between architectures that are equal
-as sets of representable functions. ``Architecture is just a constant factor''
-is therefore not a conservative default but a claim already contradicted by
-theory; the burden of proof runs the other way. The residue is that
-representation cost is not yet learnability: the separation of representable
-cost is established mathematics, while the separation of \textit{learned} error
-across configurations of equal budget - the empirical edge of the conjecture in
+The foundational mathematics here cuts \textit{for} the framework.
+Depth-separation results (Proposition~\ref{prf:proof-architecture-separation})
+exhibit functions whose representation cost differs exponentially between
+architectures that are equal as sets of representable functions. ``Architecture
+is just a constant factor'' is therefore a claim already contradicted by theory,
+and the burden of proof runs the other way. The residue is that representation
+cost is not yet learnability: the separation of representable cost is
+established mathematics, while the separation of \textit{learned} error across
+configurations of equal budget - the empirical edge of the conjecture in
 Figure~\ref{fig:scaling} - requires controlled ablations we have not yet run. It
-is the prediction the framework exists to test, not a result it already owns.
+is the prediction the framework exists to test.

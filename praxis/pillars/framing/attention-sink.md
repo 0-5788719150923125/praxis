@@ -22,14 +22,14 @@ the head may attend to nothing.
 
 \paperGhostmaxFigure
 
-The escape valve was first proposed for \emph{precision}, not poetry: a head
-with no way to say ``no match'' dumps its forced weight somewhere, producing the
-activation outliers that wreck low-bit quantization. The ghost removes them.
+The escape valve was first proposed for a practical reason, \emph{precision}: a
+head with no way to say ``no match'' dumps its forced weight somewhere,
+producing the activation outliers that wreck low-bit quantization. The ghost
+removes them.
 
 This matters for a harmonic model specifically. A standing wave is built from
 superposed components, and a head with no off switch injects a forced average
 into the residual stream at every position - broadband energy the field must
 then cancel. The sink lets attention go quiet where there is no signal, so the
-harmonic field is shaped against silence rather than against noise the head was
-obligated to emit. Dampening is not a side effect here; it is the mechanism by
-which the geometry is allowed to stay clean.
+harmonic field is spared the noise a head would otherwise be obligated to emit.
+Dampening is the mechanism by which the geometry is allowed to stay clean.

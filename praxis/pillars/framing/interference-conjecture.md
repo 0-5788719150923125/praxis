@@ -30,8 +30,7 @@ components that carries information, not the components individually. To express
 $N$ configurations you need on the order of $\log N$ components. This is the
 logarithmic regime (Figure~\ref{fig:scaling}). The same asymmetry shows up in
 time: the transform that builds the field is $O(n \log n)$, and a single
-transform realizes the whole interference pattern at once rather than
-enumerating its parts.
+transform realizes the whole interference pattern at once.
 
 \begin{figure}[ht]
     \centering
@@ -73,6 +72,6 @@ enumerating its parts.
     harmonic basis carries fixed overhead, so it loses at small $N$ and wins at
     scale, where the gap widens without bound. Both must ultimately represent
     the same target (the shared pattern space, top); the claim is about the cost
-      of getting there, not the destination.}
+    of getting there.}
     \label{fig:scaling}
 \end{figure}

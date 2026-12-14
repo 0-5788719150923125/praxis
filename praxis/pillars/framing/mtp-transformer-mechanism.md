@@ -13,13 +13,13 @@ requires:
 ---
 
 The depth-transform here is the original design~\cite{gloeckle2024mtp}: a full
-transformer block per depth, $K$ of them, each normalizing the previous
-depth's hidden state alongside the next position's embedding, projecting the
-pair back to width, and running the result through its own block. The depths
-share the trunk and nothing else - every block carries an independent set of
-parameters, and the correlation between adjacent positions is something each
-depth rediscovers rather than something the bank supplies. That is the honest
-cost of this variant and the reason the alternatives below it exist: capacity
-scales with $K$, and what it buys is spent re-deriving a relationship the task
-already guarantees. It is the baseline the other banks are measured against,
-not the configuration we advocate.
+transformer block per depth, $K$ of them, each normalizing the previous depth's
+hidden state alongside the next position's embedding, projecting the pair back
+to width, and running the result through its own block. The depths share the
+trunk and nothing else - every block carries an independent set of parameters,
+and the correlation between adjacent positions is something each depth
+rediscovers rather than something the bank supplies. That is the honest cost of
+this variant and the reason the alternatives below it exist: capacity scales
+with $K$, and what it buys is spent re-deriving a relationship the task already
+guarantees. It is the baseline the other banks are measured against; we do not
+advocate it.

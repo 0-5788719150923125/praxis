@@ -16,19 +16,19 @@ requires:
 ---
 
 The loop also gives the nonlinearity a second look at the same unit. An
-activation is ordinarily a fixed curve applied to one number and then
-forgotten, and on a bounded input any curve that is not a polynomial gives a
-network the same class of functions~\cite{leshno1993nonpolynomial}: a curve
-chosen with care changes the bias, not the reach. A curve can do more only by
-breaking one of its two habits, that it sees one number and that it keeps
-none. Continuous Thought Machines~\cite{darlow2025ctm} break the second:
-each neuron owns a small private network that reads a history of its own
-pre-activations across internal ticks. This run does the smallest version of
-that inside the solve. Each unit keeps the pre-activation it received on the
-previous turn and computes \(y = f\bigl(a_t + \alpha\,(a_t - a_{t-1})\bigr)\),
-with one learned \(\alpha\) per unit, zero at initialization, and the earlier
-value entering as a constant. A positive \(\alpha\) pushes a unit further the
-way it last moved; a negative one holds it back.
+activation is ordinarily a fixed curve applied to one number and then forgotten,
+and on a bounded input any curve that is not a polynomial gives a network the
+same class of functions~\cite{leshno1993nonpolynomial}: a curve chosen with care
+changes the bias and leaves the reach where it was. A curve can do more only by
+breaking one of its two habits, that it sees one number and that it keeps none.
+Continuous Thought Machines~\cite{darlow2025ctm} break the second: each neuron
+owns a small private network that reads a history of its own pre-activations
+across internal ticks. This run does the smallest version of that inside the
+solve. Each unit keeps the pre-activation it received on the previous turn and
+computes \(y = f\bigl(a_t + \alpha\,(a_t - a_{t-1})\bigr)\), with one learned
+\(\alpha\) per unit, zero at initialization, and the earlier value entering as a
+constant. A positive \(\alpha\) pushes a unit further the way it last moved; a
+negative one holds it back.
 
 Two things follow by construction. The first turn has no previous turn and
 \(\alpha\) starts at zero, so the model begins as the one without the read.

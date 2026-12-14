@@ -18,7 +18,7 @@ geometric rather than linear. Two things follow that are relevant here. First,
 the centers provably converge toward class means, and in practice they spread
 into a ``sun-like'' arrangement when the exponent is set near $\sqrt{D}$ rather
 than collapsing to a near-one-hot code. Second, when you project the learned
-latents or centers with PCA, the result is not noise: runs produce recognizable
+latents or centers with PCA, the result is structured: runs produce recognizable
 shapes - spines, lobes, branching forms (Figure~\ref{fig:geometry}). It is
 tempting to call this pareidolia, the mind imposing pattern on randomness. We
 argue the opposite. Harmonic organization produces the same geometric signatures

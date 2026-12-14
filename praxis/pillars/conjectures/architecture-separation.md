@@ -2,7 +2,7 @@
 # One-liner summary of the architecture-separation argument (Discussion +
 # Proposition prf:proof-architecture-separation). The reachability-not-existence
 # bet.
-tag: Reachable, not merely representable
+tag: Reachability separates architectures
 order: 20
 cite: [telgarsky2016, frankle2019lottery]
 ---

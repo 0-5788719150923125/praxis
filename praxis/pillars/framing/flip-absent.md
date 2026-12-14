@@ -12,15 +12,15 @@ requires:
   uses_abstractinator: [false]
 ---
 
-We do not have an answer for this run, and the honest move is to say so rather
-than borrow one. The forced-error reading we develop elsewhere rests on
-gradient clipping that binds at nearly every step, which is a property of the
-continuous-latent regime and not of the architecture: the threshold is the
-same here, but the gradient norm rarely reaches it, so descent keeps its
-magnitudes and nothing is systematically truncated. Nor does this run carry a
-quantizer, whose straight-through estimator would supply the same blindness by
-construction. Both of those are variation the gradient cannot see; this
-configuration has neither, and we will not manufacture a third.
+We do not have an answer for this run, and the honest move is to say so. The
+forced-error reading we develop elsewhere rests on gradient clipping that binds
+at nearly every step, which is a property of the continuous-latent regime and
+not of the architecture: the threshold is the same here, but the gradient norm
+rarely reaches it, so descent keeps its magnitudes and nothing is systematically
+truncated. Nor does this run carry a quantizer, whose straight-through estimator
+would supply the same blindness by construction. Both of those are variation the
+gradient cannot see; this configuration has neither, and we will not manufacture
+a third.
 
 That leaves the question of Section~\ref{sec:definitions}'s silent flip open
 here, which is worth stating plainly because it makes this configuration the

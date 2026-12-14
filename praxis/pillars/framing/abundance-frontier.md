@@ -151,30 +151,29 @@ prior the same way. Neither is the horizontal line of a price control. A price
 control fixes the price and lets quantity fall where it may, so it always
 destroys surplus. An error floor or ceiling fixes the outcome and lets training
 find the complexity that reaches it: set at the right level it guards the
-minimum instead of distorting it, and set at the wrong one it loses exactly the
-triangles of Figure~\ref{fig:market}.
+minimum, and set at the wrong one it loses exactly the triangles of
+Figure~\ref{fig:market}.
 
-Economics calls such a point efficient, and the word carries a condition that
-is easy to drop. An allocation is efficient relative to a frontier: given the
+Economics calls such a point efficient, and the word carries a condition that is
+easy to drop. An allocation is efficient relative to a frontier: given the
 technology, nothing improves one term without worsening the other. Efficiency
-takes the frontier as given, so scarcity is its premise rather than its
-finding, and no choice of a point on the curve escapes it. What escapes it is a
-different curve. Read that way, the claim of Section~\ref{sec:manifold} is not
-a better point on the U. It is that when bias and variance are carried by
-separate parameters, the one-knob frontier is not the boundary of what can be
-reached.
+takes the frontier as given, so scarcity is its premise, and no choice of a
+point on the curve escapes it. What escapes it is a different curve. Read that
+way, the claim of Section~\ref{sec:manifold} is about the frontier itself: when
+bias and variance are carried by separate parameters, more can be reached than
+the one-knob frontier allows.
 
 The U has been broken once already, and by abundance. Past the point where a
-model can fit its training set exactly, test error falls again as capacity
-grows - double descent~\cite{belkin2019,nakkiran2020} - and the variance of a
-wide network can fall with width rather than rise~\cite{neal2018}. That escape
-is scale: enough parameters and data that surplus capacity stops spoiling. It
-is the road this paper calls a bias, and a model of a million parameters cannot
-take it, because it sits on the left of the curve, where capacity is scarce.
-Whatever moves its frontier has to be structure, not surplus.
+model can fit its training set exactly, test error falls again as capacity grows
+- double descent~\cite{belkin2019,nakkiran2020} - and the variance of a wide
+network can fall with width~\cite{neal2018}. That escape is scale: enough
+parameters and data that surplus capacity stops spoiling. It is the road this
+paper calls a bias, and a model of a million parameters cannot take it, because
+it sits on the left of the curve, where capacity is scarce. Whatever moves its
+frontier has to be structure.
 
-Structure can stand in for surplus where capacity is shared rather than owned.
-A local code is a rival good: a unit spent on one pattern is unavailable to the
+Structure can stand in for surplus where capacity is shared rather than owned. A
+local code is a rival good: a unit spent on one pattern is unavailable to the
 next, so cost grows with the patterns served, which is the linear side of the
 conjecture. A distributed code is non-rival: every pattern draws on every
 component, and $K$ components address exponentially many configurations, which
@@ -186,8 +185,8 @@ features seldom occur together~\cite{elhage2022}. And once the combinations
 outnumber anything that could be tried, the scarce resource moves from the
 components to the selection of combinations worth using, as it does when new
 ideas are made by recombining old ones~\cite{weitzman1998}. That is the
-conjecture's open half, restated: not whether the configurations exist, but
-whether training finds them.
+conjecture's open half, restated: whether training finds the configurations the
+count says exist.
 
 The two figures are then two economies. The left panel of
 Figure~\ref{fig:landscape} is the economy of scarcity: one budget, two terms,

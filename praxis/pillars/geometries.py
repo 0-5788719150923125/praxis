@@ -370,7 +370,7 @@ def figure_tex(paths, geometries):
             "Center PCA density for the "
             f"{len(geometries)} most recent crystal-head runs ({names}). Each panel "
             f"is {grid_desc} Different runs settle into structurally different "
-            "geometries, not noise."
+            "geometries."
         )
     return _layout(body, grid, caption)
 

@@ -34,23 +34,21 @@ validating by establishing that further computation would be wrong in exactly
 the expected way. Convergence is proven by non-change.
 
 Why three, and not two? The reason is geometric. Two points fix only a line;
-three non-collinear points fix a plane (Lemma~\ref{prf:lemma-three-plane}),
-and a plane is the least structure on which a phase can turn - a circle, a
-rotation, the standing wave the harmonic field is built from all live in two
-dimensions or not at all. A binary distinction names one of two points on a
-line: it can carry sign but never orientation. The third state lifts the
-representation off the line into the plane, where phase, and therefore
-harmony, first become possible. So the ternary gate is not a coarser version
-of a binary one; it is the minimal resolution at which the geometry can hold
-an oriented shape and let it harmonize - and here that resolution is read not
-off a hard bit but out of the continuous, lagged latent space the experts vote
-over.
+three non-collinear points fix a plane (Lemma~\ref{prf:lemma-three-plane}), and
+a plane is the least structure on which a phase can turn - a circle, a rotation,
+the standing wave the harmonic field is built from all live in two dimensions or
+not at all. A binary distinction names one of two points on a line: it can carry
+sign but never orientation. The third state lifts the representation off the
+line into the plane, where phase, and therefore harmony, first become possible.
+So the ternary gate is the minimal resolution at which the geometry can hold an
+oriented shape and let it harmonize - and here that resolution is read out of
+the continuous, lagged latent space the experts vote over.
 
 \paperHaltingFigure
 
-This is why the halting signature is diagnostic rather than cosmetic. A model
-that has learned the geometry halts early, its mass sliding toward the low
-turns; one that has not keeps turning to the maximum, the gate firing at every
-boundary but never tripping. The pause is the model lifting itself out of the
-computation mid-turn, checking whether the shape it holds is the shape it
-would hold a turn later, and re-inserting itself only when the answer is no.
+This is why the halting signature is diagnostic. A model that has learned the
+geometry halts early, its mass sliding toward the low turns; one that has not
+keeps turning to the maximum, the gate firing at every boundary but never
+tripping. The pause is the model lifting itself out of the computation mid-turn,
+checking whether the shape it holds is the shape it would hold a turn later, and
+re-inserting itself only when the answer is no.

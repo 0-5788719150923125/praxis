@@ -47,7 +47,7 @@ discarding signal, not noise, and the overtone story is wrong.
   overtone bank would be a third resident, not a new organ.
 - The instrument exists: Serpent per-feature frequency spectra and the Hoyer
   concentration measure already read harmonic occupancy
-  (`praxis/pillars/inlines/mtp-field-concentration.yml`).
+  (`praxis/pillars/inlines/mtp-field-concentration.md`).
 - Registry discipline applies: bank count/filters as registry-profile
   constants, not new config scalars.
 - Falsifier sketch: probe task identity (or patch identity) from each bank

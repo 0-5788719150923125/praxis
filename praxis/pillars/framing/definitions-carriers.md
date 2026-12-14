@@ -11,5 +11,5 @@ requires:
 ---
 
 \textbf{What a run carries.} The paper is rebuilt for each run from its
-configuration, and the definitions above name mechanisms of the framework,
-not properties every run has.\paperHarmonicCarriers{}
+configuration, and the definitions above name mechanisms of the framework, which
+not every run builds.\paperHarmonicCarriers{}

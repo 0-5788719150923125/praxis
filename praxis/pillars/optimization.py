@@ -94,7 +94,7 @@ GEOMETRY: Dict[str, str] = {
         "per matrix, while it learns the weights - the same claim this paper "
         "makes about representations, applied one level down to the updates "
         "that build them. Where the mixture lands is reported, so the choice "
-        "is readable rather than assumed. Weight decay is eliminated, as in "
+        "can be read. Weight decay is eliminated, as in "
         "MuonGeo and for the same "
         "reason."
     ),
@@ -257,9 +257,8 @@ def section_tex(facts: Dict) -> str:
             + "; ".join(bits)
             + "."
             + (
-                " A weight decay of zero is a deliberate departure, not an "
-                "oversight; its falsifier is stated in "
-                "Section~\\ref{sec:manifold}."
+                " A weight decay of zero is deliberate; its falsifier is stated "
+                "below."
                 if profile.get("weight_decay") == 0
                 else ""
             )
@@ -280,7 +279,7 @@ def section_tex(facts: Dict) -> str:
     parts.append(
         TRAINING[facts["method"]]
         + " This is one point in a space the framework leaves open: "
-        "back-propagation is the default rather than the commitment, and "
+        "back-propagation is only the default, and "
         "Mono-Forward, the remote-expert swarm, forward-forward and "
         "energy-based objectives are registered alternatives that change where "
         "credit comes from without changing the model they train. Which of "

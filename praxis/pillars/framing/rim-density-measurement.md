@@ -16,14 +16,14 @@ depth step to the next, bucketed from head to tip, came back flat on the one run
 it was taken on - every bucket within a percent of the average - and symbol
 occupancy, read through a random partition standing in for the learned codebook,
 leaned slightly toward the head, the opposite of the prediction. Taken literally
-the falsifier fired, and we record that rather than redefine the term around it.
-It does not settle the question, because the conjecture is about where a
-recurrence \textit{stops} moving and that probe's loop was never shown to
-settle: a loop that does not settle moves every position by about the same
-amount, harmonic or not. The probe also standardized each state first, which
-hides the differences in scale where the attention sinks cited above show up.
-The framework now has a loop that settles, a recurrence solved to its fixed
-point, where how far each position still moves can be read at every
+the falsifier fired, and we record that and leave the term as it was. It does
+not settle the question, because the conjecture is about where a recurrence
+\textit{stops} moving and that probe's loop was never shown to settle: a loop
+that does not settle moves every position by about the same amount, harmonic or
+not. The probe also standardized each state first, which hides the differences
+in scale where the attention sinks cited above show up. The framework now has a
+loop that settles, a recurrence solved to its fixed point, where how far each
+position still moves can be read at every
 step.\paperDensityProfile{}\paperDepthTiltSlope{}
 
 So the falsifier is restated for a loop that settles: early positions should
@@ -53,7 +53,7 @@ Figure~\ref{fig:geometry}), per position, per depth step. In those coordinates
 the prediction reads: the hop rate between symbols rises from head to tip and
 steepens as the loop deepens. A silent flip that changes membership registers at
 full weight regardless of magnitude, and the conjecture is now falsifiable in
-both coordinate systems rather than escapable through either - flat in norm
-\textit{and} flat in occupancy leaves it nothing to hide behind.
+both coordinate systems - flat in norm \textit{and} flat in occupancy leaves it
+nothing to hide behind.
 
 Where would such a flip come from?

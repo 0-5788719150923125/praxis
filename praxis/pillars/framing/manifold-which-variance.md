@@ -50,15 +50,15 @@ to its input has \emph{lower} bias rather than more variance.
 Naming the axis this way also says why the harmonic basis is the natural place
 to hold it. A power spectrum is the transform of an autocovariance, so a
 spectrum is already a variance map; what distinguishes the two ends of our axis
-is not amplitude but the \emph{kind} of spectral mass. A pure line spectrum -
-discrete atoms at fixed frequencies - is deterministic and repeats forever,
-which is precisely the corpus rhythm. Spread that is not concentrated into
-lines is the continuous part, and it is what carries input-conditional
+is the \emph{kind} of spectral mass; amplitude does not enter. A pure line
+spectrum - discrete atoms at fixed frequencies - is deterministic and repeats
+forever, which is precisely the corpus rhythm. Spread that is not concentrated
+into lines is the continuous part, and it is what carries input-conditional
 structure. Koopman theory makes the same cut for dynamics, where the point
 spectrum holds the eigenfunctions that recur and the continuous spectrum holds
 the mixing part that has no eigenfunction at all~\cite{mezic2005,koopman1931}.
-Our two axes are that decomposition read on a language model: bias is the
-atomic part, variance the continuum.
+Our two axes are that decomposition read on a language model: bias is the atomic
+part, variance the continuum.
 
 This sharpens a diagnostic the paper already leans on. Hoyer concentration
 measures how tightly mass sits in a few cells, which tracks the atomic reading

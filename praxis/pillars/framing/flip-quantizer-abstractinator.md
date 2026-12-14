@@ -26,22 +26,21 @@ truncated. The argument does not depend on clipping, though - it depends on
 there being a source of variation the gradient cannot see, and this encoder
 builds one into its forward pass.
 
-The residual quantizer snaps each patch latent to the nearest entry of a
-learned codebook, stage after stage, and passes the result forward through a
+The residual quantizer snaps each patch latent to the nearest entry of a learned
+codebook, stage after stage, and passes the result forward through a
 straight-through estimator: the backward pass is handed the identity while the
 forward pass used the snapped vector. The gradient is therefore computed for a
 point the network did not evaluate. That is the same structural blindness the
 clipped regime gets from its update rule, but arrived at more directly - the
-error is not a cap applied after the fact, it is the bottleneck's operating
-principle, and no schedule can remove it without removing the codes.
+error is the bottleneck's operating principle, and no schedule can remove it
+without removing the codes.
 
 It also lands in exactly the coordinates the previous paragraph asked for. A
 snap does not shade a value; it moves the state from one codebook entry to
 another, and a codebook entry \textit{is} a symbol. The silent flip that
 registers nothing in norm - a hair of movement in the latent, a different code
-selected - is not a hypothetical event to be looked for here but the ordinary
-behavior of the mechanism. Symbol occupancy is not a proxy for what the
-quantizer does; it is a readout of it.
+selected - is the ordinary behavior of the mechanism here. Symbol occupancy is a
+direct readout of what the quantizer does.
 
 What survives the snap is the architecture's business, and this is where the
 watchmaker earns its title early. The frozen basis retains the consequences of

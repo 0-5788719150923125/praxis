@@ -15,10 +15,8 @@ Praxis~\cite{praxis2025} is a registry-based framework in which every component
 - encoder, decoder, attention, optimizer, loss, router, embedding, head, memory
 - is swappable, and new implementations become available through registration
 without touching core infrastructure. Read in light of the preceding sections,
-its components are not an arbitrary catalogue; each one shapes the
-representational geometry in a different way, and the framework's purpose is to
-let those geometries be combined and compared rather than to scale any one of
-them.
+each of its components shapes the representational geometry in a different way,
+and the framework's purpose is to let those geometries be combined and compared.
 
 \begin{itemize}[noitemsep]
 \paperFramingFramework

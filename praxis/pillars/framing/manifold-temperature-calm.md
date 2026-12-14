@@ -13,6 +13,5 @@ requires:
 
 CALM makes this literal: rather than perturbing a latent continuously, it votes
 over decoded patches~\cite{calm2025}, so temperature selects how many candidate
-latents must agree before a patch is emitted. Temperature is not adding
-randomness to a fixed distribution; it is choosing where on the manifold to
-stand.
+latents must agree before a patch is emitted. Temperature chooses where on the
+manifold to stand.
