@@ -1,7 +1,9 @@
 services:
   agent:
     build: .
-    runtime: nvidia
+    # ./launch compose sets this to runc where there is no usable NVIDIA GPU. For
+    # a bare `docker compose` on a CPU-only host, set PRAXIS_RUNTIME=runc.
+    runtime: ${PRAXIS_RUNTIME:-nvidia}
     stdin_open: true
     tty: true
     ipc: host

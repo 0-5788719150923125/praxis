@@ -1,8 +1,8 @@
-# Base image can be overridden via build arg for different architectures
-# Default: NVIDIA CUDA for x86_64 GPU
-# ARM64 CPU: ubuntu:24.04
-ARG BASE_IMAGE=nvidia/cuda:13.2.0-devel-ubuntu24.04
-FROM ${BASE_IMAGE}
+# One base per architecture: CUDA on x86_64, plain Ubuntu (CPU) on ARM64.
+# BuildKit sets TARGETARCH and pulls only the base that matches.
+FROM nvidia/cuda:13.2.0-devel-ubuntu24.04 AS base-amd64
+FROM ubuntu:24.04 AS base-arm64
+FROM base-${TARGETARCH}
 
 # Silence the NVIDIA entrypoint banner (no-op on non-CUDA base images)
 RUN rm -f /opt/nvidia/entrypoint.d/*banner* /opt/nvidia/entrypoint.d/*.txt

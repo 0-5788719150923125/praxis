@@ -142,7 +142,7 @@ For development with quick iteration:
 ./launch --dev --no-dashboard
 ```
 
-To run inside Docker (auto-detects ARM vs x86_64; forwards all subsequent flags):
+To run inside Docker (uses the GPU when there is one and Docker has the NVIDIA runtime, else the CPU; forwards all subsequent flags):
 
 ```sh
 ./launch compose --alpha

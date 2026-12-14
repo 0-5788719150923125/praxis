@@ -12,17 +12,14 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # ── Configuration ────────────────────────────────────────────────────────────
 # Everything tunable or data-like lives here, so adding a mounted flag or
-# changing a compose file never means editing control flow below.
-
-# Docker compose files by architecture (x86_64 = GPU, ARM = CPU-only).
-COMPOSE_FILE_DEFAULT="compose.yml"
-COMPOSE_FILE_ARM="compose.ARM.yml"
+# changing the build inputs never means editing control flow below.
 
 # Files whose content gates the compose auto-rebuild: changing any of these
-# re-runs `docker compose build` (stamped per compose file, so an arch switch
-# rebuilds correctly). Source edits and pyproject changes deliberately do NOT
-# rebuild - praxis/ is bind-mounted live and the venv installs at runtime.
+# re-runs `docker compose build`. Source edits and pyproject changes
+# deliberately do NOT rebuild - praxis/ is bind-mounted live and the venv
+# installs at runtime.
 BUILD_INPUTS=(Dockerfile compose.yml)
+BUILD_STAMP=.docker-build.stamp
 
 # CLI flags whose values are host paths: each is resolved to an absolute path
 # and bind-mounted read-only into the container at the same location. Flags
@@ -126,27 +123,46 @@ build_contain_prefix() {
     command -v nice &>/dev/null && CONTAIN+=(nice -n "$NICE_LEVEL")
 }
 
-compose_file() {
-    case "$(uname -m)" in
-        aarch64|arm64) echo "$SCRIPT_DIR/$COMPOSE_FILE_ARM" ;;
-        *)             echo "$SCRIPT_DIR/$COMPOSE_FILE_DEFAULT" ;;
+# docker compose on this repo's compose.yml, from any working directory.
+compose() {
+    docker compose -f "$SCRIPT_DIR/compose.yml" "$@"
+}
+
+# Run on the GPU when the host has one and Docker has the NVIDIA runtime, else on
+# the CPU. Both are checked because cloud GPU images register the runtime on
+# CPU-only instances too, where every container started with it fails.
+# compose.yml reads PRAXIS_RUNTIME; setting it beforehand overrides this.
+select_runtime() {
+    if [ -z "${PRAXIS_RUNTIME:-}" ]; then
+        PRAXIS_RUNTIME=runc
+        if nvidia-smi -L 2>/dev/null | grep -q '^GPU '; then
+            if docker info --format '{{range $name, $_ := .Runtimes}}{{println $name}}{{end}}' 2>/dev/null | grep -qx nvidia; then
+                PRAXIS_RUNTIME=nvidia
+            else
+                echo "[DOCKER] Warning: this host has a GPU, but Docker has no NVIDIA runtime (install nvidia-container-toolkit)." >&2
+            fi
+        fi
+    fi
+    export PRAXIS_RUNTIME
+    case "$PRAXIS_RUNTIME" in
+        nvidia) echo "[DOCKER] Using the NVIDIA container runtime (GPU)." ;;
+        runc)   echo "[DOCKER] Using the default container runtime (CPU)." ;;
+        *)      echo "[DOCKER] Using the $PRAXIS_RUNTIME container runtime." ;;
     esac
 }
 
-# Rebuild the image only when the Docker build inputs (BUILD_INPUTS + the active
-# compose file) change, stamped per compose file. Unchanged inputs fall through
-# to the cached image. Set PRAXIS_NO_AUTOBUILD=1 to skip entirely.
+# Rebuild the image only when the Docker build inputs (BUILD_INPUTS) change.
+# Unchanged inputs fall through to the cached image. Set PRAXIS_NO_AUTOBUILD=1
+# to skip entirely.
 autobuild_image() {
-    local cf="$1"
     [ -n "${PRAXIS_NO_AUTOBUILD:-}" ] && return
     command -v docker &>/dev/null || return
-    local stamp="$SCRIPT_DIR/.docker-build.$(basename "$cf").stamp"
-    local inputs=("${BUILD_INPUTS[@]/#/$SCRIPT_DIR/}" "$cf")
+    local stamp="$SCRIPT_DIR/$BUILD_STAMP"
     local hash
-    hash=$(cat "${inputs[@]}" 2>/dev/null | sha256sum | cut -d' ' -f1)
+    hash=$(cat "${BUILD_INPUTS[@]/#/$SCRIPT_DIR/}" 2>/dev/null | sha256sum | cut -d' ' -f1)
     if [ "$hash" != "$(cat "$stamp" 2>/dev/null)" ]; then
         echo "[DOCKER] Build inputs changed since last build - rebuilding image..."
-        if docker compose -f "$cf" build; then
+        if compose build; then
             echo "$hash" > "$stamp"
         else
             echo "[DOCKER] Image build failed; continuing with the existing image." >&2
@@ -274,11 +290,11 @@ allocate_ports() {
 # Otherwise `up` leaves a running Traefik alone, so it keeps outliving runs.
 # A failure is reported, never fatal: training does not depend on the proxy.
 start_public_proxy() {
-    local cf="$1" host
-    host=$(docker compose -f "$cf" config --environment 2>/dev/null | sed -n 's/^PRAXIS_HOST=//p')
+    local host
+    host=$(compose config --environment 2>/dev/null | sed -n 's/^PRAXIS_HOST=//p')
     [ -n "$host" ] || return 0
     echo "[DOCKER] PRAXIS_HOST is set - serving https://$host through Traefik..."
-    docker compose -f "$cf" --profile public up -d traefik ||
+    compose --profile public up -d traefik ||
         echo "[DOCKER] Warning: Traefik did not start; this run is not served at https://$host." >&2
 }
 
@@ -293,21 +309,18 @@ start_public_proxy() {
 #     impossible; say so instead of silently succeeding.
 cmd_stop() {
     echo "[STOP] Stopping Praxis..."
-    local cf
-    cf=$(compose_file)
     if ! command -v docker &>/dev/null; then
         echo "[STOP] No docker here - run './launch stop' on the host." >&2
         return 1
     fi
-    [ -f "$cf" ] || { echo "[STOP] No compose file at $cf." >&2; return 1; }
 
     # A running Traefik (compose.yml's public profile) is the front door, not
     # part of a run: it stays up, so the dashboard's address works again as
     # soon as the next run starts. Its container is excluded from the stop,
     # and `down` is skipped, since the network it sits on must stay.
     local ids proxy
-    proxy=$(docker compose -f "$cf" --profile public ps -q traefik 2>/dev/null)
-    ids=$(docker compose -f "$cf" ps -aq 2>/dev/null | grep -vxF "$proxy")
+    proxy=$(compose --profile public ps -q traefik 2>/dev/null)
+    ids=$(compose ps -aq 2>/dev/null | grep -vxF "$proxy")
     if [ -n "$ids" ]; then
         # SIGTERM first: the trainer installs a handler that flushes state.
         echo "[STOP] Signalling $(echo "$ids" | wc -l) container(s); up to ${STOP_GRACE_SECONDS}s to exit..."
@@ -317,7 +330,7 @@ cmd_stop() {
     if [ -n "$proxy" ]; then
         echo "[STOP] Traefik left up; 'docker compose --profile public down' stops it."
     else
-        docker compose -f "$cf" down --remove-orphans
+        compose down --remove-orphans
     fi
     echo "[STOP] Done."
 }
@@ -331,14 +344,8 @@ cmd_compose() {
         return $?
     fi
     echo "[DOCKER] Starting Praxis in Docker Compose environment..."
-    local cf
-    cf=$(compose_file)
-    case "$cf" in
-        *"$COMPOSE_FILE_ARM") echo "[DOCKER] Detected ARM64 architecture - using CPU-only configuration" ;;
-        *)                    echo "[DOCKER] Detected x86_64 architecture - using GPU configuration" ;;
-    esac
-
-    autobuild_image "$cf"
+    select_runtime
+    autobuild_image
     parse_compose_args "$@"
 
     # compose.yml reads these as the container's memory limits (0 / -1 = none).
@@ -368,11 +375,11 @@ cmd_compose() {
         echo "[DOCKER] Test run - not publishing any host ports."
     else
         allocate_ports
-        start_public_proxy "$cf"
+        start_public_proxy
     fi
 
     local rc=0
-    docker compose -f "$cf" run --rm --remove-orphans $service_ports $aliases $EXTRA_VOLUMES agent ./launch "${RESOLVED_ARGS[@]}" || rc=$?
+    compose run --rm --remove-orphans $service_ports $aliases $EXTRA_VOLUMES agent ./launch "${RESOLVED_ARGS[@]}" || rc=$?
     [ "$rc" -eq 0 ] || report_stale_cdi_spec
     return "$rc"
 }
