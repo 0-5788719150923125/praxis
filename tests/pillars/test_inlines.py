@@ -62,6 +62,7 @@ def test_the_delta_is_claimed_only_where_a_field_builds_one(monkeypatch):
     monkeypatch.setattr(framing, "newest_experiment", lambda: "run")
     for classifier, expected in (
         ("harmonic", "builds no delta"),
+        ("harmonic_conditional", "builds this delta"),
         ("prismatic", "builds this delta"),
         ("forward", ""),
         ("prismatic10", ""),

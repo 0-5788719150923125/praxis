@@ -133,6 +133,12 @@ FAST_EPS: float = 1e-6
 # snapshots want a representative, not one draw. The fast-weight overlay no longer
 # needs this - its delta-rule state is already a stable, surprise-filtered read.
 COEFF_EMA: float = 0.9
+# Contexts kept for the bias/variance read. Each training forward stores
+# CONTEXT_SAMPLES coefficient deltas, taken at evenly spaced positions of the
+# window, and the oldest fall off. Variance is the spread of contexts around
+# their own mean, which one averaged coefficient set cannot show.
+CONTEXT_BANK: int = 32
+CONTEXT_SAMPLES: int = 4
 # Step 3 (deferred): a per-depth learned spectral temperature - |a_k|^(1/T(depth))
 # via an nn.Embedding(depth, 1) delta - would let each decoder pass sharpen or
 # release the harmonics. Per-depth Serpent activations likely already cover much
@@ -322,8 +328,9 @@ class HarmonicField(nn.Module):
         # input-conditional variance, and unwritten headroom.
         "harmonic_capacity_bias": {
             "description": (
-                "Share of field energy doing bias work - the static, "
-                "population-average spectrum every input sees."
+                "Share of field energy doing bias work - the field every context "
+                "shares: the static spectrum, plus any offset a delta applies to "
+                "all inputs alike."
             ),
             "chart": {
                 "title": "Capacity Allocation",
@@ -337,8 +344,8 @@ class HarmonicField(nn.Module):
         },
         "harmonic_capacity_variance": {
             "description": (
-                "Share of field energy doing variance work - the input-conditional "
-                "delta written from each position's prefix."
+                "Share of field energy doing variance work - the spread of the "
+                "input-conditional field across recent contexts, around their mean."
             ),
             "chart": {
                 "title": "Capacity Allocation",
@@ -367,16 +374,34 @@ class HarmonicField(nn.Module):
         },
         "harmonic_delta_norm": {
             "description": (
-                "rms(delta) / rms(static): how much input-conditional variance "
-                "rides on the standing wave. 0 = pure bias, as in a field that "
-                "builds no delta."
+                "rms(spread) / rms(bias): how far the field moves from one context "
+                "to the next, against the field they share. 0 = pure bias, as in "
+                "a field that builds no delta."
             ),
             "chart": {
                 "title": "Delta Norm",
-                "y_label": "rms(delta) / rms(static)",
+                "y_label": "rms / rms(bias)",
                 "y_scale": "linear",
                 "group": "harmonic_classifier",
                 "order": 51,
+                "series_group": "harmonic_delta",
+                "series_label": "spread across contexts (variance)",
+            },
+        },
+        "harmonic_delta_offset": {
+            "description": (
+                "rms(bias - static) / rms(bias): how much of the delta is one "
+                "offset applied to every input. That part is bias, and a delta "
+                "that is all offset and no spread has learned no variance."
+            ),
+            "chart": {
+                "title": "Delta Norm",
+                "y_label": "rms / rms(bias)",
+                "y_scale": "linear",
+                "group": "harmonic_classifier",
+                "order": 52,
+                "series_group": "harmonic_delta",
+                "series_label": "constant offset (bias)",
             },
         },
         "harmonic_variance_share": {
@@ -486,16 +511,16 @@ class HarmonicField(nn.Module):
             },
         },
         # The bias/variance strands. Each feature is a particle leaving the flat
-        # bias axis on top (static energy, one line - a static field has no
-        # second dimension) and falling to a ring whose radius is its
-        # input-conditional energy, at its field phase. With amp_modulation !=
-        # "input" that radius is ~0 and the spiral stays shut: the opening is
-        # the trained result.
+        # bias axis on top (the energy every context shares, one line - a
+        # static field has no second dimension) and falling to a ring whose
+        # radius is its spread across contexts, at its field phase. A field
+        # with no conditional path keeps that radius at 0 and the spiral shut:
+        # the opening is the trained result.
         "harmonic_strands": {
             "description": (
                 "Features falling from the flat bias axis to a ring whose radius is "
-                "their input-conditional energy. Blue and shut = pure bias; red and "
-                "open = learned variance."
+                "their spread across recent contexts. Blue and shut = pure bias; red "
+                "and open = learned variance."
             ),
             "snapshot": {
                 "title": "Bias/Variance Strands",
@@ -629,6 +654,14 @@ class HarmonicField(nn.Module):
                 nn.init.zeros_(self.amp_input.weight)
                 self.register_buffer(
                     "_last_input_coeffs", coeffs.clone(), persistent=False
+                )
+                # Recent contexts' coefficient deltas, newest first: what the
+                # bias/variance read is taken over (see _bias_variance). The
+                # static base is added at read time, so it is never stale.
+                self.register_buffer(
+                    "_context_deltas",
+                    torch.zeros(CONTEXT_BANK, self.amp_K),
+                    persistent=False,
                 )
 
         # Fast weights: slow ``amplitudes`` is the foundation, this is the
@@ -1071,16 +1104,26 @@ class HarmonicField(nn.Module):
             new_state["prefix_sum"] = cum[:, -1].detach()
             new_state["prefix_count"] = float(counts[-1])
         p = (cum / counts.view(1, -1, 1)).to(self.amp_basis.dtype)  # [B, T, D]
+        delta = self.amp_input(p)  # [B, T, K]
         if self.amp_modulation == "pure":
-            coeffs = self.amp_input(p)  # [B, T, K] - no static base
+            coeffs = delta  # no static base
         else:
-            coeffs = self.amp_coeffs + self.amp_input(p)  # [B, T, K]
+            coeffs = self.amp_coeffs + delta
         # Representative coefficient set for the snapshots: the batch mean of
         # the last position's, the one conditioned on the most context.
         rep = coeffs[:, -1].detach().mean(0)
         self._last_input_coeffs = (
             COEFF_EMA * self._last_input_coeffs + (1.0 - COEFF_EMA) * rep
         )
+        if self.training:
+            # Distinct contexts for the bias/variance read: evenly spaced
+            # positions, cycling over the batch's rows.
+            rows = torch.arange(CONTEXT_SAMPLES, device=device) % batch
+            cols = torch.linspace(0, seq_len - 1, CONTEXT_SAMPLES, device=device).long()
+            fresh = delta[rows, cols].detach().to(self._context_deltas.dtype)
+            self._context_deltas = torch.cat(
+                [fresh, self._context_deltas[:-CONTEXT_SAMPLES]]
+            )
         e_t, e_d = self._env_factors(coeffs)  # [B, T, F_t], [B, T, F_d]
         cos_a, sin_a = self._phase_table(seq_len, device, offset)  # [T, F_t]
         amps = self.amplitudes.float()
@@ -1186,12 +1229,12 @@ class HarmonicField(nn.Module):
 
         Alias-free for Tp >= 2*F_t+1 (the field is band-limited to F_t temporal
         frequencies), and far cheaper than the full-T irfft. Shared by every
-        snapshot view below. ``coeffs`` overrides the envelope coefficients (the
-        input-conditional set, for the strands snapshot); default = the static
-        base envelope. ``grid_delta`` adds the fast-weight overlay on the grid.
+        snapshot view below. ``coeffs`` overrides the envelope coefficients
+        (default = the static base envelope); rows ``[N, K]`` give one field
+        per row, ``[N, Tp, D]``. ``grid_delta`` adds the fast-weight overlay on
+        the grid.
         """
         rfft_D = self.D // 2 + 1
-        spec = torch.zeros(Tp, rfft_D, dtype=torch.complex64)
         amps = self.amplitudes.detach().cpu()
         if coeffs is not None:
             env = self._env_from_coeffs(coeffs.to(self.amp_basis.device))
@@ -1208,51 +1251,66 @@ class HarmonicField(nn.Module):
         )
         # Positive f_t only: each cell is one plane wave, the forward's field.
         # Its negative-f_t mirror would make the field even in d.
-        spec[1 : self.F_t + 1, 1 : self.F_d + 1] = scaled
+        spec = torch.zeros(*scaled.shape[:-2], Tp, rfft_D, dtype=torch.complex64)
+        spec[..., 1 : self.F_t + 1, 1 : self.F_d + 1] = scaled
         field = torch.fft.irfft2(spec, s=(Tp, self.D), norm="ortho")
         # ortho irfft2 is 1/sqrt(Tp*D) times the Hermitian sum the forward
         # evaluates; rescale so snapshots show the field at its trained size.
         field = field * (self.field_scale * math.sqrt(Tp * self.D))
-        return field - field.mean(dim=0, keepdim=True)
+        return field - field.mean(dim=-2, keepdim=True)
+
+    def _bias_variance(self, Tp: int) -> tuple:
+        """The sampled field split into what every context shares and what
+        moves with the context: ``bias`` is a field ``[Tp, D]``, ``variance``
+        a per-feature energy ``[D]``.
+
+        A conditional field ("input", "pure") is read over the stored
+        contexts: their mean is the bias and their spread around it the
+        variance, so a delta that learned one offset for every input counts as
+        bias. A fast-weight overlay is per-token state with a single stored
+        readout, and its energy is added to the variance."""
+        conditional = self.amp_modulation in ("input", "pure")
+        if conditional:
+            contexts = self._context_deltas
+            if self.amp_modulation == "input":
+                contexts = contexts + self.amp_coeffs.detach()
+            fields = self._sample_field(Tp, coeffs=contexts)  # [N, Tp, D]
+            bias = fields.mean(dim=0)
+            variance = (fields - bias).pow(2).sum(dim=1).mean(dim=0)
+        else:
+            bias = self._sample_field(Tp)
+            variance = bias.new_zeros(self.D)
+        if self.fast_weights:
+            base = self._last_input_coeffs if conditional else None
+            overlay = self._sample_field(
+                Tp, coeffs=base, grid_delta=self._fast_repr
+            ) - self._sample_field(Tp, coeffs=base)
+            variance = variance + overlay.pow(2).sum(dim=0)
+        return bias, variance
 
     def field_strands(self, n_points: int = 240) -> dict:
         """Per-feature bias/variance decomposition for the cylinder-morph card.
 
-        Each feature is a particle with two embeddings: a phase angle from the
-        static field (the bias ring) and a pair of energies - ``bias`` (static
-        field) and ``var`` (the input-conditional delta) - the orthogonal axes.
-        ``separated`` is the fraction of total energy that is input-conditional;
-        it is ~0 until an ``amp_modulation="input"`` field has trained, so the
-        plane stays collapsed until the variance axis is actually learned.
+        Each feature is a particle with a phase angle from the bias field and a
+        pair of energies: ``bias`` (the field every context shares) and ``var``
+        (the spread of contexts around it), split by :meth:`_bias_variance`.
+        ``separated`` is the variance fraction of their total; it is 0 at init,
+        so the plane stays collapsed until the variance axis is learned.
         """
         with torch.no_grad():
             Tp = max(int(n_points), 2 * self.F_t + 1)
-            grid_delta = self._fast_repr if self.fast_weights else None
-            static = self._sample_field(Tp)  # [Tp, D] static (bias)
-            cond_coeffs = getattr(self, "_last_input_coeffs", None)
-            if self.amp_modulation == "pure":
-                # No static spectrum reaches the output: the sampled field (plus
-                # the fast overlay) IS the conditional delta, so all variance.
-                cond = self._sample_field(Tp, grid_delta=grid_delta)
-                static = torch.zeros_like(static)
-            elif self.amp_modulation == "input" and cond_coeffs is not None:
-                cond = self._sample_field(Tp, coeffs=cond_coeffs, grid_delta=grid_delta)
-            elif grid_delta is not None:
-                cond = self._sample_field(Tp, grid_delta=grid_delta)  # fast = variance
-            else:
-                cond = static  # no conditional field -> variance axis is zero
-            delta = cond - static
-
-            bias_e = (static * static).sum(dim=0)  # [D]
-            var_e = (delta * delta).sum(dim=0)  # [D]
-            # Energy reference: peak bias, or peak variance for a bias-free
-            # ("pure") field so its hairs still span the unit geometry.
+            bias, var_e = self._bias_variance(Tp)
+            bias_e = (bias * bias).sum(dim=0)  # [D]
+            # Energy reference: peak bias, or peak variance for a field with
+            # no bias so its hairs still span the unit geometry.
             ref = bias_e.max()
+            ang_src = bias
             if ref < 1e-12:
                 ref = var_e.max()
+                if self.amp_modulation in ("input", "pure"):
+                    ang_src = self._sample_field(Tp, coeffs=self._last_input_coeffs)
             ref = ref.clamp_min(1e-12)
             # Fundamental temporal Fourier component per feature -> phase angle.
-            ang_src = cond if self.amp_modulation == "pure" else static
             fund = torch.fft.rfft(ang_src, dim=0)[1]  # [D] complex
             angle = torch.atan2(fund.imag, fund.real)  # [D]
 
@@ -1304,30 +1362,19 @@ class HarmonicField(nn.Module):
     def capacity_split(self) -> dict:
         """Three-way spectral capacity allocation, summing to 1.
 
-        bias = static-spectrum energy, variance = input-conditional delta
-        energy (the same per-feature decomposition the strands card reads),
-        dormant = headroom. The ceiling is a saturated spectrum: if every
-        feature carried the peak feature's energy the field would be full, so
-        the gap between that ceiling and the energy actually present is
-        capacity still unwritten. A concentrated field (few features doing the
-        work) reads as large dormant - the empirical "we have room left".
+        bias = energy of the field every context shares, variance = energy of
+        the contexts' spread around it (the per-feature split the strands card
+        reads, :meth:`_bias_variance`), dormant = headroom. The ceiling is a
+        saturated spectrum: if every feature carried the peak feature's energy
+        the field would be full, so the gap between that ceiling and the energy
+        actually present is capacity still unwritten. A concentrated field (few
+        features doing the work) reads as large dormant - the empirical "we
+        have room left".
         """
         with torch.no_grad():
             Tp = max(240, 2 * self.F_t + 1)
-            grid_delta = self._fast_repr if self.fast_weights else None
-            static = self._sample_field(Tp)  # [Tp, D]
-            cond_coeffs = getattr(self, "_last_input_coeffs", None)
-            if self.amp_modulation == "pure":
-                cond = self._sample_field(Tp, grid_delta=grid_delta)
-                static = torch.zeros_like(static)
-            elif self.amp_modulation == "input" and cond_coeffs is not None:
-                cond = self._sample_field(Tp, coeffs=cond_coeffs, grid_delta=grid_delta)
-            elif grid_delta is not None:
-                cond = self._sample_field(Tp, grid_delta=grid_delta)  # fast = variance
-            else:
-                cond = static  # no conditional field -> variance is zero
-            bias_e = (static * static).sum(dim=0)  # [D]
-            var_e = ((cond - static) ** 2).sum(dim=0)  # [D]
+            bias_field, var_e = self._bias_variance(Tp)
+            bias_e = (bias_field * bias_field).sum(dim=0)  # [D]
 
             peak = torch.maximum(bias_e.max(), var_e.max()).clamp_min(1e-12)
             ceiling = peak * self.D  # every feature at peak = saturated
@@ -1346,11 +1393,17 @@ class HarmonicField(nn.Module):
                 "harmonic_capacity_dormant": float((dormant / total).item()),
                 "harmonic_variance_share": float((var / written).item()),
             }
-            # rms(delta) / rms(static), in the field domain: how much variance
-            # the model adds on top of the standing wave. Undefined for "pure",
-            # which has no static field to measure against.
+            # Both relative to the bias field's rms. Undefined while the field
+            # has no bias (a "pure" field before its delta settles on a mean).
             if bias > 0:
                 out["harmonic_delta_norm"] = float(torch.sqrt(var / bias).item())
+                if self.amp_modulation == "input":
+                    # How far the delta's mean has carried the shared field
+                    # from the static spectrum: a constant offset, so bias.
+                    offset = (bias_field - self._sample_field(Tp)).pow(2).sum()
+                    out["harmonic_delta_offset"] = float(
+                        torch.sqrt(offset / bias).item()
+                    )
             return out
 
     def spiral(self, n_points: int = 720) -> dict:

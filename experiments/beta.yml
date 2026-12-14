@@ -22,12 +22,16 @@
 #     collection only), optimizer (Muon) and device (CPU). Design, predictions
 #     and cards to read: section 9 of next/switching_equilibria.md.
 #
-#     Since 2026-12-12 the head is the harmonic field (classifier_type
-#     harmonic): a standing 2D wave over (position, feature) that multiplies the
-#     features before a linear scorer, so beta also tests the paper's
-#     interference claims on a field the model must use. Its amplitude grid
+#     Since 2026-12-14 the head is the harmonic field with an input-conditional
+#     envelope (classifier_type harmonic_conditional): a standing 2D wave over
+#     (position, feature) that multiplies the features before a linear scorer,
+#     whose envelope each position's causal prefix can move. The static spectrum
+#     is the bias every input shares and the per-context movement is the
+#     variance, so beta tests the paper's decoupling claim on a field that can
+#     carry both; from 12-12 to 12-14 the head was the static field alone
+#     (harmonic), whose variance is zero by construction. The amplitude grid
 #     stays off Muon and out of weight decay (praxis/optimization). Read the
-#     Harmonic Classifier cards and the spectrum snapshot.
+#     Bias/Variance Strands, Delta Norm and Capacity Allocation cards.
 
 # ==============================================================================
 # SET BY THIS EXPERIMENT
@@ -299,13 +303,18 @@ norm_type: layer_norm
 # the bias and variance axes. Multi-token prediction modules are a separate
 # registry, ``mtp``; continuous-output modules live in ``generators``.
 #
-# Options: 17 of them, described in docs/classifiers.md
+# Options: 18 of them, described in docs/classifiers.md
 # Default: forward
 #
-# harmonic: Learnable linear scorer with a 2D harmonic field modulating
-#     features.
+# harmonic_conditional: The harmonic field with an input-conditional envelope
+#     and its own linear readout: one head that carries both axes. The static
+#     spectrum is the part every input shares; a zero-init projection of each
+#     position's causal prefix moves the envelope per context, so the head
+#     equals ``harmonic`` with a learned envelope at initialization and its
+#     variance is whatever training adds. Read it on the Bias/Variance Strands
+#     and Delta Norm cards.
 
-classifier_type: harmonic
+classifier_type: harmonic_conditional
 
 # The actual batch size to use, including accumulation steps.
 #

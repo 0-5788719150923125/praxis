@@ -246,6 +246,18 @@ registry.declare(
         "forward": LinearClassifier,
         "tied": TiedClassifier,
         "harmonic": HarmonicClassifier,
+        "harmonic_conditional": Entry(
+            partial(HarmonicClassifier, amp_modulation="input"),
+            (
+                "The harmonic field with an input-conditional envelope and its own "
+                "linear readout: one head that carries both axes. The static "
+                "spectrum is the part every input shares; a zero-init projection "
+                "of each position's causal prefix moves the envelope per context, "
+                "so the head equals ``harmonic`` with a learned envelope at "
+                "initialization and its variance is whatever training adds. Read "
+                "it on the Bias/Variance Strands and Delta Norm cards."
+            ),
+        ),
         "crystal": CrystalClassifier,
         "crystal_harmonic": Entry(
             partial(SequentialClassifier, stages=_harmonic_crystal("off")),
@@ -284,7 +296,7 @@ registry.declare(
                 "own linear readout, the mirror of the bias arm. Every arm carries "
                 "fast weights, a bounded test-time overlay on its spectrum. Variance "
                 "can arrive in bins the bias arms never occupy; the third arm's strand "
-                "card starts empty and grows pure red."
+                "card starts empty and opens as its contexts diverge."
             ),
         ),
         "prismatic3_repel": Entry(

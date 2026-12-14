@@ -27,7 +27,8 @@ EMPTY = "-"
 
 
 def fetch_json(host: str, path: str, params: dict = None) -> dict:
-    url = f"http://{host}{path}"
+    base = host if "://" in host else f"http://{host}"
+    url = f"{base.rstrip('/')}{path}"
     if params:
         url += "?" + urllib.parse.urlencode(params)
     with urllib.request.urlopen(url, timeout=15) as r:
@@ -208,7 +209,7 @@ def main():
     p.add_argument(
         "--host",
         default=DEFAULT_HOST,
-        help=f"server host:port (default: {DEFAULT_HOST})",
+        help=f"server host:port or full URL (default: {DEFAULT_HOST})",
     )
     p.add_argument("--run", help="run hash (default: current)")
     p.add_argument("--dynamics", action="store_true", help="also fetch /api/dynamics")

@@ -166,8 +166,8 @@ def test_smoothness_is_the_fields_first_difference_ratio():
 
 
 def test_delta_norm_is_zero_without_a_delta_and_positive_with_one():
-    """harmonic_delta_norm = rms(delta field) / rms(static field): exactly 0 for
-    a static field, positive once the input-conditional envelope moves."""
+    """harmonic_delta_norm = rms(spread across contexts) / rms(shared field):
+    exactly 0 for a static field, positive once contexts read differently."""
     static = HarmonicField(hidden_dim=16, max_positions=64)
     assert static.capacity_split()["harmonic_delta_norm"] == 0.0
 
@@ -247,7 +247,7 @@ def test_pure_is_identity_at_init():
     assert d["separated"] == 0.0
 
 
-def test_pure_field_is_input_conditional_and_reads_as_variance():
+def test_pure_field_is_input_conditional_and_splits_by_context():
     f = _field("pure", live_input=True)
     param_names = {n for n, _ in f.named_parameters()}
     assert "amp_gain" in param_names and "amp_input.weight" in param_names
@@ -255,11 +255,13 @@ def test_pure_field_is_input_conditional_and_reads_as_variance():
     x = torch.randn(2, 8, 16)
     with torch.no_grad():
         assert not torch.allclose(f(x), x)  # field is live once the projection is
-    # Strands read as pure variance: zero bias, all energy conditional.
+    # No static spectrum, so the split is over contexts alone: what they share
+    # reads as bias, how they differ as variance.
+    for _ in range(8):  # fill the context bank
+        f(torch.randn(2, 8, 16))
     d = f.field_strands()
-    assert max(d["bias_energy"]) == 0.0
     assert max(d["var_energy"]) > 0.0
-    assert d["separated"] == 1.0
+    assert 0.0 < d["separated"] < 1.0
 
 
 @pytest.mark.parametrize("mode, gain", [("input", "amplitudes"), ("pure", "amp_gain")])
@@ -590,7 +592,9 @@ def test_cached_decode_positions_past_one_period():
 # ── Cached decode through a real model and PraxisCache ──────────────────────
 
 
-@pytest.mark.parametrize("classifier_type", ["crystal_harmonic", "prismatic6"])
+@pytest.mark.parametrize(
+    "classifier_type", ["crystal_harmonic", "harmonic_conditional", "prismatic6"]
+)
 def test_harmonic_classifier_cached_logits_match(classifier_type):
     """The harmonic field is anchored to absolute position and (prismatic6's
     stem) carries a causal prefix mean and a fast-weight bank across tokens.
@@ -645,7 +649,7 @@ def test_variance_share_excludes_dormant_headroom():
     f = _field("input", max_positions=256, fast=True, live_input=True)
     with torch.no_grad():
         f.fast_u.weight.normal_(std=0.5)
-    f(torch.randn(2, 80, 16))  # populate _last_input_coeffs and _fast_repr
+    f(torch.randn(2, 80, 16))  # populate the context bank and _fast_repr
     c = f.capacity_split()
 
     share = c["harmonic_variance_share"]
@@ -662,3 +666,76 @@ def test_variance_share_is_zero_for_a_static_field():
     """No conditional path -> the field is pure bias, and the share says so."""
     f = _field("static", max_positions=128)
     assert f.capacity_split()["harmonic_variance_share"] == pytest.approx(0.0)
+
+
+# ── Bias and variance over contexts ─────────────────────────────────────────
+
+
+def _contexts(f, deltas):
+    """Overwrite the context bank with coefficient deltas cycled to fill it."""
+    n = f._context_deltas.shape[0]
+    f._context_deltas = deltas.repeat(n // deltas.shape[0], 1)
+
+
+def test_an_offset_shared_by_every_context_is_bias():
+    """A delta that moves every input the same way has learned no variance,
+    however far it moved the field."""
+    f = _field("input")
+    shift = torch.zeros_like(f.amp_coeffs)
+    shift[1] = 0.8
+    _contexts(f, shift.unsqueeze(0))
+    c = f.capacity_split()
+    assert c["harmonic_variance_share"] == pytest.approx(0.0, abs=1e-9)
+    assert c["harmonic_delta_norm"] == pytest.approx(0.0, abs=1e-6)
+    assert c["harmonic_delta_offset"] > 0.05
+    assert f.field_strands()["separated"] == pytest.approx(0.0, abs=1e-9)
+
+
+def test_contexts_that_differ_are_variance_even_when_they_average_out():
+    """Two contexts pushed in opposite directions average back to the static
+    coefficients, which a read of the mean set alone would call pure bias."""
+    f = _field("input")
+    up = torch.zeros_like(f.amp_coeffs)
+    up[1] = 0.8
+    _contexts(f, torch.stack([up, -up]))
+    assert torch.allclose(f._context_deltas.mean(0), torch.zeros_like(up))
+    c = f.capacity_split()
+    assert c["harmonic_variance_share"] > 0.01
+    assert c["harmonic_delta_norm"] > 0.1
+    assert f.field_strands()["separated"] == pytest.approx(
+        c["harmonic_variance_share"], rel=1e-4
+    )
+
+
+def test_input_field_reads_pure_bias_at_init():
+    """The projection is zero-init, so every context reads the static field."""
+    f = _field("input")
+    for _ in range(8):
+        f(torch.randn(2, 16, 16))
+    c = f.capacity_split()
+    assert c["harmonic_variance_share"] == pytest.approx(0.0, abs=1e-9)
+    assert c["harmonic_delta_offset"] == pytest.approx(0.0, abs=1e-6)
+
+
+def test_context_bank_fills_in_training_only():
+    f = _field("input", live_input=True)
+    before = f._context_deltas.clone()
+    f.eval()
+    f(torch.randn(2, 16, 16))
+    assert torch.equal(f._context_deltas, before)  # decode leaves it alone
+    f.train()
+    f(torch.randn(2, 16, 16))
+    assert not torch.equal(f._context_deltas, before)
+    # Newest first, and the rows it stored are distinct contexts.
+    assert f._context_deltas.shape == before.shape
+    assert not torch.allclose(f._context_deltas[0], f._context_deltas[3])
+
+
+def test_sampled_fields_batch_over_coefficient_rows():
+    f = _field("input", live_input=True)
+    f(torch.randn(2, 16, 16))
+    rows = f._context_deltas[:3] + f.amp_coeffs.detach()
+    batched = f._sample_field(64, coeffs=rows)
+    assert batched.shape == (3, 64, 16)
+    for i in range(3):
+        torch.testing.assert_close(batched[i], f._sample_field(64, coeffs=rows[i]))

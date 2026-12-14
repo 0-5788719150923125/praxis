@@ -740,7 +740,7 @@ embeddings: positional
 # the bias and variance axes. Multi-token prediction modules are a separate
 # registry, ``mtp``; continuous-output modules live in ``generators``.
 #
-# Options: 17 of them, described in docs/classifiers.md
+# Options: 18 of them, described in docs/classifiers.md
 
 # classifier_type: forward
 

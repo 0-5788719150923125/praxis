@@ -292,7 +292,7 @@ def _augment(config: Dict) -> Dict:
     head = str(config.get("classifier_type") or "forward")
     derived["head_family"] = (
         "harmonic"
-        if head == "harmonic" or head.startswith("crystal")
+        if head.startswith(("harmonic", "crystal"))
         else "prismatic" if head.startswith("prismatic") else "linear"
     )
 
@@ -328,8 +328,8 @@ def _augment(config: Dict) -> Dict:
         or traits["harmonic_bottleneck"]
     )
     derived["uses_harmonic_latent"] = (
-        classifier in ("harmonic", "crystal", "crystal_harmonic")
-        or classifier.startswith("prismatic")
+        classifier.startswith(("harmonic", "prismatic"))
+        or classifier in ("crystal", "crystal_harmonic")
         or encoder.startswith("calm")
         or traits["harmonic_bottleneck"]
     )

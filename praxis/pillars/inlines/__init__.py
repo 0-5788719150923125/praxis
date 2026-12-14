@@ -161,6 +161,7 @@ def _license_epoch() -> Optional[str]:
 # Display names for ``classifiers`` keys whose prose noun isn't just the key.
 _CLASSIFIER_DISPLAY = {
     "prismatic3": "three-arm prismatic",
+    "harmonic_conditional": "harmonic",
     "crystal_harmonic": "harmonic-crystal",
     "crystal_harmonic_static": "harmonic-crystal",
 }
