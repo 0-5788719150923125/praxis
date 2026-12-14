@@ -16,17 +16,19 @@ boundary of a claim made above.
 \begin{itemize}[noitemsep] \item \textbf{Decoupling}
 (Section~\ref{sec:manifold}). Grounded in a running implementation and its
 diagnostics (concentration, smoothness, delta norm, the spectrum heatmap);
-``orthogonal axes'' is an interpretation of those diagnostics, not a theorem.
-\item \textbf{Scaling} (Section~\ref{sec:scaling}). Figure~\ref{fig:scaling}
-draws an asserted relationship; no curve in it is measured. The counting
-argument holds for any distributed code, so it does not by itself separate a
-harmonic model from a consensus one; that separation is the unmeasured part, and
-the next step is to measure the slope on tasks of varying combinatorial
-structure and report where harmonic representations fail to buy it. \item
-\textbf{Tractability} (Section~\ref{sec:tractability}). Established where it
-restates representation-cost separations, conjectural where it extends them to
-learned solvers. It makes no claim about worst-case complexity classes, which
-abstract the observer away by design. \item \textbf{Observing the model}
+``orthogonal axes'' is an interpretation of those diagnostics, not a theorem. No
+matched pair of runs, with and without the field, has been compared, and the
+resampling test of Section~\ref{sec:manifold} has not been run. \item
+\textbf{Scaling} (Section~\ref{sec:scaling}). Figure~\ref{fig:scaling} draws an
+asserted relationship; no curve in it is measured. The counting argument holds
+for any distributed code, so it does not by itself separate a harmonic model
+from a consensus one; that separation is the unmeasured part, and the next step
+is to measure the slope on tasks of varying combinatorial structure and report
+where harmonic representations fail to buy it. \item \textbf{Tractability}
+(Section~\ref{sec:tractability}). Established where it restates
+representation-cost separations, conjectural where it extends them to learned
+solvers. It makes no claim about worst-case complexity classes, which abstract
+the observer away by design. \item \textbf{Observing the model}
 (Section~\ref{sec:constructor}). The quantum form is an analogy we do not cash.
 Only the weak form is a claim: that impure measurement perturbs a non-local
 harmonic field measurably more than an independent-feature one, read as a diff

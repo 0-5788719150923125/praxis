@@ -32,20 +32,30 @@ requires:
 
 \subsection{Which variance, and where it is spent}
 
-One disambiguation, because two quantities share the name and the argument
-above only works for one of them. The classical bias-variance decomposition
-measures variance across \emph{resamples of the training set}: hold the input
-fixed, retrain, and ask how much the prediction moves. That is a property of
-the training procedure, and an architecture has no direct coordinate on it.
-The quantity this section has been decomposing is different - it is the
-variation of the learned function across the \emph{input} distribution, the
-part of the field that moves when the context moves. Decomposing a function
-into a constant term plus input-conditional terms, and attributing variance to
-each, is the functional-ANOVA construction that sensitivity analysis has used
-for decades~\cite{sobol1993}; the static amplitude grid is the constant term
-and $\Delta_\phi(\text{context})$ is the first-order term. Reading the section
-under the other definition inverts it, because there a model that responds more
-to its input has \emph{lower} bias rather than more variance.
+One disambiguation, because two quantities share the name. The classical
+bias-variance decomposition measures variance across \emph{resamples of the
+training set}: hold the input fixed, retrain, and ask how much the prediction
+moves. The quantity this section has been decomposing is the variation of the
+learned function across the \emph{input} distribution, the part of the field
+that moves when the context moves. Decomposing a function into a constant term
+plus input-conditional terms, and attributing variance to each, is the
+functional-ANOVA construction that sensitivity analysis has used for
+decades~\cite{sobol1993}; the static amplitude grid is the constant term and
+$\Delta_\phi(\text{context})$ is the first-order term. The two readings are
+tied, and the tie is why the names are the right ones. A predictor that returns
+the same answer for every input is the classical high-bias, low-variance
+extreme: it is fit to the whole corpus at once, so retraining barely moves it,
+and it is wrong wherever the case departs from the average. That is the static
+grid. Whatever responds to the particular case is where retraining moves the
+prediction, and that is the delta. Statistics has long kept these two terms
+apart: a multilevel model writes each group as a pooled mean plus its own
+deviation, and shrinking the deviation toward the mean can beat both pooling
+everything and pooling nothing~\cite{efron1977stein,gelman2006multilevel}. The
+static field and the delta are the parts of this model that \emph{carry} the
+classical bias and the classical variance, and that has a direct test: retrain
+on resampled data, and the movement should concentrate in the delta while the
+static grid stays nearly still. If the static grid moves as much as the delta
+does, the names are wrong here.
 
 Naming the axis this way also says why the harmonic basis is the natural place
 to hold it. A power spectrum is the transform of an autocovariance, so a

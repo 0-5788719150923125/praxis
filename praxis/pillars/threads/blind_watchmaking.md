@@ -32,26 +32,24 @@ neutral ground. This leans on the Universal Approximation Theorem, and we do not
 contest it. The theorem is a promise of existence: with enough width, a network
 can represent the target. It is silent on what follows - which of those
 representable functions finite training actually reaches, and at what cost. Our
-claim lives in that silence and agrees with the theorem: what a model learns in
-finite training is set by the geometry of its representation more than by its
-size - the shape of the space its weights are allowed to occupy. Approximation
-says the destination exists; geometry says which destinations are reachable, and
-how cheaply. We make that concrete with two components of the Praxis
-framework~\cite{praxis2025}: a harmonic head that writes a learned standing wave
-over its features, and \paperFramingAbstract In both, the classical
-bias-variance tradeoff stops being a single dial. A static, population-average
-rhythm (the spectrum the field phase-locks to) is pure bias; an
-input-conditional modulation of that rhythm is structured variance; and we argue
-the two occupy orthogonal axes of a harmonic latent space, so that they can be
-lowered together rather than traded against each other - an interpretation of
-the diagnostics this architecture exposes, offered as a conjecture with its
-falsifier. This reframing motivates a central conjecture: consensus modeling -
-learning the mean of a corpus - scales linearly in the patterns it must express,
-while harmonic modeling, which composes patterns by interference, scales
-logarithmically, because $K$ frequency components address exponentially many
-configurations. That much is proved in Section~\ref{sec:scaling}; whether
-training actually finds them is not, and remains to be measured. The framework
-exists so that the reader can test it.
+claim lives in that silence: what a model learns in finite training is set by
+the geometry of its representation - the shape of the space its weights are
+allowed to occupy. Approximation says the destination exists; geometry says
+which destinations are reachable, and how cheaply. We make that concrete with
+two components of the Praxis framework~\cite{praxis2025}: a harmonic head that
+writes a learned standing wave over its features, and \paperFramingAbstract In
+both, the classical bias-variance tradeoff stops being a single dial. A static,
+population-average rhythm (the spectrum the field phase-locks to) is pure bias;
+an input-conditional modulation of that rhythm is structured variance; and we
+conjecture that the two occupy orthogonal axes of a harmonic latent space, so
+that they can be lowered together rather than traded against each other. This
+motivates a second conjecture, about cost: covering patterns one mean at a time
+scales linearly in the patterns to be expressed, while composing them by
+interference scales logarithmically, because $K$ frequency components address
+exponentially many configurations. That count is proved in
+Section~\ref{sec:scaling}; whether a fixed harmonic basis lets training reach
+those configurations where a learned basis does not is the open question, and
+remains to be measured. The framework exists so that the reader can test it.
 
 # introduction
 
@@ -62,9 +60,13 @@ laws~\cite{kaplan2020}. The recipe works, and among transformers it reports that
 performance depends strongly on scale and only weakly on the model's shape - its
 depth, its width, its number of heads. What it leaves untested is whether the
 transformer itself sets a ceiling on which patterns gradient descent can find.
-This paper takes up that question and offers a concrete alternative: that the
-\textit{geometry} a model is allowed to represent, not its size, determines the
-patterns accessible to it during finite training.
+That a representation shapes what training reaches is established in general:
+some functions cost exponentially more units at small
+depth~\cite{telgarsky2016}, a Fourier feature map changes which frequencies a
+network learns~\cite{tancik2020}, and networks that grok modular arithmetic do
+it by finding a Fourier solution~\cite{nanda2023grokking}. This paper proposes
+one specific case: that a fixed harmonic \textit{geometry}, alongside size,
+decides which patterns are cheap for a model to reach in finite training.
 
 With geometry as defined (Section~\ref{sec:definitions}), the objects in play
 are \textit{symbols} - discrete geometries the model reuses - and what it learns
@@ -74,11 +76,11 @@ toward the average of its training data has high bias and low variance; a model
 that chases the particulars of each example has low bias and high variance.
 Classically these trade off along a single line: you choose a point on it. Our
 first contribution is to argue that in a \textit{continuous, harmonic} latent
-space the line can open into a plane. Read over the input distribution rather
-than over resamples of the training set (Section~\ref{sec:manifold} draws the
-distinction), bias and variance are carried by different parameters, and a model
-may be able to move in one without paying in the other. That last step is the
-claim under test.
+space the line can open into a plane. The static part of the field, the same for
+every input, carries the bias; the input-conditional part carries the variance
+(Section~\ref{sec:manifold} ties both to their classical definitions); and
+because the two are carried by different parameters, a model may be able to move
+in one without paying in the other. That last step is the claim under test.
 
 We ground this in mechanisms that already run in Praxis, each with a diagnostic
 that reads it. The harmonic head (Section~\ref{sec:manifold}) builds a
@@ -88,16 +90,17 @@ grid produces the same field for every input: it is the corpus-average rhythm,
 maximum bias, a flat-by-construction prior. Making those amplitudes depend on
 the input adds \textit{structured} variance - deviation that still respects the
 learned harmonic constraints. \paperFramingIntro{} From these two we draw a
-scaling conjecture (Section~\ref{sec:scaling}): covering $N$ patterns by their
-means costs linearly in $N$; composing them by interference costs $\log N$.
+scaling conjecture (Section~\ref{sec:scaling}): a code with one unit per pattern
+costs linearly in $N$ patterns, a code that composes them by interference costs
+$\log N$, and a fixed harmonic basis moves a model toward the second.
 
 This paper therefore contributes: (1) a reframing of bias and variance as
 orthogonal axes of a harmonic latent space, grounded in a running implementation
-and its measured diagnostics; (2) a conjecture that consensus modeling scales
-linearly while harmonic modeling scales logarithmically, stated honestly as a
-conjecture; (3) the Praxis framework for testing it; and (4) a candid account of
-what is measured, what is conjectured, and what remains philosophy. Through
-Section~\ref{sec:framework} this is a research paper; from
+and its measured diagnostics; (2) a conjecture that a fixed harmonic basis moves
+a model from linear toward logarithmic cost in the patterns it covers, stated
+honestly as a conjecture; (3) the Praxis framework for testing it; and (4) a
+candid account of what is measured, what is conjectured, and what remains
+philosophy. Through Section~\ref{sec:framework} this is a research paper; from
 Section~\ref{sec:constructor} on, the same lens is turned on observers, as
 argument and conjecture, marked as such.
 
@@ -133,18 +136,20 @@ chair.
 
 # conclusion
 
-We began with scale and ended with geometry. The patterns a model can learn are
-set by the shape of the space its weights may occupy, and a harmonic latent
-space reshapes the oldest tradeoff in the field: bias becomes a static,
-population-average spectrum, variance becomes an input-conditional modulation,
-and the paper's structural conjecture is that they live on orthogonal axes and
-can therefore be lowered together. From that decoupling follows a conjecture
-stated plainly - that covering $N$ patterns by their means costs linearly in
-$N$, while composing them by interference costs $\log N$ - and a framework built
-to test it. And from that, in turn, follows the harder claim: that tractability
-is not a fixed property of a problem but a relation between a problem and the
-observer solving it. For the bounded, structured problems real solvers face, the
-same instance can be costly in one representation and nearly free in another,
-and changing the representation is how it moves. Each conjecture names what
-would refute it. What remains is praxis: the answer manifests through direct
-experimentation, and what you choose to attend to determines what we find next.
+We began with scale and ended with geometry. The patterns a model reaches in
+finite training are set by the shape of the space its weights may occupy, and a
+harmonic latent space reshapes the oldest tradeoff in the field: bias is carried
+by a static, population-average spectrum, variance by an input-conditional
+modulation, and the paper's structural conjecture is that they live on
+orthogonal axes and can therefore be lowered together. Beside it stands a
+conjecture about cost - that a code with one unit per pattern grows linearly in
+$N$ patterns, a code that composes them by interference grows as $\log N$, and a
+fixed harmonic basis moves a model toward the second - and a framework built to
+test it. And from that, in turn, follows the harder claim: that tractability is
+a relation between a problem and the observer solving it. For the bounded,
+structured problems real solvers face, the same instance can be costly in one
+representation and nearly free in another, and changing the representation is
+how it moves. The question we opened with stays open; this is the part of it we
+know how to measure. Each conjecture names what would refute it. What remains is
+praxis: the answer manifests through direct experimentation, and what you choose
+to attend to determines what we find next.
