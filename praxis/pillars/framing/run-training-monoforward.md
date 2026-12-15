@@ -1,7 +1,6 @@
 ---
 # Run clause for the trainers bullet: the Mono-Forward trainer.
-section: run-training
-order: 10
+tags: [run-training]
 requires:
   trainer_family: [mono_forward]
 ---

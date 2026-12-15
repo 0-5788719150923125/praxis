@@ -1,8 +1,6 @@
 ---
 # Gated on the prismatic (dual-field) head - the mechanism that realizes the
 # two-stream "attention as a constructor" argument in this codebase.
-section: constructor
-order: 20
 requires:
   classifier_type: [prismatic]
 ---

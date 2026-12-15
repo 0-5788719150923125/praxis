@@ -7,10 +7,6 @@
 # x = 0.3 + 18.4*(i/18)^1.8, and the wave's amplitude is the density
 # envelope; mod() keeps the angle small because pgfmath trig overflows on
 # large ones. Idea: next/information_density.md.
-section: rim
-order: 30
-requires:
-  thread: blind_watchmaking
 ---
 
 The rim reading earns a term of its own. The received picture of causal language

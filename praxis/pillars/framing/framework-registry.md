@@ -1,15 +1,8 @@
 ---
-# Section 6 heading, the opening paragraph, and the list the framework-*
-# bullets render into (section: framework, one \item each). The list is
-# opened and closed here so it cannot render empty.
-section: framework-opening
-order: 10
-requires:
-  thread: blind_watchmaking
+# Section 6: the opening paragraph, and the list that holds the bullets tagged
+# components (one \item each). The list is opened and closed here so it cannot
+# render empty.
 ---
-
-\section{The Praxis Framework}
-\label{sec:framework}
 
 Praxis~\cite{praxis2025} is a registry-based framework in which every component
 - encoder, decoder, attention, optimizer, loss, router, embedding, head, memory
@@ -19,5 +12,5 @@ each of its components shapes the representational geometry in a different way,
 and the framework's purpose is to let those geometries be combined and compared.
 
 \begin{itemize}[noitemsep]
-\paperFramingFramework
+\paperPull{components}
 \end{itemize}

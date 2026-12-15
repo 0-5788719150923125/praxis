@@ -4,13 +4,7 @@
 # paths (fig:paths, drawn in observers-tractability), then the harder case:
 # readings that do not converge are variance, constructible and not thereby
 # true.
-section: observers
-order: 10
-requires:
-  thread: blind_watchmaking
 ---
-
-\section{Discussion}
 
 \subsection{Answering the opening question}
 \label{sec:opening}

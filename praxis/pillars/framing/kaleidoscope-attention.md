@@ -4,8 +4,6 @@
 # Synthesizer's own design space leaves unbuilt, because its authors made the
 # mixture weights static learned scalars. Everything asserted here is measured
 # by a kaleido_* metric, so the section cannot outrun the run that renders it.
-section: harmonic
-order: 27
 requires:
   attention_type: [kaleido*]
 ---

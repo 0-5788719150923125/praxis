@@ -7,7 +7,7 @@ regenerates all of them, the research-side analogue of
 ``praxis/web/src/build.py``:
 
 - ``variables.tex`` + ``data/run_*.csv`` - recent validation curves (:mod:`runs`)
-- ``framing.tex`` - component-gated prose for the current run (:mod:`framing`)
+- ``framing.tex`` - the thread's outline, filled in for the current run (:mod:`framing`)
 - ``geometries.tex`` + ``figures/`` - Center PCA density figure (:mod:`geometries`)
 - ``inlines.tex`` - single-value substitutions (:mod:`inlines`)
 - ``optimization.tex`` - how the run was trained (:mod:`optimization`)
@@ -28,22 +28,27 @@ import sys
 
 from praxis import registry
 from praxis.pillars import (
+    attrition,
+    census,
     conjectures,
     datasets,
     evolution,
+    failures,
     framing,
     geometries,
     ghostmax,
     halting,
     inlines,
+    interference,
     optimization,
     proofs,
+    retractions,
     runs,
     spectrum,
     strands,
 )
 from praxis.pillars.geometries import RESEARCH_DIR
-from praxis.pillars.thread import resolve_thread, write_thread
+from praxis.pillars.thread import DEFAULT_THREAD, resolve_thread, write_title
 
 _AUTHORS_TEX = os.path.join(RESEARCH_DIR, "authors.tex")
 # Bibliography data lives with the pillars; the build renders it into
@@ -79,13 +84,9 @@ def _step_runs(ctx):
 
 
 def _step_framing(ctx):
-    try:
-        f = framing.export_framing(ctx["experiment"], ctx["thread"])
-        print(f"framing: {', '.join(f['active']) or '(none)'} for '{f['experiment']}'")
-        return f
-    except (ValueError, FileNotFoundError) as e:
-        print(f"framing: skipped ({e})")
-        return None
+    f = framing.export_framing(ctx["experiment"], ctx["thread"])
+    print(f"framing: {', '.join(f['active']) or '(none)'} for '{f['experiment']}'")
+    return f
 
 
 def _step_geometries(ctx):
@@ -172,6 +173,46 @@ def _step_conjectures(ctx):
     return c
 
 
+def _step_census(ctx):
+    c = census.export_census(ctx["experiment"], ctx["thread"])
+    print(
+        f"census: {c['profiles']} profiles in {c['namespaces']} namespaces, "
+        f"{c.get('rendered', '?')} of {c['fragments']} fragments rendered"
+    )
+    return c
+
+
+def _step_retractions(ctx):
+    r = retractions.export_retractions()
+    print(
+        f"retractions: {r['retracted']} withdrawn, "
+        f"standing: {', '.join(r['standing']) or '(none)'}"
+    )
+    return r
+
+
+def _step_failures(ctx):
+    f = failures.export_failures()
+    print(f"failures: {f['count']} in the ledger")
+    return f
+
+
+def _step_interference(ctx):
+    i = interference.export_interference()
+    print(
+        f"interference: {i['commits']} commits, daily mode {i['mode_share']:.0%}"
+        if i
+        else "interference: skipped (no git history)"
+    )
+    return i
+
+
+def _step_attrition(ctx):
+    a = attrition.export_attrition()
+    print(f"attrition: {a['runs']} runs, {a['ideas']} ideas")
+    return a
+
+
 def _step_proofs(ctx):
     # Theorem-prover (consistency check over the framing<->proof wiring).
     report = proofs.check_consistency(framing.FRAMING)
@@ -202,6 +243,11 @@ STEPS = {
     "inlines": _step_inlines,
     "optimization": _step_optimization,
     "conjectures": _step_conjectures,
+    "census": _step_census,
+    "retractions": _step_retractions,
+    "failures": _step_failures,
+    "interference": _step_interference,
+    "attrition": _step_attrition,
     "proofs": _step_proofs,
 }
 
@@ -220,6 +266,11 @@ OUTPUTS = {
     "inlines": (inlines.OUT_PATH,),
     "optimization": (optimization.OUT_TEX,),
     "conjectures": (conjectures.OUT_PATH,),
+    "census": (census.OUT_TEX,),
+    "retractions": (retractions.OUT_PATH,),
+    "failures": (failures.OUT_PATH,),
+    "interference": (interference.OUT_TEX,),
+    "attrition": (attrition.OUT_TEX,),
 }
 
 
@@ -249,16 +300,15 @@ def build_all(
 ):
     """Regenerate the selected thread's paper inputs. Returns per-step summaries.
 
-    ``thread`` is a ``threads`` key (or Thread) naming the layout - the
-    title block, body prose, and which STEPS run; default is the Blind
-    Watchmaker paper. ``model`` is the live training model (passed by
+    ``thread`` is a ``threads`` key (or Thread) naming the paper: its title
+    block, outline and prose, and which STEPS run. ``model`` is the live training model (passed by
     PaperBuildCallback) used for snapshot figures that need populated forward
     state, e.g. the prismatic bias/variance strands; omitted on a CLI build
     (those figures stay empty). ``authors`` is the already-ordered author list
     (the PaperBuildCallback resolves first-author + the 10%% shuffle once per
     run); written to the paper's \\author block."""
     layout = resolve_thread(thread)
-    summary = {"thread": write_thread(layout)}
+    summary = {"thread": write_title(layout)}
     summary["cleared"] = _clear_unused(layout.pillars)
 
     import shutil
@@ -303,7 +353,7 @@ def main():
         "--title",
         default=None,
         choices=sorted(registry.namespace("threads")),
-        help="paper thread (layout) to build; default blind_watchmaking",
+        help=f"paper thread (layout) to build; default {DEFAULT_THREAD}",
     )
     args = ap.parse_args()
 

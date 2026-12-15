@@ -2,10 +2,6 @@
 # Section 3.3: sampling temperature as a position on the bias-variance
 # manifold. The general claim; the mechanism that makes the dial literal is
 # run-dependent and follows in manifold-temperature-{calm,halo}.
-section: manifold
-order: 40
-requires:
-  thread: blind_watchmaking
 ---
 
 \subsection{Temperature as a coordinate, not as noise}

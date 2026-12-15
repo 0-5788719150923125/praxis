@@ -3,10 +3,7 @@
 # builds both: ghostmax at the head and dropoff at the tip. Sibling of
 # rim-sinks-head. A run with neither sink gets no paragraph and no mask
 # figure.
-section: rim
-order: 10
 requires:
-  thread: blind_watchmaking
   uses_ghostmax: [true]
   uses_dropoff: [true]
 ---

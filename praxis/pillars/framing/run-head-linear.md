@@ -1,7 +1,6 @@
 ---
 # Run clause for the output-heads bullet: a linear readout (forward, tied).
-section: run-head
-order: 10
+tags: [run-head]
 requires:
   head_family: [linear]
 ---

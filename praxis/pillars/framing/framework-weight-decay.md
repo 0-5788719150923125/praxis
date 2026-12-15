@@ -3,10 +3,6 @@
 # (praxis/pillars/optimization.py), which reports the decay the run used: weight
 # decay as the canonical single dial, and why the geometry-bearing matrices
 # largely go without it. Stated as a departure, with its falsifier.
-section: framework-closing
-order: 5
-requires:
-  thread: blind_watchmaking
 ---
 
 One stance on weight decay follows from Section~\ref{sec:manifold}, and we state

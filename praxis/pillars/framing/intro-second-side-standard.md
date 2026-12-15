@@ -2,8 +2,7 @@
 # Introduction: standard-tokenization variant. No codec and no patching, so the
 # "other side" is not an encoder at all - the head carries the whole argument.
 # Saying so is stronger than borrowing a codec result the run does not produce.
-section: intro
-order: 10
+tags: [intro-codec]
 requires:
   codec_mode: [standard]
 ---

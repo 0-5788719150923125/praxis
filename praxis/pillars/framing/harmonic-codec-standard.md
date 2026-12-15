@@ -2,7 +2,7 @@
 # Section 3.1, standard-tokenization variant: no byte-latent encoder and no CALM
 # codec (encoder_type is unset) - a plain (sub)word vocabulary with an
 # embedding.
-section: harmonic
+tags: [harmonic-codec]
 order: 10
 requires:
   codec_mode: [standard]

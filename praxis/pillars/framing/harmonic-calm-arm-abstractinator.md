@@ -1,12 +1,12 @@
 ---
-# Addendum at order 13, after the order-12 bottleneck fragments, for the run
-# that carries BOTH codecs. The order-12 harmonic-bottleneck fragment states the
-# conjecture that residual codes might approximate a continuous latent; this run
-# does not approximate one, it runs one alongside, so the addendum describes the
+# Addendum, after the bottleneck fragments, for the run that carries BOTH
+# codecs. harmonic-bottleneck-abstractinator states the conjecture that
+# residual codes might approximate a continuous latent; this run does not
+# approximate one, it runs one alongside, so the addendum describes the
 # pairing and the supervision that flows between the two. Claims stay inside
 # what the run instruments, with the falsifiers named - the paper's standard.
-section: harmonic
-order: 13
+tags: [harmonic-codec]
+order: 40
 requires:
   uses_calm_arm: [true]
 ---

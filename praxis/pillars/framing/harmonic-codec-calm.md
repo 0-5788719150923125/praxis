@@ -1,7 +1,7 @@
 ---
 # Section 3.1, CALM variant: the run uses a CALM continuous-latent codec. One of
 # three mutually-exclusive codec_mode fragments (calm/byte_latent/standard).
-section: harmonic
+tags: [harmonic-codec]
 order: 10
 requires:
   codec_mode: [calm]

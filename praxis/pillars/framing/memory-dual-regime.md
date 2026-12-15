@@ -1,11 +1,9 @@
 ---
 # Enables when the dual-regime memory is active (memory_type carries "dual").
-# Extends the Titans-memory fragment (order 55) with the two-regime, reward-
+# Extends the Titans-memory fragment with the two-regime, reward-
 # protected competition and its EML function class - a concrete instance of the
 # paper's cumulative-selection reading. Only rendered when the model actually
 # runs it, so the EML/NEAT citations enter the paper only when used.
-section: harmonic
-order: 56
 requires:
   memory_type: ["*dual*"]
 ---

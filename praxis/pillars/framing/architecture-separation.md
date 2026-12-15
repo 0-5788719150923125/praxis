@@ -1,14 +1,10 @@
 ---
 # Discussion-section fragment: the rebuttal to "universal approximation makes
 # architecture neutral, so where is the value in the complexity?". The grounded
-# spine of next/architecture_separation.md. Gated on the thread only: a general
+# spine of next/architecture_separation.md. Not gated on the run: a general
 # foundational argument that applies to the whole framework, not one run. Pulls
 # in proof-architecture-separation for the formal essential piece.
-section: discussion
-order: 25
 proofs: [proof-architecture-separation]
-requires:
-  thread: blind_watchmaking
 ---
 
 \subsection{Why architecture is not neutral ground}

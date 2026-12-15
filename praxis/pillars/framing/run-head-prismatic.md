@@ -1,7 +1,6 @@
 ---
 # Run clause for the output-heads bullet: a prismatic head.
-section: run-head
-order: 10
+tags: [run-head]
 requires:
   head_family: [prismatic]
 ---

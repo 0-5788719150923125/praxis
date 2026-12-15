@@ -3,10 +3,6 @@
 # a solver. Carries fig:paths (schematic): observers reaching one pattern
 # space at different temporal complexities, beside the paragraph that names
 # them. States its boundary: nothing about worst-case complexity classes.
-section: observers
-order: 20
-requires:
-  thread: blind_watchmaking
 ---
 
 \subsection{Tractability is observer-relative}

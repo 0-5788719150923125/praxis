@@ -2,13 +2,9 @@
 # Scaling-section fragment: the grounded spine of next/forced_computation.md -
 # capacity paid in computation not parameters, tiny scale as the deliberate test
 # regime, the honest inductive-bias reading. The world-model / domain-guarantee
-# vision stays in the note, not asserted here. Gated on the thread only: a
+# vision stays in the note, not asserted here. Not gated on the run: a
 # general thesis, with the harmonic coupling and the closing claim switched on
 # paperHarmonic.
-section: turning
-order: 37
-requires:
-  thread: blind_watchmaking
 ---
 
 The bet is made small on purpose. Praxis is built and tested on the order of a

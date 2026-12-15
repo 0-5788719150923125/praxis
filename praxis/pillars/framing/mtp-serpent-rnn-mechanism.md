@@ -1,15 +1,14 @@
 ---
 # The serpent_rnn mechanism paragraph of the multi-token family: sits between
-# the generic intro (mtp-draft, order 13) and the shared short-curve/figure
-# body (mtp-draft-window, order 15). Gated on the shared-cell bank alone, so
+# the generic intro (mtp-draft) and the shared short-curve/figure
+# body (mtp-draft-window). Gated on the shared-cell bank alone, so
 # the paper only describes the recurrence when the run actually built it.
 #
 # Opens by denying the per-depth-module picture outright (2026-07-30). The
 # intro used to assert K transforms sharing parameters, which is the one shape
 # this bank does not have - it is a single cell unrolled, O(1) params in depth.
 # That framing now lives in mtp-vear-mechanism, where it is true.
-section: harmonic
-order: 14
+tags: [mtp-mechanism]
 requires:
   mtp_type: [serpent_rnn]
 ---

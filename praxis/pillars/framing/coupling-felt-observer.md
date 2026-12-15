@@ -6,11 +6,7 @@
 # Sheridan and James on group-stalking reports); the effect on the watched is
 # what survives, and it is the part with evidence behind it.
 #
-# Gated on the thread only: nothing here depends on the run.
-section: coupling
-order: 10
-requires:
-  thread: blind_watchmaking
+# Not gated on the run: nothing here depends on the run.
 ---
 
 \subsection{When the observer is felt}

@@ -6,8 +6,7 @@
 # the patch), so the reconstruct/predict duality is implicit in the architecture
 # rather than written into the loss. Claiming the two-objective structure for
 # this run would be claiming machinery it does not have.
-section: outer
-order: 10
+tags: [outer-objectives]
 requires:
   codec_mode: [byte_latent]
 ---

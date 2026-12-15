@@ -6,28 +6,25 @@
 # which is the functional-ANOVA / Sobol axis. The classical bias-variance
 # decomposition's variance is over resamples of the TRAINING SET (Var_D). They
 # are different quantities with one name, and a reader who assumes the second
-# reads the paper's central claim backwards: under Var_D, a model that responds
-# more to its input has LOWER bias, not higher variance. The glossary entry
-# (definitions-vocabulary) names the axis in one sentence; this fragment is the
-# argument.
+# reads the paper's central claim backwards: under Var_D, a model that
+# responds more to its input has LOWER bias, not higher variance. The glossary
+# entry (definitions-vocabulary) names the axis in one sentence; this fragment
+# is the argument.
 #
 # (2) The distinction the disambiguation opens up: representing a distribution
 # vs collapsing it to an expectation before it moves downstream. Stated as a
 # direction with a falsifier, not as a result - nothing here is measured yet.
 #
-# Gated on the thread only: the argument is about which quantity the paper's
-# axis names, which holds for every run that builds a harmonic basis. Placed at
-# order 70 so it follows the temperature fragments (50, 60), which continue the
-# preceding paragraph rather than opening a subsection.
+# Not gated on the run: the argument is about which quantity the paper's axis
+# names, which holds for every run that builds a harmonic basis. Pull it after
+# the temperature fragments, which continue the preceding paragraph; this one
+# opens a subsection.
 #
 # Sources, all verified in citations.bib: sobol1993 (Sobol' sensitivity
-# indices, the variance-over-inputs decomposition), mezic2005 (Koopman spectral
-# decomposition into point and continuous parts), bellemare2017distributional
-# (C51 - learning the return distribution improves the mean-greedy policy).
-section: manifold
-order: 70
-requires:
-  thread: blind_watchmaking
+# indices, the variance-over-inputs decomposition), mezic2005 (Koopman
+# spectral decomposition into point and continuous parts),
+# bellemare2017distributional (C51 - learning the return distribution improves
+# the mean-greedy policy).
 ---
 
 \subsection{Which variance, and where it is spent}

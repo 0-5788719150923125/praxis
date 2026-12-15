@@ -2,10 +2,6 @@
 # Section 8.4, "A note on reconciliation": the same convergence principle in
 # the author's infrastructure project, Platformer. Offered as a reading from
 # a sample of one. entrainment-open-system continues the subsection.
-section: entrainment
-order: 5
-requires:
-  thread: blind_watchmaking
 ---
 
 \subsection{A note on reconciliation}

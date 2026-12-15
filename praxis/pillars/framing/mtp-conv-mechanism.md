@@ -1,10 +1,9 @@
 ---
-# The conv mechanism paragraph of the multi-token family (order 14). Like the
+# The conv mechanism paragraph of the multi-token family. Like the
 # transformer bank this mode previously had no paragraph of its own. Still one
 # module per depth - the saving is in the module, not in sharing across depths -
 # so it must not inherit the intro's old parameter-sharing framing either.
-section: harmonic
-order: 14
+tags: [mtp-mechanism]
 requires:
   mtp_type: [conv]
 ---

@@ -6,10 +6,7 @@
 # the window's newest position, the tip cell (praxis/attention/
 # self_attention.py). Dropoff is a detail of one panel, so it is the
 # \ifpaperDropoff switch and not a second fragment.
-section: rim
-order: 20
 requires:
-  thread: blind_watchmaking
   uses_ghostmax: [true]
 ---
 

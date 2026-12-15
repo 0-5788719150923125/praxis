@@ -2,14 +2,7 @@
 # Section 7 heading. Opens by announcing the change of register (research up
 # to here, argument about observers from here), then the motivating frame:
 # observation participates in what is observed.
-section: constructor
-order: 10
-requires:
-  thread: blind_watchmaking
 ---
-
-\section{Attention as a Constructor}
-\label{sec:constructor}
 
 Everything to this point is offered as research: mechanisms, a proposition, and
 conjectures that name their falsifiers. From here the register changes, and we

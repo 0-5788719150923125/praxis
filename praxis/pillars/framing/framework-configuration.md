@@ -2,10 +2,6 @@
 # Section 6, closing paragraph, after the generated account of how the run
 # was trained: the configuration hierarchy, the run history, and the
 # benchmark comparison the paper still owes.
-section: framework-closing
-order: 10
-requires:
-  thread: blind_watchmaking
 ---
 
 The configuration hierarchy (Environments $>$ CLI $>$ Experiments $>$ Defaults)

@@ -2,11 +2,11 @@
 # Opens the multi-token subsection whenever ANY mtp_type is configured - the
 # intro claims here (K losses off one state, speculative drafting, the
 # lossless truncated-prefix verify) are true of every MTP variant; everything
-# mechanism-specific lives in the order-14 fragments (one per mtp_type), and
-# the shared "short curve" reading + fox figure follow at order 15
-# (mtp-draft-window). Follows the harmonic-bottleneck addendum (order 12): the
-# bottleneck fragment says what the codes are; this family says what the head
-# does with the stream.
+# mechanism-specific lives in the fragments tagged mtp-mechanism (one per
+# mtp_type), and the shared "short curve" reading + fox figure follow in
+# mtp-draft-window. Follows the harmonic-bottleneck addendum: the bottleneck
+# fragment says what the codes are; this family says what the head does with
+# the stream.
 #
 # ACCURACY NOTE (2026-07-30): this paragraph used to describe K per-depth
 # transforms that are "near-copies of one another" and "share their
@@ -17,8 +17,6 @@
 # citation, it told every reader the draft head was a stack of small
 # transformer blocks. The parameter-sharing argument now lives in the
 # per-mechanism fragments, each stating what its own bank does.
-section: harmonic
-order: 13
 requires:
   mtp_type: "*"
 ---

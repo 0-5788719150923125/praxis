@@ -1,4 +1,4 @@
-"""Framing fragments: the conditionally-rendered prose behind \\paperFraming*.
+"""Framing fragments: the conditionally-rendered prose the papers pull.
 
 The invariant these guard is the one the pillars system exists to enforce - the
 paper never claims machinery the run does not have. Four fragment families are
@@ -18,7 +18,15 @@ import re
 import pytest
 
 from praxis import registry
-from praxis.pillars.framing import FRAMING, REPO_ROOT, active_fragments, resolve_config
+from praxis.pillars.framing import (
+    FRAMING,
+    REPO_ROOT,
+    active_fragments,
+    render,
+    resolve_config,
+)
+
+THREADS = list(registry.namespace("threads"))
 
 
 def _config(experiment):
@@ -28,9 +36,8 @@ def _config(experiment):
         pytest.skip(f"{exc} (experiments/*.yml is machine-local)")
 
 
-# One fragment from each family must fire, and only one. Keyed by the section
-# anchor the family renders into.
-EXCLUSIVE_SECTIONS = ["abstract", "intro", "outer", "flip"]
+# One fragment from each family must fire, and only one. A family is a tag.
+EXCLUSIVE_TAGS = ["abstract-codec", "intro-codec", "outer-objectives", "flip"]
 
 # Representative experiments covering all three codec modes.
 CODEC_EXPERIMENTS = {
@@ -47,14 +54,10 @@ def test_codec_mode_resolves_as_expected(experiment, expected_mode):
 
 
 @pytest.mark.parametrize("experiment", CODEC_EXPERIMENTS)
-@pytest.mark.parametrize("section", EXCLUSIVE_SECTIONS)
-def test_exactly_one_variant_per_exclusive_section(experiment, section):
-    active = [
-        f.id for f in active_fragments(_config(experiment)) if f.section == section
-    ]
-    assert (
-        len(active) == 1
-    ), f"{experiment}/{section}: expected 1 fragment, got {active}"
+@pytest.mark.parametrize("tag", EXCLUSIVE_TAGS)
+def test_exactly_one_variant_per_exclusive_tag(experiment, tag):
+    active = [f.id for f in active_fragments(_config(experiment)) if tag in f.tags]
+    assert len(active) == 1, f"{experiment}/{tag}: expected 1 fragment, got {active}"
 
 
 @pytest.mark.parametrize("experiment", CODEC_EXPERIMENTS)
@@ -73,13 +76,13 @@ def test_temperature_mechanism_never_doubles_up(experiment):
 def test_every_exclusive_family_covers_all_codec_modes():
     """A codec_mode with no variant would silently drop the paragraph, which is
     how a gap gets shipped: the build succeeds and the section just vanishes."""
-    for section in EXCLUSIVE_SECTIONS:
+    for tag in EXCLUSIVE_TAGS:
         covered = set()
         for frag in FRAMING.values():
-            if frag.section == section:
+            if tag in frag.tags:
                 covered.update(frag.requires.get("codec_mode", []))
         missing = {"calm", "byte_latent", "standard"} - covered
-        assert not missing, f"section '{section}' has no fragment for {missing}"
+        assert not missing, f"tag '{tag}' has no fragment for {missing}"
 
 
 def test_every_mtp_type_has_a_mechanism_paragraph():
@@ -103,8 +106,7 @@ def test_every_mtp_type_has_a_mechanism_paragraph():
 
 # ─── Prose lint: stock phrases a reader notices ──────────────────────────────
 #
-# Counted per RENDERED paper (the fragments this run activates + the thread's
-# prose), never globally: the codec_mode variants of one family are
+# Counted per RENDERED paper (what this run's outline prints), never globally: the codec_mode variants of one family are
 # alternates that deliberately share parallel phrasing, and only one of them ever
 # reaches a reader. Three separate "is not a metaphor" assertions shipped in the
 # first nine pages before anyone counted them, which is what this guards.
@@ -119,24 +121,21 @@ STOCK_PHRASES = {
 }
 
 
-def _rendered_prose(experiment: str) -> str:
+def _rendered_prose(experiment: str, thread: str) -> str:
     """Everything a reader of this run's PDF actually sees, minus TikZ."""
-    parts = [f.body for f in active_fragments(_config(experiment))]
-    parts += [
-        prose for _, prose in registry.lookup("threads", "blind_watchmaking").components
-    ]
-    blob = "\n".join(parts)
+    blob = render(_config(experiment), thread)[0]
     return re.sub(
         r"\\begin\{tikzpicture\}.*?\\end\{tikzpicture\}", " ", blob, flags=re.S
     )
 
 
 @pytest.mark.parametrize("experiment", CODEC_EXPERIMENTS)
+@pytest.mark.parametrize("thread", THREADS)
 @pytest.mark.parametrize("pattern,limit", STOCK_PHRASES.items())
-def test_stock_phrases_stay_under_limit(experiment, pattern, limit):
-    hits = re.findall(pattern, _rendered_prose(experiment), re.I)
+def test_stock_phrases_stay_under_limit(experiment, thread, pattern, limit):
+    hits = re.findall(pattern, _rendered_prose(experiment, thread), re.I)
     assert len(hits) <= limit, (
-        f"{experiment}: /{pattern}/ appears {len(hits)}x (limit {limit}). "
+        f"{thread}, {experiment}: /{pattern}/ appears {len(hits)}x (limit {limit}). "
         "Say the specific thing instead of reaching for the stock assertion."
     )
 
@@ -271,7 +270,7 @@ def test_attention_sinks_are_claimed_only_where_built():
     """Ghostmax runs on most attention profiles and dropoff on few, so the
     ghostmax section, the outer-representation passage and its mask figure
     gate on switches read off the attention registry, not off profile names."""
-    from praxis.pillars.framing import _augment, render
+    from praxis.pillars.framing import _augment
 
     base = {"encoder_type": "byte_latent_conv", "classifier_type": "forward"}
 
@@ -341,7 +340,7 @@ def test_framework_bullets_name_exactly_one_member_of_each_category():
 def test_interference_falsifier_is_claimed_only_with_a_field():
     """The dashboard falsifier reads a field's static grid and delta, so it is
     switched on the run building one; every run gets the code-shape read."""
-    from praxis.pillars.framing import _augment, render
+    from praxis.pillars.framing import _augment
 
     base = {"encoder_type": "byte_latent_conv", "attention_type": "self_attention"}
     for classifier, switch in (("forward", "false"), ("harmonic", "true")):
@@ -355,65 +354,17 @@ def test_interference_falsifier_is_claimed_only_with_a_field():
     assert "code-shape" in fragment.split("\\fi", 1)[1]
 
 
-def test_the_body_does_not_claim_every_run_or_cite_everything():
+def test_the_skeleton_names_no_prose_of_its_own():
+    """Text in body.tex reaches every paper, so it holds the four parts and the
+    references, and nothing else."""
     body = (REPO_ROOT / "research" / "body.tex").read_text()
-    assert "In Praxis the amplitudes are learned" not in body
-    assert "\\nocite{*}" not in re.sub(r"(?m)%.*$", "", body)
-
-
-def _body_hooks():
-    """body.tex above the generated appendix, comments and blank lines dropped."""
-    body = (REPO_ROOT / "research" / "body.tex").read_text()
-    skeleton = body.split("\\ifpaperRuns", 1)[0]
-    return [
-        line.strip()
-        for line in skeleton.splitlines()
-        if line.strip() and not line.lstrip().startswith("%")
-    ]
-
-
-def test_the_body_is_hooks_and_holds_no_prose():
-    """Text in body.tex reaches every thread, so above the appendix it is one
-    macro per line and nothing else. Prose goes in a fragment."""
-    for line in _body_hooks():
-        assert re.fullmatch(r"\\paper[A-Za-z]+", line), f"not a hook: {line[:70]}"
-
-
-def test_every_section_has_a_fallback_and_a_place():
-    """A fragment's ``section`` renders only if its macro is called, from
-    body.tex or from other prose, and compiles on a clean checkout only if
-    main.tex declares a fallback for it."""
-    from praxis.pillars.framing import _section_macro
-
+    lines = [line.strip() for line in re.sub(r"(?m)%.*$", "", body).splitlines()]
+    parts = ["\\paperAbstract", "\\paperBody", "\\paperAppendix", "\\paperClosing"]
+    assert [line for line in lines if line.startswith("\\paper")] == parts
+    assert "\\nocite{*}" not in lines
     main = (REPO_ROOT / "research" / "main.tex").read_text()
-    callers = "\n".join(_body_hooks())
-    callers += "\n".join(f.body for f in FRAMING.values())
-    callers += "\n".join(
-        prose
-        for key in registry.namespace("threads")
-        for _, prose in registry.lookup("threads", key).components
-    )
-    for section in sorted({f.section for f in FRAMING.values()}):
-        macro = _section_macro(section)
-        assert f"\\providecommand{{\\{macro}}}" in main, f"no fallback: {macro}"
-        assert re.search(rf"\\{macro}(?![A-Za-z])", callers), f"never called: {macro}"
-
-
-def test_thesis_prose_stays_with_its_thread():
-    """A fragment with no claim on the run is one paper's argument, so it
-    names that paper; under another thread none of them render."""
-    from praxis.pillars.framing import _augment
-
-    for fragment in FRAMING.values():
-        assert fragment.requires, f"{fragment.id}: gate on the run or name a thread"
-
-    base = {"encoder_type": "byte_latent_conv", "attention_type": "self_attention"}
-    ours = {f.id for f in active_fragments(_augment(base))}
-    theirs = {f.id for f in active_fragments(_augment({**base, "thread": "other"}))}
-    assert "definitions-vocabulary" in ours and "limitations" in ours
-    for name in theirs:
-        assert "thread" not in FRAMING[name].requires
-    assert not any(FRAMING[name].body.startswith("\\section") for name in theirs)
+    for part in parts:
+        assert f"\\providecommand{{{part}}}" in main, part
 
 
 def test_unbuilt_mechanisms_are_not_defined_or_drawn():
@@ -434,19 +385,3 @@ def test_unbuilt_mechanisms_are_not_defined_or_drawn():
     detail = {"manifold-field-concentration", "manifold-delta-basis"}
     assert not detail & fired(attention_type="self_attention")
     assert "manifold-field" in fired(attention_type="self_attention")
-
-
-def test_a_generated_figure_is_placed_once_per_run():
-    """Two fragments may hold the same figure macro only if no run fires both;
-    a second placement prints the figure twice under one label."""
-    holders = {}
-    for fragment in FRAMING.values():
-        for macro in set(re.findall(r"\\paper[A-Za-z]+Figure", fragment.body)):
-            holders.setdefault(macro, set()).add(fragment.id)
-    shared = {macro: ids for macro, ids in holders.items() if len(ids) > 1}
-    experiments = sorted((REPO_ROOT / "experiments").glob("*.yml"))
-    assert experiments
-    for path in experiments:
-        fired = {f.id for f in active_fragments(resolve_config(path.stem))}
-        for macro, ids in shared.items():
-            assert len(ids & fired) <= 1, f"{path.stem}: {macro} placed by {ids & fired}"

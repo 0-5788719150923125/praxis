@@ -5,12 +5,8 @@
 # signal, so the description separates nothing. This fragment gives it the same
 # treatment the Koopman claim gets in Section 2 - a stated boundary and a
 # falsifier - and names the two places where the fitted-signal reading and the
-# token reading actually disagree. Gated on the thread only: the boundary
+# token reading actually disagree. Not gated on the run: the boundary
 # belongs wherever the reframe appears.
-section: extrapolation
-order: 10
-requires:
-  thread: blind_watchmaking
 ---
 
 Stated that loosely the reading buys nothing. Any architecture that embeds

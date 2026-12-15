@@ -4,8 +4,6 @@
 # the dual-arm prismatic head holds the same structure in parallel - a constant
 # bias arm plus a data-dependent variance arm, read straight off the
 # bias/variance strand card. Cites the same XOR-circle lemma.
-section: turning
-order: 35
 requires:
   classifier_type: [prismatic]
 proofs: [lemma-xor-circle]

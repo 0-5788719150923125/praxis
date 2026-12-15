@@ -1,34 +1,43 @@
-"""Paper threads: which theory the LaTeX system argues, and with what.
+"""Paper threads: one file per paper, holding everything that is the paper's own.
 
-The generator sprawl had quietly pigeonholed itself to one paper (Blind
-Watchmaking) because the title and prose were welded into research/main.tex.
-A thread pulls the theory out into data: each document under
-``praxis/pillars/threads/`` (format in :mod:`praxis.pillars.prose`) is one
-layout. Its front matter carries
+A thread is a document under ``praxis/pillars/threads/`` (format in
+:mod:`praxis.pillars.prose`). Its front matter carries
 
 - ``title`` / ``subtitle`` - the title block (research/title.tex)
+- ``outline``              - the sections, in order, and what each one pulls in
+- ``appendix``             - the same, after ``\\appendix``
+- ``closing``              - the same, after the references
+- ``argues``               - the theses it defends (see below)
 - ``pillars``              - which content generators (build.py STEPS) run
 
-and its entries are the COMPONENTS (``# abstract``, ``# introduction``,
-``# theory``, ``# conclusion``, ...): LaTeX prose, written as macros into
-research/thread.tex and plugged into the single unified research/body.tex at
-its hooks (\\paperThreadAbstract, \\paperThreadIntroduction, ...). A new
-component is a COMPONENTS entry plus a hook - no further code.
+and its body holds the prose only this paper has, each piece under a ``# name``
+line. ``# abstract`` fills the abstract.
 
-There is one master (main.tex) and one body (body.tex); threads reconfigure
-them rather than forking them. The body is a skeleton of hooks and holds no
-prose: a thread's frame (abstract, introduction, conclusion) is its components
-here, and the sections between are framing fragments that name the thread
-they argue for (``requires: thread``, :mod:`praxis.pillars.framing`), so a
-thread renders nothing at a hook it does not own. ``--title`` selects a thread
-at runtime, exactly like the other registries; the Blind Watchmaking layout is
-the default.
+An outline is a list. An entry is either a heading with a list of its own::
+
+    - title: What Survives
+      label: survives              # optional; becomes \\label{sec:survives}
+      pull: [survives, one-registry, {title: Depth as a loop, pull: [loop]}]
+
+or the name of some prose, looked up in this order: a piece of the thread's own,
+one fragment of :mod:`praxis.pillars.framing` by its id, every fragment carrying
+that tag. Use a fragment's id where the order of the argument matters, and a tag
+where a fragment written later belongs too. A heading whose prose is all absent
+from the run being reported is left out, a passage prints once, where it is
+first pulled, and a name that matches nothing fails the build.
+
+``argues`` switches on the sentences, inside passages that several papers share,
+that only make sense to a paper defending that thesis: ``harmonic-thesis`` sets
+``\\ifpaperHarmonicThesis``.
+
+Nothing outside this directory names a thread, so a new paper is a new file here
+plus whatever prose it needs. ``--title`` selects one, by file name.
 """
 
 import glob
 import os
-from dataclasses import dataclass
-from typing import Tuple
+from dataclasses import dataclass, field
+from typing import Dict, Iterator, Tuple, Union
 
 from praxis import registry
 from praxis.pillars.geometries import RESEARCH_DIR
@@ -37,26 +46,21 @@ from praxis.registry import Entry
 
 THREADS_DIR = os.path.join(os.path.dirname(__file__), "threads")
 TITLE_TEX = os.path.join(RESEARCH_DIR, "title.tex")
-THREAD_TEX = os.path.join(RESEARCH_DIR, "thread.tex")
 
 DEFAULT_THREAD = "blind_watchmaking"
 
-# Component key -> the body.tex hook macro it fills. Order = emission order.
-COMPONENTS = {
-    "abstract": "paperThreadAbstract",
-    "introduction": "paperThreadIntroduction",
-    "theory": "paperThreadTheory",
-    "watchmaker": "paperThreadWatchmaker",
-    "conclusion": "paperThreadConclusion",
-}
 
-# What goes around a component's prose: its environment or its heading, so a
-# thread without the component leaves no empty section behind.
-FRAMES = {
-    "abstract": ("\\begin{abstract}\n", "\n\\end{abstract}"),
-    "introduction": ("\\section{Introduction}\n\n", ""),
-    "conclusion": ("\\section{Conclusion}\n\n", ""),
-}
+@dataclass(frozen=True)
+class Heading:
+    """A titled stretch of the outline. Its depth is how far in it sits."""
+
+    title: str
+    pull: Tuple["Item", ...]
+    label: str = ""
+
+
+# A heading, or the name of some prose.
+Item = Union[Heading, str]
 
 
 @dataclass(frozen=True)
@@ -65,26 +69,65 @@ class Thread:
     title: str
     subtitle: str
     pillars: Tuple[str, ...]  # step keys from praxis.pillars.build.STEPS
-    components: Tuple[Tuple[str, str], ...] = ()  # (COMPONENTS key, LaTeX prose)
+    outline: Tuple[Item, ...] = ()
+    appendix: Tuple[Item, ...] = ()
+    closing: Tuple[Item, ...] = ()
+    argues: Tuple[str, ...] = ()
+    prose: Dict[str, str] = field(default_factory=dict)
 
-    def component(self, name: str) -> str:
-        return dict(self.components).get(name, "")
+    def names(self) -> Iterator[str]:
+        """Every name the outline, appendix and closing pull, in order."""
+        stack = [*self.closing[::-1], *self.appendix[::-1], *self.outline[::-1]]
+        while stack:
+            item = stack.pop()
+            if isinstance(item, Heading):
+                stack.extend(item.pull[::-1])
+            else:
+                yield item
+
+
+def _items(raw, source: str) -> Tuple[Item, ...]:
+    """An outline list from front matter, checked for shape."""
+    items = []
+    for entry in raw or []:
+        if isinstance(entry, str):
+            items.append(entry)
+        elif isinstance(entry, dict) and {"title", "pull"} <= set(entry) <= {
+            "title",
+            "label",
+            "pull",
+        }:
+            items.append(
+                Heading(
+                    title=str(entry["title"]),
+                    label=str(entry.get("label", "")),
+                    pull=_items(entry["pull"], source),
+                )
+            )
+        else:
+            raise ValueError(
+                f"{source}: an outline entry is a name, or a mapping of title, "
+                f"pull and an optional label; got {entry!r}"
+            )
+    return tuple(items)
 
 
 def _discover() -> dict:
     threads = {}
     for path in sorted(glob.glob(os.path.join(THREADS_DIR, "*.md"))):
-        key = os.path.splitext(os.path.basename(path))[0]
+        source = os.path.basename(path)
+        key = os.path.splitext(source)[0]
         meta, body = read_document(path)
-        prose = entries(body)
         threads[key] = Thread(
             key=key,
             title=str(meta.get("title", key)),
             subtitle=str(meta.get("subtitle", "")),
             pillars=tuple(meta.get("pillars", [])),
-            components=tuple(
-                (name, paragraphs(prose[name])) for name in COMPONENTS if prose.get(name)
-            ),
+            outline=_items(meta.get("outline"), source),
+            appendix=_items(meta.get("appendix"), source),
+            closing=_items(meta.get("closing"), source),
+            argues=tuple(meta.get("argues", [])),
+            prose={name: paragraphs(text) for name, text in entries(body).items()},
         )
     return threads
 
@@ -99,9 +142,9 @@ registry.declare(
     doc=(
         (
             "Layouts of the living paper, one per document under "
-            "``praxis/pillars/threads/``: the title block, which content generators run, "
-            "and the prose components the unified ``research/body.tex`` plugs in at its "
-            "hooks. Unset builds ``blind_watchmaking``."
+            "``praxis/pillars/threads/``: the title block, the outline that says "
+            "which prose goes where, the prose only that paper has, and which content "
+            f"generators run. Unset builds ``{DEFAULT_THREAD}``."
         )
     ),
 )
@@ -119,23 +162,10 @@ def resolve_thread(name=None) -> Thread:
     return registry.lookup("threads", key)
 
 
-def write_thread(thread: Thread) -> dict:
-    """Write the selected thread into research/: the title block and the
-    component macros body.tex hooks consume."""
+def write_title(thread: Thread) -> dict:
+    """Write the selected thread's title block into research/."""
     with open(TITLE_TEX, "w") as fh:
         fh.write("% Generated by praxis/pillars/thread.py - do not edit by hand.\n")
         fh.write("\\newcommand{\\paperTitle}{" + thread.title + "}\n")
         fh.write("\\newcommand{\\paperSubtitle}{" + thread.subtitle + "}\n")
-
-    written = []
-    with open(THREAD_TEX, "w") as fh:
-        fh.write(
-            f"% Generated by praxis/pillars/thread.py from threads/{thread.key}.md "
-            "- do not edit by hand.\n"
-        )
-        for name, prose in thread.components:
-            written.append(name)
-            before, after = FRAMES.get(name, ("", ""))
-            prose = before + prose + after
-            fh.write("\\newcommand{\\" + COMPONENTS[name] + "}{%\n" + prose + "\n}\n")
-    return {"thread": thread.key, "components": written}
+    return {"thread": thread.key}

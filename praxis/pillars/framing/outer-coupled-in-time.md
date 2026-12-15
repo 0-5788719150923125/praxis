@@ -2,10 +2,6 @@
 # After the flip-* answer: the refinement it forces on Section 3. Bias and
 # variance can be orthogonal at an instant and still feed each other across
 # training.
-section: outer-closing
-order: 10
-requires:
-  thread: blind_watchmaking
 ---
 
 Wherever such a source is present, it forces one refinement on

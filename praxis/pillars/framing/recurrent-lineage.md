@@ -6,8 +6,8 @@
 # their abstracts.
 # What this run does about the warnings follows in recurrent-lineage-per-pass
 # or recurrent-lineage-solved.
-section: turning
-order: 33
+tags: [loop]
+order: 40
 requires:
   recurrent_steps: [">1"]
 ---

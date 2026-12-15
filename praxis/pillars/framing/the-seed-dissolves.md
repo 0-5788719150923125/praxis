@@ -1,8 +1,6 @@
 ---
 # Gated on a CALM (continuous-latent) encoder - the harmonic latent space the
 # "operative seed" argument depends on.
-section: harmonic
-order: 30
 requires:
   encoder_type: [calm*]
 ---

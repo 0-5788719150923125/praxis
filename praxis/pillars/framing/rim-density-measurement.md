@@ -4,10 +4,6 @@
 # falsifier restated for a loop that does, in norm and in symbol occupancy.
 # The run's own readings arrive through the density_profile and depth_tilt
 # inlines. Ends on the question the flip-* fragments answer.
-section: rim
-order: 40
-requires:
-  thread: blind_watchmaking
 ---
 
 Information density is a term and a conjecture, and its first measurement did

@@ -3,8 +3,6 @@
 # != none). Describes the in-house deviation - detached, layer-wise local
 # learning, fully continuous - and places it on the paper's bias/variance
 # axes: by structure, pure bias.
-section: harmonic
-order: 55
 requires:
   memory_type: ["mal*", "mag*"]
 ---

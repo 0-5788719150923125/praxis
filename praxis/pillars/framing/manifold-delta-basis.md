@@ -2,10 +2,7 @@
 # Section 3.2: how the delta's basis is sized (a complete sine basis per
 # frequency axis) and the two diagnostics that say whether the room is used.
 # Implementation detail of the delta, so gated on the run carrying one.
-section: manifold
-order: 26
 requires:
-  thread: blind_watchmaking
   has_field_delta: [true]
 ---
 

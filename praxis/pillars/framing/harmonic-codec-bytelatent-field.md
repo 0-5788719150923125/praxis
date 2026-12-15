@@ -2,8 +2,8 @@
 # The harmonic-head sentence of harmonic-codec-bytelatent, for byte-latent runs
 # whose classifier builds a harmonic field. Split out because the byte-latent-g
 # lineage runs a forward head and the sentence described a field it lacks.
-section: harmonic
-order: 11
+tags: [harmonic-codec]
+order: 20
 requires:
   codec_mode: [byte_latent]
   has_harmonic_field: ["True"]

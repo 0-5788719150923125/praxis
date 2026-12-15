@@ -10,8 +10,6 @@
 # Off for a loop solved to a fixed point (folds_depth): every turn there is one
 # function, not a re-forming under per-depth modulation, and halting-equilibrium
 # takes this place.
-section: turning
-order: 30
 requires:
   recurrent_steps: [">1"]
   folds_depth: ["False"]

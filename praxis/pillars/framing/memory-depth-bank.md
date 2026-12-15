@@ -1,12 +1,10 @@
 ---
-# Replaces the two-regime fragment (order 56, memory_type carries "dual") when
+# Replaces the two-regime fragment (memory_type carries "dual") when
 # the memory bank is spread along the recurrence instead of blended at every
-# step. Same slot, same Titans parent (order 55), but a different claim: the
+# step. Same slot, same Titans parent, but a different claim: the
 # regimes are not held in competition by a protected bandit, they are priced by
 # depth. Only rendered when the run actually assigns one core per pass, so the
 # selection prose and the depth prose can never both appear.
-section: harmonic
-order: 56
 requires:
   memory_type: ["*bank*"]
 ---

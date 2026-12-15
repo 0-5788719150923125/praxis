@@ -1,18 +1,10 @@
 ---
-# Section 2: the heading and the terms every build of this thread defines
-# (harmonic, amplitude/frequency/phase/velocity, frozen phases, geometry,
-# symbol, bias and variance, Koopman). Places fig:geometry after the Geometry
-# and Symbol entries, which both define their term by pointing at it. The
-# mechanism terms follow as their own fragments, each gated on the run
-# building the mechanism.
-section: definitions
-order: 1
-requires:
-  thread: blind_watchmaking
+# Section 2: the terms defined for every run (harmonic,
+# amplitude/frequency/phase/velocity, frozen phases, geometry, symbol, bias
+# and variance, Koopman). Places fig:geometry after the Geometry and Symbol
+# entries, which both define their term by pointing at it. The mechanism terms
+# follow as their own fragments, each gated on the run building the mechanism.
 ---
-
-\section{Definitions}
-\label{sec:definitions}
 
 The paper leans on a small vocabulary, used precisely. It is ordinary signal
 processing; the only commitment is to read the model's representations through

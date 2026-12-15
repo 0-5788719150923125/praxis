@@ -1,0 +1,148 @@
+"""What did not last: how long training runs lived, and the ideas written down.
+
+``\\paperSurvivalFigure`` is the share of this machine's training runs still
+going at each step, read from the run logs under ``build/runs``. A run started
+only to exercise the code (a step cap, ``--dev``, a profiling flag) is left out.
+``\\paperIdeas`` lists the title of every note in ``next/``.
+
+Output: ``research/attrition.tex``. Entry point: :func:`export_attrition`,
+driven by :mod:`praxis.pillars.build`.
+"""
+
+from __future__ import annotations
+
+import glob
+import json
+import os
+import re
+import sqlite3
+import statistics
+from typing import Dict, List, Optional
+
+from praxis.pillars.geometries import REPO_ROOT, RESEARCH_DIR
+from praxis.pillars.runs import RUNS_DIR, latex_escape
+
+OUT_TEX = os.path.join(RESEARCH_DIR, "attrition.tex")
+NOTES_DIR = os.path.join(REPO_ROOT, "next")
+
+# A command carrying one of these was a check of the code, never a run.
+CHECK_FLAGS = re.compile(r"--(max-steps|dev|profile-|compile-probe)")
+EARLY_STEPS = 1000
+IDEA_COLUMNS = 3
+# Characters the paper's fonts do not carry, and what to print for them.
+PLAIN = {"→": "to", "×": "x", "—": "-", "–": "-", "’": "'"}
+
+
+def _last_step(db_path: str) -> Optional[int]:
+    try:
+        db = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+        tables = [
+            row[0]
+            for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")
+        ]
+        last = None
+        for table in tables:
+            columns = [row[1] for row in db.execute(f'PRAGMA table_info("{table}")')]
+            if "step" in columns:
+                found = db.execute(f'SELECT MAX(step) FROM "{table}"').fetchone()[0]
+                if found is not None:
+                    last = max(last or 0, int(found))
+        db.close()
+        return last
+    except sqlite3.Error:
+        return None
+
+
+def run_lengths() -> List[int]:
+    """The last logged step of every real training run on this machine."""
+    lengths = []
+    for config in glob.glob(os.path.join(RUNS_DIR, "*", "config.json")):
+        try:
+            with open(config) as fh:
+                command = json.load(fh).get("command", "")
+        except (OSError, ValueError):
+            continue
+        if CHECK_FLAGS.search(command):
+            continue
+        last = _last_step(os.path.join(os.path.dirname(config), "metrics.db"))
+        if last:
+            lengths.append(last)
+    return sorted(lengths)
+
+
+def ideas() -> List[str]:
+    """The short title of every note in ``next/``, alphabetically."""
+    titles = []
+    for path in glob.glob(os.path.join(NOTES_DIR, "*.md")):
+        with open(path) as fh:
+            heading = next((line for line in fh if line.startswith("# ")), "")
+        title = re.split(r":| - |\(", heading[2:].replace("**", ""))[0].strip()
+        for mark, plain in PLAIN.items():
+            title = title.replace(mark, plain)
+        titles.append(title or os.path.basename(path)[:-3].replace("_", " "))
+    return sorted(titles, key=str.lower)
+
+
+def _survival_figure(lengths: List[int]) -> str:
+    n = len(lengths)
+    points = [(max(1, lengths[0] // 2), 100.0)]
+    points += [(step, 100.0 * (n - i - 1) / n) for i, step in enumerate(lengths)]
+    coordinates = " ".join(f"({step},{share:.1f})" for step, share in points)
+    return "\n".join(
+        [
+            "\\begin{figure}[H]",
+            "    \\centering",
+            "    \\begin{tikzpicture}",
+            "        \\begin{semilogxaxis}[width=0.92\\linewidth, height=5.2cm,",
+            "            ymin=0, ymax=105, xlabel={Training step},",
+            "            ylabel={Runs still going (\\%)}, axis lines=left,",
+            "            tick label style={font=\\footnotesize},",
+            "            label style={font=\\small}]",
+            f"            \\addplot[const plot, thick] coordinates {{{coordinates}}};",
+            "        \\end{semilogxaxis}",
+            "    \\end{tikzpicture}",
+            "    \\caption{How long a training run lasts here: the share of",
+            "    \\paperSurvivalRuns{} runs still going at each step. Half had ended by",
+            "    step \\paperSurvivalMedian{}. The logs record when a run ended and not",
+            "    why. A run still going counts as ending at its last logged step.}",
+            "    \\label{fig:survival}",
+            "\\end{figure}",
+        ]
+    )
+
+
+def _ideas_tex(titles: List[str]) -> str:
+    body = "\\\\\n".join(latex_escape(title) for title in titles)
+    return (
+        f"\\begin{{multicols}}{{{IDEA_COLUMNS}}}\n\\raggedcolumns\\scriptsize\\raggedright\\noindent\n"
+        f"{body}\n\\end{{multicols}}"
+    )
+
+
+def _thousands(value: float) -> str:
+    return f"{round(value):,}".replace(",", "{,}")
+
+
+def export_attrition() -> Dict:
+    """Write research/attrition.tex. Returns a summary dict."""
+    lengths, titles = run_lengths(), ideas()
+    lines = ["% Generated by praxis/pillars/attrition.py - do not edit by hand."]
+    if lengths:
+        early = sum(1 for step in lengths if step < EARLY_STEPS)
+        lines += [
+            f"\\newcommand{{\\paperSurvivalRuns}}{{{len(lengths)}}}",
+            f"\\newcommand{{\\paperSurvivalMedian}}"
+            f"{{{_thousands(statistics.median(lengths))}}}",
+            f"\\newcommand{{\\paperSurvivalEarly}}{{{early}}}",
+            "\\newcommand{\\paperSurvivalFigure}{%\n"
+            + _survival_figure(lengths)
+            + "\n}",
+        ]
+    if titles:
+        lines += [
+            f"\\newcommand{{\\paperIdeaCount}}{{{len(titles)}}}",
+            "\\newcommand{\\paperIdeas}{%\n" + _ideas_tex(titles) + "\n}",
+        ]
+    with open(OUT_TEX, "w") as fh:
+        fh.write("\n".join(lines) + "\n")
+    return {"runs": len(lengths), "ideas": len(titles)}

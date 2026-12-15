@@ -1,9 +1,7 @@
 ---
 # Section 6 bullet: attention variants.
-section: framework
-order: 70
-requires:
-  thread: blind_watchmaking
+tags: [components]
+order: 80
 ---
 
 \item \textbf{Attention variants} (multi-head, sliding-window, gated, structured

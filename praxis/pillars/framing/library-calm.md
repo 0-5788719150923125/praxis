@@ -5,8 +5,6 @@
 # frozen phases and fixed lattice as alphabet and page, reconstruction and
 # prediction as neighboring pages, "the codec's continuous latent"), which only
 # the CALM codec builds.
-section: library
-order: 10
 requires:
   codec_mode: [calm]
 ---

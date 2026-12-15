@@ -2,10 +2,6 @@
 # Section 8.9: the boundary between what is built and what is conjectured,
 # claim by claim. The working register behind it is
 # next/paper_self_criticism.md.
-section: limitations
-order: 10
-requires:
-  thread: blind_watchmaking
 ---
 
 \subsection{Limitations}

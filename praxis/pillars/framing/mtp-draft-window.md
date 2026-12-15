@@ -1,24 +1,22 @@
 ---
 # The shared body of the multi-token section: the "short curve" reading and
 # the fox figure. Gated on ANY mtp_type (the intro fragment mtp-draft.yml
-# opens the subsection; a per-mechanism paragraph at order 14 sits between).
-# The figure reading (user-corrected several times, keep it): depth k
-# predicts t+k for EVERY t (training), and at inference the stack advances K
-# per step - each row is a successive MTP STEP re-deriving the full sequence,
-# slid K left, never a fragment. Spaces stay as byte-wide white teeth (pure
-# entropy, the patch boundaries); density is per-patch (heavy at the patch
-# head, decaying through the tail) and deepens per step; a fixed K-wide
-# window shows the stream sliding through, K per step; wiggly strands tie
-# every EARLIER view to the first token of the final one (phase-locking - the
-# final row is what they resolve into, so it draws no strand). Claims stay
-# inside what the run measures (per-depth draft acceptance, plus each
-# mechanism's own depth-distinctness readout), with the falsifier named -
-# the paper's standard. The prose is K-generic; the figure is an explicit
-# K=4 schematic. The caption is deliberately COMPACT (a reading guide only,
-# the argument lives in the body): the long form overflowed the text block
-# and collided with the page-number footer.
-section: harmonic
-order: 15
+# opens the subsection; a paragraph tagged mtp-mechanism sits between). The
+# figure reading (user-corrected several times, keep it): depth k predicts t+k
+# for EVERY t (training), and at inference the stack advances K per step -
+# each row is a successive MTP STEP re-deriving the full sequence, slid K
+# left, never a fragment. Spaces stay as byte-wide white teeth (pure entropy,
+# the patch boundaries); density is per-patch (heavy at the patch head,
+# decaying through the tail) and deepens per step; a fixed K-wide window shows
+# the stream sliding through, K per step; wiggly strands tie every EARLIER
+# view to the first token of the final one (phase-locking - the final row is
+# what they resolve into, so it draws no strand). Claims stay inside what the
+# run measures (per-depth draft acceptance, plus each mechanism's own
+# depth-distinctness readout), with the falsifier named - the paper's
+# standard. The prose is K-generic; the figure is an explicit K=4 schematic.
+# The caption is deliberately COMPACT (a reading guide only, the argument
+# lives in the body): the long form overflowed the text block and collided
+# with the page-number footer.
 requires:
   mtp_type: "*"
 ---

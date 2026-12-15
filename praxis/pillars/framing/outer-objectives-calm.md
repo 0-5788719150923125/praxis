@@ -6,8 +6,7 @@
 # losses, so a byte-latent run reading that paragraph was being told about
 # machinery it does not have. One of three mutually-exclusive codec_mode
 # variants; K is described by tokenizer granularity rather than by naming runs.
-section: outer
-order: 10
+tags: [outer-objectives]
 requires:
   codec_mode: [calm]
 ---

@@ -28,10 +28,9 @@ That is the standard. Every entry below is measured against it.
 2. **Name the observation** - an existing logged metric wherever possible, not
    a study that would have to be commissioned.
 3. **Name the falsifier** - the outcome that retires the claim, in advance.
-4. **Put it in a framing fragment**, not in `body.tex`, which is a skeleton
-   of hooks and holds no prose. Run-independent prose belongs in a fragment
-   gated on the thread alone (`requires: thread: blind_watchmaking`), and a
-   fragment carries its own `\cite` with it. See
+4. **Put it in a framing fragment** and pull it from the paper's outline
+   (`praxis/pillars/threads/`). `requires` holds facts about the run only, and
+   a fragment carries its own `\cite` with it. See
    `feedback_paper_conditional_references` in memory.
 
 ## Entries

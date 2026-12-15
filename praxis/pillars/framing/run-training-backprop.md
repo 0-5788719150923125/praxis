@@ -1,7 +1,6 @@
 ---
 # Run clause for the trainers bullet: backpropagation, no expert pool.
-section: run-training
-order: 10
+tags: [run-training]
 requires:
   trainer_family: [backpropagation]
   expert_pool: [false]

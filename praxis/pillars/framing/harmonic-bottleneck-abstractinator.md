@@ -1,10 +1,10 @@
 ---
-# Replaces the residual-VQ addendum (order 12, uses_harmonic_bottleneck: false)
+# Replaces the residual-VQ addendum (uses_harmonic_bottleneck: false)
 # when the Abstractinator's bottleneck operates in the harmonic frame: the
 # CALM-bridge conjecture is no longer stated, it is the run. Claims stay inside
 # what the run can show, with the falsifier named - the paper's standard.
-section: harmonic
-order: 12
+tags: [harmonic-codec]
+order: 30
 requires:
   uses_harmonic_bottleneck: [true]
 ---

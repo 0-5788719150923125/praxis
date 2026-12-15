@@ -1,10 +1,7 @@
 ---
 # Section 2, the dropoff entry: the tip sink, the dual of ghostmax. Defined
 # only where the run builds it (uses_dropoff).
-section: definitions
-order: 6
 requires:
-  thread: blind_watchmaking
   uses_dropoff: [true]
 ---
 

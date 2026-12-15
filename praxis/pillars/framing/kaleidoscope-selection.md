@@ -1,10 +1,8 @@
 ---
 # The structural limit, which applies to every kaleido variant and survives any
-# coordinate warp. Split out from the acuity discussion (order 28) precisely
+# coordinate warp. Split out from the acuity discussion precisely
 # because that one is fixable and this one is not - merging them was the error
 # the first draft of this section made.
-section: harmonic
-order: 29
 requires:
   attention_type: [kaleido*]
 ---

@@ -1,17 +1,17 @@
-"""Loader for the paper's conditionally-rendered sections.
+"""The paper's prose library, and the composer that fills a paper's outline.
 
 Each fragment is one document in this package's ``framing/`` directory (data
 only - id is the filename stem; format in :mod:`praxis.pillars.prose`); all
-logic lives here. A fragment declares a ``requires`` predicate over
-the resolved experiment config and carries one self-contained chunk of LaTeX
-(typically a ``\\subsection``), so the paper never claims geometry it didn't
-build.
+logic lives here. A fragment says what it is about and what a run must have
+built for it to be true, so the paper never claims geometry it didn't build. It
+says nothing about which paper prints it, or where: that is the paper's outline
+(:mod:`praxis.pillars.thread`).
 
 A fragment file::
 
     ---
-    section: harmonic           # paper anchor it slots into
-    order: 20                   # sort within the section
+    tags: [loop]                # optional; lets an outline pull the whole family
+    order: 20                   # optional; place among fragments sharing a tag
     requires:                   # AND across keys, OR (fnmatch) within a key
       classifier_type: [crystal, prismatic]
     ---
@@ -23,21 +23,18 @@ A fragment file::
 
 Matching: a fragment is active when, for every key in ``requires``, the run's
 value matches at least one accepted value (``fnmatch`` patterns allowed, e.g.
-``calm*``). An empty/absent ``requires`` always renders. The export tool groups
-active fragments by ``section`` and concatenates each group's bodies (in
-``order``) into one ``\\paperFraming<Section>`` macro that ``body.tex`` drops in.
+``calm*``). An empty/absent ``requires`` always holds.
 
-Threads: the paper being built is one more gate key, ``thread`` (the
-``--title`` layout, :mod:`praxis.pillars.thread`). Prose that argues one
-paper's thesis names it (``thread: blind_watchmaking``), so another thread
-built on the same ``body.tex`` hooks does not inherit it. A fragment that only
-describes a mechanism gates on the config alone and is shared.
+Splicing: ``\\paperPull{name}`` inside any prose is replaced by what an outline
+entry of that name would print, so a list can hold its items and a paragraph can
+end on the run's own clause.
 
 Switches: a phrase or a figure detail that turns on one gate key is not worth
 a fragment, so each key in ``SWITCHES`` is also emitted as a TeX conditional
-(``\\ifpaperGhostmax``, ``\\ifpaperHarmonic``) that ``body.tex`` and the
-fragments branch on in place. ``main.tex`` declares each one false, so a clean
-checkout claims nothing it didn't build.
+(``\\ifpaperGhostmax``, ``\\ifpaperHarmonic``) that fragments branch on in
+place. ``main.tex`` declares each one false, so a clean checkout claims nothing
+it didn't build. A thesis some paper ``argues`` is a switch too
+(``\\ifpaperHarmonicThesis``), declared beside the prose that uses it.
 """
 
 from __future__ import annotations
@@ -45,16 +42,18 @@ from __future__ import annotations
 import glob
 import json
 import os
+import re
 from dataclasses import dataclass, field
 from fnmatch import fnmatch
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, Iterable, List, Optional, Tuple, Union
 
+from praxis import registry
 from praxis.cli.loaders.experiments import load_rendered_config
 from praxis.pillars.prose import paragraphs, read_document
 from praxis.pillars.proofs import PROOFS, render_proof
 from praxis.pillars.runs import experiment_name, experiment_stems
-from praxis.pillars.thread import DEFAULT_THREAD
+from praxis.pillars.thread import Heading, Item, Thread, resolve_thread
 from praxis.migrations import rename_legacy_config
 
 # Fragment definitions live in this package's own directory, beside this file.
@@ -78,8 +77,8 @@ class Fragment:
     """One gated chunk of paper prose, loaded from a framing/*.md file."""
 
     id: str
-    section: str
     body: str
+    tags: Tuple[str, ...] = ()
     requires: Dict[str, List[str]] = field(default_factory=dict)
     order: int = 100
     proofs: List[str] = field(default_factory=list)
@@ -123,16 +122,17 @@ def _match_one(value, pat) -> bool:
 
 def _load_fragment(path: Path) -> Fragment:
     raw, body = read_document(path)
-    if "section" not in raw or not body.strip():
-        raise ValueError(f"{path.name}: framing must define 'section' and a body")
+    unknown = set(raw) - {"tags", "order", "requires", "proofs"}
+    if unknown or not body.strip():
+        raise ValueError(f"{path.name}: needs a body, and knows no {sorted(unknown)}")
     requires = raw.get("requires") or {}
     # Normalize scalar values to single-element lists so requires entries may be
     # written as either `key: value` or `key: [a, b]`.
     requires = {k: v if isinstance(v, list) else [v] for k, v in requires.items()}
     return Fragment(
         id=path.stem,
-        section=raw["section"],
         body=paragraphs(body),
+        tags=tuple(raw.get("tags") or ()),
         requires=requires,
         order=raw.get("order", 100),
         proofs=list(raw.get("proofs") or []),
@@ -148,13 +148,11 @@ FRAMING: Dict[str, Fragment] = load_framings()
 
 
 def active_fragments(config: Dict) -> List[Fragment]:
-    """Fragments whose ``requires`` are satisfied by ``config``, sorted for
-    rendering (by section, then ``order``, then ``id`` for stability)."""
-    active = [f for f in FRAMING.values() if f.matches(config)]
-    return sorted(active, key=lambda f: (f.section, f.order, f.id))
+    """The fragments that are true of ``config``, by id, whichever paper is built."""
+    return [f for f in FRAMING.values() if f.matches(config)]
 
 
-# ─── Rendering (which fragments the paper sees, for a given run) ──────────────
+# ─── The run being written up ─────────────────────────────────────────────────
 
 
 def newest_experiment() -> Optional[str]:
@@ -173,16 +171,15 @@ def newest_experiment() -> Optional[str]:
     return name or None
 
 
-def resolve_config(experiment: str, thread: Optional[str] = None) -> Dict:
+def resolve_config(experiment: str) -> Dict:
     """Flat config dict for an experiment (extends chain resolved, legacy keys
     such as ``head_type`` translated), augmented with derived keys that
-    fragments can gate on. ``thread`` is the paper being built (default: the
-    default thread)."""
+    fragments can gate on."""
     path = EXP_DIR / f"{experiment}.yml"
     if not path.exists():
         raise FileNotFoundError(f"no experiment '{experiment}' at {path}")
     config = rename_legacy_config(load_rendered_config(path, experiments_dir=EXP_DIR))
-    return _augment({**config, "thread": thread})
+    return _augment(config)
 
 
 def _encoder_traits(encoder: str) -> Dict[str, bool]:
@@ -246,10 +243,6 @@ def _augment(config: Dict) -> Dict:
     shows up under more than one config (the matcher itself only ORs within a
     single key)."""
     derived: Dict = {}
-
-    # Which paper is being built. Not a property of the run, but gated on the
-    # same way: thesis prose names its thread, mechanism prose does not.
-    derived["thread"] = config.get("thread") or DEFAULT_THREAD
 
     # recurrent_steps: how many times the same physical layers are revisited. The
     # decoder loops ``depth`` times over ``num_layers`` experts, so depth>num_layers
@@ -369,60 +362,126 @@ def _augment(config: Dict) -> Dict:
     return {**config, **derived}
 
 
-def _section_macro(section: str) -> str:
-    """Section anchor -> macro name, e.g. 'harmonic' -> 'paperFramingHarmonic'."""
-    camel = "".join(p.capitalize() for p in section.replace("_", "-").split("-"))
-    return f"paperFraming{camel}"
+# ─── Composing a paper from its outline ───────────────────────────────────────
+
+HEADINGS = ("section", "subsection", "subsubsection")
+_SPLICE = re.compile(r"\\paperPull\{([^{}]+)\}")
 
 
-def render(config: Dict) -> Tuple[str, Dict]:
-    """The framing.tex body and a summary, for one run's resolved config."""
-    active = active_fragments(config)
-    sections: Dict[str, List[str]] = {}
-    rendered_proofs: set = set()
-    for frag in active:
-        block = frag.body
-        # Inline proofs: render each cited proof once, beside its first active
-        # framing ("you get what you give" - the live framing pulls in its proof).
-        for pkey in frag.proofs:
-            if pkey in rendered_proofs:
+def thesis_switch(thesis: str) -> str:
+    """A thesis -> its TeX conditional, e.g. ``harmonic-thesis`` ->
+    ``paperHarmonicThesis``."""
+    return "paper" + "".join(word.capitalize() for word in thesis.split("-"))
+
+
+def theses() -> List[str]:
+    """Every thesis some paper argues."""
+    papers = registry.namespace("threads")
+    return sorted({t for key in papers for t in registry.lookup("threads", key).argues})
+
+
+def select(name: str, thread: Thread) -> List[Fragment]:
+    """The fragments an outline entry names: one by id, or all carrying the tag."""
+    if name in FRAMING:
+        return [FRAMING[name]]
+    tagged = [f for f in FRAMING.values() if name in f.tags]
+    if not tagged:
+        raise ValueError(
+            f"{thread.key}: '{name}' is no piece of the paper, fragment or tag"
+        )
+    return sorted(tagged, key=lambda f: (f.order, f.id))
+
+
+class Composer:
+    """Prints one paper for one run, remembering what it has already printed."""
+
+    def __init__(self, thread: Thread, config: Dict):
+        self.thread = thread
+        self.config = config
+        self.own: List[str] = []
+        self.fragments: List[str] = []
+        self.proofs: List[str] = []
+
+    def items(self, items: Iterable[Item], depth: int = 0) -> str:
+        """A stretch of outline as LaTeX, headings at ``depth``."""
+        blocks = []
+        for item in items:
+            if not isinstance(item, Heading):
+                blocks.append(self.pull(item))
                 continue
-            proof = PROOFS.get(pkey)
-            if proof is not None:
-                block += "\n\n" + render_proof(proof)
-                rendered_proofs.add(pkey)
-        sections.setdefault(frag.section, []).append(block)
+            body = self.items(item.pull, depth + 1)
+            if body:
+                label = f"\n\\label{{sec:{item.label}}}" if item.label else ""
+                blocks.append(f"\\{HEADINGS[depth]}{{{item.title}}}{label}\n\n{body}")
+        return "\n\n".join(filter(None, blocks))
+
+    def pull(self, name: str) -> str:
+        """The prose ``name`` stands for, less what this run did not build and
+        what has been printed above."""
+        if name in self.thread.prose:
+            if name in self.own:
+                return ""
+            self.own.append(name)
+            return self._splice(self.thread.prose[name])
+        blocks = []
+        for fragment in select(name, self.thread):
+            if fragment.id in self.fragments or not fragment.matches(self.config):
+                continue
+            self.fragments.append(fragment.id)
+            blocks.append(self._splice(fragment.body))
+            # A cited proof prints once, beside the first passage that leans on it.
+            for key in fragment.proofs:
+                if key in PROOFS and key not in self.proofs:
+                    self.proofs.append(key)
+                    blocks.append(render_proof(PROOFS[key]))
+        return "\n\n".join(blocks)
+
+    def _splice(self, text: str) -> str:
+        return _SPLICE.sub(lambda match: self.pull(match.group(1)), text)
+
+
+def render(config: Dict, thread: Union[Thread, str, None] = None) -> Tuple[str, Dict]:
+    """The framing.tex body and a summary: ``thread`` written up for one run's
+    resolved config."""
+    thread = resolve_thread(thread)
+    composer = Composer(thread, config)
+    abstract = composer.pull("abstract") if "abstract" in thread.prose else ""
+    body = composer.items(thread.outline)
+    appendix = composer.items(thread.appendix)
+    closing = composer.items(thread.closing)
+    macros = {
+        "paperAbstract": abstract
+        and f"\\begin{{abstract}}\n{abstract}\n\\end{{abstract}}",
+        "paperBody": body,
+        "paperAppendix": appendix and f"\\appendix\n\n{appendix}",
+        "paperClosing": closing,
+    }
 
     lines = ["% Generated by praxis/pillars/framing - do not edit by hand."]
     for key, name in SWITCHES.items():
         lines.append(f"\\{name}{'true' if config.get(key) else 'false'}")
-    for section, blocks in sorted(sections.items()):
-        bodies = "\n\n".join(blocks)
-        lines.append(f"\\newcommand{{\\{_section_macro(section)}}}{{%\n{bodies}\n}}")
-
-    section_ids: Dict[str, List[str]] = {}
-    for frag in active:
-        section_ids.setdefault(frag.section, []).append(frag.id)
-    summary = {
-        "active": [f.id for f in active],
-        "skipped": [fid for fid in FRAMING if fid not in {f.id for f in active}],
-        "sections": section_ids,
-        "proofs": sorted(rendered_proofs),
+    for thesis in theses():
+        name = thesis_switch(thesis)
+        lines.append(f"\\newif\\if{name}")
+        lines.append(f"\\{name}{'true' if thesis in thread.argues else 'false'}")
+    for name, text in macros.items():
+        lines.append(f"\\newcommand{{\\{name}}}{{%\n{text}\n}}")
+    return "\n".join(lines) + "\n", {
+        "active": composer.fragments,
+        "skipped": [fid for fid in FRAMING if fid not in composer.fragments],
+        "proofs": sorted(composer.proofs),
     }
-    return "\n".join(lines) + "\n", summary
 
 
 def export_framing(
-    experiment: Optional[str] = None, thread: Optional[str] = None
+    experiment: Optional[str] = None, thread: Union[Thread, str, None] = None
 ) -> Dict:
-    """Resolve the run's active fragments and write research/framing.tex.
-    ``experiment`` defaults to the newest run's, ``thread`` to the default
-    thread. Returns a summary dict."""
-    if experiment is None:
-        experiment = newest_experiment()
-    if not experiment:
-        raise ValueError("could not determine an experiment (none found)")
-    body, summary = render(resolve_config(experiment, thread))
+    """Write research/framing.tex: ``thread`` (default: the default one) written up
+    for ``experiment`` (default: the newest run's). With no run to report, only
+    what holds without one is printed. Returns a summary dict."""
+    experiment = experiment or newest_experiment()
+    config = resolve_config(experiment) if experiment else {}
+    body, summary = render(config, thread)
     OUT_PATH.write_text(body)
     summary["experiment"] = experiment
     return summary

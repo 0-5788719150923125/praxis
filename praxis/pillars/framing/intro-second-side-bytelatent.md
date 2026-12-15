@@ -5,8 +5,7 @@
 # paper is arguing. What changes is the claim's ownership: it is named as
 # established prior work, not as machinery this run carries, and the forward
 # reference points at the encoder section this run actually fills.
-section: intro
-order: 10
+tags: [intro-codec]
 requires:
   codec_mode: [byte_latent]
 ---

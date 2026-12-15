@@ -1,13 +1,12 @@
 ---
 # The transformer mechanism paragraph of the multi-token family: sits between
-# the generic intro (mtp-draft, order 13) and the shared short-curve/figure body
-# (mtp-draft-window, order 15). This mode had NO mechanism paragraph before, so
+# the generic intro (mtp-draft) and the shared short-curve/figure body
+# (mtp-draft-window). This mode had NO mechanism paragraph before, so
 # a transformer-bank run rendered the intro's parameter-sharing prose with
 # nothing to correct it - which is precisely backwards, since this is the one
 # bank that shares nothing. Named plainly here so the claim lands only on the
 # run that has it.
-section: harmonic
-order: 14
+tags: [mtp-mechanism]
 requires:
   mtp_type: [transformer]
 ---

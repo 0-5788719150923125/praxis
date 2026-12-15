@@ -2,10 +2,6 @@
 # Section 3.2, the claim the section exists for: bias and variance sit in
 # separate parameters with separate gradients, and the split is claimed to
 # be clean, not merely present.
-section: manifold
-order: 28
-requires:
-  thread: blind_watchmaking
 ---
 
 The point is that these are \textit{separate parameters with separate

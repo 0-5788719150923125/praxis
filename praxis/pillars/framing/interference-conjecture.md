@@ -3,10 +3,6 @@
 # spends resources linearly in the patterns it holds; an interference model
 # needs on the order of log N components. Carries fig:scaling. The counting
 # half is derived in interference-capacity, which follows.
-section: interference
-order: 5
-requires:
-  thread: blind_watchmaking
 ---
 
 \subsection{Linear consensus, logarithmic composition}

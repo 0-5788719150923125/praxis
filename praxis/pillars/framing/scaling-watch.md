@@ -1,16 +1,9 @@
 ---
 # Section 5 heading and 5.1, "The watch": the title's metaphor held literally.
-# Gears that turn in unison against gears turned in sequence; the frozen phases
-# as the teeth, the amplitude grid as the mainspring. How a run turns it is
-# "Turning the gears" (section: turning), after the conjecture.
-section: scaling
-order: 10
-requires:
-  thread: blind_watchmaking
+# Gears that turn in unison against gears turned in sequence; the frozen
+# phases as the teeth, the amplitude grid as the mainspring. How a run turns
+# it is "Turning the gears" (turning-gears), after the conjecture.
 ---
-
-\section{The Scaling Conjecture}
-\label{sec:scaling}
 
 \subsection{The watch}
 

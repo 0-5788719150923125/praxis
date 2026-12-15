@@ -1,7 +1,6 @@
 ---
 # Abstract's second-component clause, byte-latent variant (calm-e is here).
-section: abstract
-order: 10
+tags: [abstract-codec]
 requires:
   codec_mode: [byte_latent]
 ---

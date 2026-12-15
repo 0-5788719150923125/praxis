@@ -5,8 +5,7 @@
 # not have one, and saying so is better than importing the attack dial from a
 # regime this run is not in. Fires when uses_abstractinator is false and the
 # codec is not CALM, so it can never collide with its two siblings.
-section: flip
-order: 10
+tags: [flip]
 requires:
   codec_mode: [byte_latent, standard]
   uses_abstractinator: [false]

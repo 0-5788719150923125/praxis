@@ -2,8 +2,6 @@
 # kl_log_reinject (praxis/halting/reinject.py): Huginn's recurrence under the KL
 # gate - noise start, input re-read every turn, per-position exits at inference.
 # Follows halting-log-prior.
-section: turning
-order: 42
 requires:
   halting_type: [kl_log_reinject]
   recurrent_steps: [">1"]

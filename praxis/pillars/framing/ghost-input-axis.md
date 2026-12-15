@@ -5,8 +5,6 @@
 # and is the reason ghosting is not interchangeable with compression. Kept
 # deliberately short and free of results: no arm has yet separated the algebra
 # from the halving, and this must not read as if one had.
-section: turning
-order: 38
 requires:
   transform_type: ["ghost_*"]
 ---

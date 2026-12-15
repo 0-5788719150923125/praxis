@@ -1,6 +1,116 @@
 ---
 title: Blind Watchmaking
 subtitle: Harmonic Latent Spaces and the Geometry of Bias and Variance
+argues: [harmonic-thesis]
+outline:
+  - title: Introduction
+    pull: [introduction]
+  - title: Definitions
+    label: definitions
+    pull:
+      - definitions-vocabulary
+      - definitions-ghostmax
+      - definitions-dropoff
+      - definitions-carriers
+  - title: The Mean and the Manifold
+    label: manifold
+    pull:
+      - manifold-tradeoff
+      - manifold-field
+      - manifold-field-concentration
+      - manifold-delta
+      - manifold-delta-basis
+      - manifold-separate-parameters
+      - manifold-temperature
+      - manifold-figure-temperature
+      - manifold-temperature-calm
+      - manifold-temperature-halo
+      - manifold-which-variance
+  - title: Harmonic Latent Space
+    label: harmonic
+    pull:
+      - harmonic-codec
+      - mtp-draft
+      - mtp-mechanism
+      - mtp-draft-window
+      - geometry-looks-like-nature
+      - activation
+      - attention
+      - halo-energy-ring
+      - kaleidoscope-attention
+      - kaleidoscope-coords
+      - kaleidoscope-selection
+      - the-seed-dissolves
+      - harmonic-titans-memory
+      - memory-depth-bank
+      - memory-dual-regime
+      # The outer representation.
+      - outer-pressure
+      - outer-objectives
+      - library-calm
+      - extrapolation-claim
+      - extrapolation-mtp
+      - extrapolation-serpent-rnn
+      - rim-sinks-both
+      - rim-sinks-head
+      - rim-masks-figure
+      - rim-information-density
+      - rim-density-measurement
+      - flip
+      - outer-coupled-in-time
+      - outer-event-driven
+      - outer-seam
+  - title: The Scaling Conjecture
+    label: scaling
+    pull:
+      - scaling-watch
+      - interference-conjecture
+      - interference-capacity
+      - turning-gears
+      - recurrent-watch
+      - loop
+      - prismatic-watch
+      - capacity-compute
+      - ghost-input-axis
+      - halting-trinary
+      - halting-log-prior
+      - halting-reinject
+      - abundance-frontier
+      - edge-float-nonlinearity
+  - title: The Praxis Framework
+    label: framework
+    pull:
+      - framework-registry
+      - training-as-geometry
+      - framework-weight-decay
+      - framework-configuration
+  - title: Attention as a Constructor
+    label: constructor
+    pull:
+      - constructor-register
+      - prismatic-constructor
+      - constructor-observer-effect
+  - title: Discussion
+    pull:
+      - observers-opening-question
+      - observers-tractability
+      - coupling-felt-observer
+      - entrainment-reconciliation
+      - entrainment-open-system
+      - temperament-structure
+      - watchmaking-literal
+      - watchmaker
+      - watchmaking-tempo
+      - watchmaking-practitioner
+      - architecture-separation
+      - computation-direction
+      - self-evolution
+      - standing-conjectures
+      - limitations
+      - conclusion-ascent
+  - title: Conclusion
+    pull: [conclusion]
+appendix: [current-experiment]
 pillars:
   - runs
   - datasets
@@ -37,16 +147,16 @@ the geometry of its representation - the shape of the space its weights are
 allowed to occupy. Approximation says the destination exists; geometry says
 which destinations are reachable, and how cheaply. We make that concrete with
 two components of the Praxis framework~\cite{praxis2025}: a harmonic head that
-writes a learned standing wave over its features, and \paperFramingAbstract In
-both, the classical bias-variance tradeoff stops being a single dial. A static,
-population-average rhythm (the spectrum the field phase-locks to) is pure bias;
-an input-conditional modulation of that rhythm is structured variance; and we
-conjecture that the two occupy orthogonal axes of a harmonic latent space, so
-that they can be lowered together rather than traded against each other. This
-motivates a second conjecture, about cost: covering patterns one mean at a time
-scales linearly in the patterns to be expressed, while composing them by
-interference scales logarithmically, because $K$ frequency components address
-exponentially many configurations. That count is proved in
+writes a learned standing wave over its features, and \paperPull{abstract-codec}
+In both, the classical bias-variance tradeoff stops being a single dial. A
+static, population-average rhythm (the spectrum the field phase-locks to) is
+pure bias; an input-conditional modulation of that rhythm is structured
+variance; and we conjecture that the two occupy orthogonal axes of a harmonic
+latent space, so that they can be lowered together rather than traded against
+each other. This motivates a second conjecture, about cost: covering patterns
+one mean at a time scales linearly in the patterns to be expressed, while
+composing them by interference scales logarithmically, because $K$ frequency
+components address exponentially many configurations. That count is proved in
 Section~\ref{sec:scaling}; whether a fixed harmonic basis lets training reach
 those configurations where a learned basis does not is the open question, and
 remains to be measured. The framework exists so that the reader can test it.
@@ -89,7 +199,7 @@ frequency amplitudes with irrational, frozen phases. A \textit{static} amplitude
 grid produces the same field for every input: it is the corpus-average rhythm,
 maximum bias, a flat-by-construction prior. Making those amplitudes depend on
 the input adds \textit{structured} variance - deviation that still respects the
-learned harmonic constraints. \paperFramingIntro{} From these two we draw a
+learned harmonic constraints. \paperPull{intro-codec} From these two we draw a
 scaling conjecture (Section~\ref{sec:scaling}): a code with one unit per pattern
 costs linearly in $N$ patterns, a code that composes them by interference costs
 $\log N$, and a fixed harmonic basis moves a model toward the second.

@@ -14,11 +14,7 @@
 # claim a view from outside thought. The belief that minds are small is a prior
 # too (Mitchell: no learner is without one), and is not exempt from evidence.
 #
-# Gated on the thread only.
-section: entrainment
-order: 10
-requires:
-  thread: blind_watchmaking
+# Not gated on the run.
 ---
 
 Carried to its edge, the same thought reaches a claim worth defending: that a

@@ -52,7 +52,7 @@ is a much smaller ask than a theorem about a function space.
 
 ## 1. Where the paper makes the claim
 
-`praxis/pillars/framing/` (rendered into `research/framing.tex` as `\paperFramingScaling`):
+`praxis/pillars/framing/` (rendered into `research/framing.tex`):
 
 > The forced structure is the mechanism by which that payment buys anything. A
 > harmonic field, a continuous latent, an autoregressive factorization - each is
@@ -165,7 +165,7 @@ zero exactly when the property holds. Candidates that already have a home:
 | Causality | `d out_t / d in_s` for `s > t`, via autograd | 0 | `project_smear_causality_leak` |
 | Gate count | instrument the gate, count boundaries, expect `D/L - 1` | 0 | `lemma-ternary-gate.yml` |
 | Harmonic isometry | Gram matrix of the realized basis vs `(n/2) I` | 0 | `proof-interference-capacity.yml` |
-| AR normalization | probabilities sum to 1; joint factorizes | 0 | `\paperFramingScaling` |
+| AR normalization | probabilities sum to 1; joint factorizes | 0 | `interference-conjecture` |
 | **Koopman linearity** | **DMD residual on mode coefficients across depth steps** | **1** | **`body.tex:44`** |
 | Bias/variance orthogonality | loss-Hessian cross-block via HVP | 1 | `bias-variance-decoupling.yml`, roadmap:109 |
 

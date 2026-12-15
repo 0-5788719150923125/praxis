@@ -17,10 +17,14 @@ halting.tex
 ghostmax.tex
 optimization.tex
 title.tex
-thread.tex
 evolution_vars.tex
 strands.tex
 conjectures.tex
+retractions.tex
+failures.tex
+interference.tex
+attrition.tex
+census.tex
 authors.tex
 citations.bib
 evolution.tex

@@ -7,8 +7,8 @@
 # path), and the reason to doubt it is learned under a last-turn gradient;
 # splices the measured weights and swap cost through paperLoopHistoryReading.
 # Names no wrapped activation: activation-serpent reports that where it runs.
-section: turning
-order: 32
+tags: [loop]
+order: 30
 requires:
   activation_mode: [loop_history]
   halting_type: [equilibrium]

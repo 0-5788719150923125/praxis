@@ -1,14 +1,14 @@
 """Prose documents: the paper's stored text, as a file a person can just type.
 
 A document is a ``.md`` file in two parts. The first is front matter, YAML
-between two ``---`` lines, for what the code reads (which section, which
-order, what the run must have built). Everything after it is the prose, in
+between two ``---`` lines, for what the code reads (its tags, what the
+run must have built, a paper's outline). Everything after it is the prose, in
 LaTeX, with no indentation and no quoting::
 
     ---
     # Notes for whoever edits the file go here, as YAML comments.
-    section: harmonic
-    order: 20
+    tags: [loop]
+    requires: {halting_type: equilibrium}
     ---
 
     Wrap lines wherever you like. A blank line starts a new paragraph.

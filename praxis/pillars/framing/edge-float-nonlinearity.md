@@ -14,12 +14,8 @@
 # (>99% train). Mechanism is underflow/denormals NEAR ZERO - do not describe it
 # as the large-magnitude end, which is a different boundary.
 #
-# Gated on the thread only: the claim is about float arithmetic, so it holds for
+# Not gated on the run: the claim is about float arithmetic, so it holds for
 # every run, but the prose lands on this paper's cumulative-selection argument.
-section: edge
-order: 10
-requires:
-  thread: blind_watchmaking
 ---
 
 \subsection{The exponential edge}

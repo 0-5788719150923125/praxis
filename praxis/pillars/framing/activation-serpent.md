@@ -2,13 +2,12 @@
 # Serpent (praxis/activations/serpent.py), the periodic activation of the
 # byte-latent-g lineage. Not reported anywhere in the paper before; the only
 # Serpent prose was the MTP bank's.
-section: harmonic
-order: 22
+tags: [activation]
 requires:
   activations: [serpent]
 ---
-The oscillation is not confined to an output head or a codec. The feedforward
-nonlinearity in this run is Serpent, an extension of
+\ifpaperHarmonicThesis The oscillation is not confined to an output head or a
+codec. \fi The feedforward nonlinearity in this run is Serpent, an extension of
 Snake~\cite{ziyin2020snake}: \(y = x + \sin^2(\alpha x)\,\alpha/(\alpha^2 +
 \varepsilon^2) + \gamma \sin(\beta x)\), with \(\alpha\), \(\beta\) and
 \(\gamma\) learned per feature. Snake's argument is that ReLU, tanh and sigmoid

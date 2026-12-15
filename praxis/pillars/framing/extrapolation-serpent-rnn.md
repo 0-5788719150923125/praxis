@@ -6,8 +6,6 @@
 # unrolled, O(1) params in depth - and the only thing missing at K+1 is the
 # per-depth signature, which is zero-initialized. Stated as an affordance, NOT
 # as a result: the unroll has not been run, and the fragment says so.
-section: extrapolation
-order: 30
 requires:
   mtp_type: [serpent_rnn]
 ---

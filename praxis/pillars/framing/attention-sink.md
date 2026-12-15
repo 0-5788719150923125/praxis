@@ -3,8 +3,7 @@
 # attention registry (praxis.attention.uses_ghostmax, a class trait) rather
 # than matched on profile names: a hand list here once read `causal`, which
 # no resolved config carries, so every self_attention run lost this section.
-section: harmonic
-order: 25
+tags: [attention]
 requires:
   uses_ghostmax: [true]
 proofs: [proof-ghostmax]
@@ -27,9 +26,10 @@ head with no way to say ``no match'' dumps its forced weight somewhere,
 producing the activation outliers that wreck low-bit quantization. The ghost
 removes them.
 
-This matters for a harmonic model specifically. A standing wave is built from
-superposed components, and a head with no off switch injects a forced average
-into the residual stream at every position - broadband energy the field must
-then cancel. The sink lets attention go quiet where there is no signal, so the
-harmonic field is spared the noise a head would otherwise be obligated to emit.
-Dampening is the mechanism by which the geometry is allowed to stay clean.
+\ifpaperHarmonicThesis This matters for a harmonic model specifically. A
+standing wave is built from superposed components, and a head with no off switch
+injects a forced average into the residual stream at every position - broadband
+energy the field must then cancel. The sink lets attention go quiet where there
+is no signal, so the harmonic field is spared the noise a head would otherwise
+be obligated to emit. Dampening is the mechanism by which the geometry is
+allowed to stay clean.\fi

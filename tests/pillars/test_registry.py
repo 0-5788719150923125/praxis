@@ -20,17 +20,12 @@ def test_every_projection_renders(name, monkeypatch):
         assert out.startswith(b"<?xml")
 
 
-def test_the_named_threads_are_discovered():
-    assert {"blind_watchmaking", "good_get_gooder"} <= set(
-        registry.namespace("threads")
-    )
-
-
 @pytest.mark.parametrize("key", list(registry.namespace("threads")))
 def test_every_thread_is_well_formed(key):
     from praxis.pillars.build import STEPS
 
     thread = registry.lookup("threads", key)
-    assert thread.title and thread.pillars
+    assert thread.title and thread.outline
+    assert "framing" in thread.pillars  # writes the paper itself
     unknown = set(thread.pillars) - set(STEPS)
     assert not unknown, f"{key} names unknown steps: {unknown}"

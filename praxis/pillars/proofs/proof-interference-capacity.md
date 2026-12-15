@@ -5,7 +5,7 @@
 # envelope caps capacity unless high-frequency amplitude grows against it,
 # which is measurable on the spectrum heatmap the head already exposes.
 kind: proposition
-supports: [interference-capacity]
+supports: [interference-capacity, capacity-and-its-limit]
 ---
 
 # statement
@@ -59,5 +59,6 @@ diverges logarithmically at $\alpha = 1$.
 
 The count is a statement about which fields are \emph{representable and
 mutually resolvable}, not about which are reachable by gradient descent - the
-representational layer of the three-way split this paper draws elsewhere, and
-the layer on which universal approximation is likewise silent about cost.
+representational layer\ifpaperHarmonicThesis{} of the three-way split this paper
+draws elsewhere\fi, and the layer on which universal approximation is likewise
+silent about cost.

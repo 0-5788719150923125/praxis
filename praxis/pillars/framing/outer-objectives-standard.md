@@ -5,8 +5,7 @@
 # the section's argument to the sinks, which is where the surrounding prose
 # (ghostmax at the head, and dropoff at the tip when the run builds it)
 # carries it anyway.
-section: outer
-order: 10
+tags: [outer-objectives]
 requires:
   codec_mode: [standard]
 ---

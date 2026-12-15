@@ -6,8 +6,6 @@
 # formula sits OUTSIDE the black disc in dark text with a leader to the dashed
 # target circle - the earlier light-orange label crossed the orange glow and
 # the white page edge and was unreadable on both.
-section: harmonic
-order: 25
 requires:
   uses_halo: true
 ---

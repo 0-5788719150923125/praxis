@@ -7,12 +7,8 @@
 # million-parameter model cannot use; a local code is a rival good and a
 # distributed one non-rival, with interference (crosstalk) as the congestion
 # price, affordable under sparse demand; the two figures are the two economies.
-# Gated on the thread only: a reading of the paper's own figures. Idea and
+# Not gated on the run: a reading of the paper's own figures. Idea and
 # corrections are in next/abundance.md.
-section: abundance
-order: 10
-requires:
-  thread: blind_watchmaking
 ---
 
 \subsection{Scarcity and abundance}

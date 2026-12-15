@@ -1,14 +1,13 @@
 ---
 # The per_depth mechanism paragraph of the multi-token family: sits between the
-# generic intro (mtp-draft, order 13) and the shared short-curve/figure body
-# (mtp-draft-window, order 15). Gated on the independent bank alone, so the
+# generic intro (mtp-draft) and the shared short-curve/figure body
+# (mtp-draft-window). Gated on the independent bank alone, so the
 # paper only describes per-depth parameters when the run actually built them.
 #
 # The counterpart to mtp-serpent-rnn-mechanism: that fragment argues the
 # correlation between adjacent offsets is strong enough to build in, this one
 # declines to assume it and pays K transforms to find out.
-section: harmonic
-order: 14
+tags: [mtp-mechanism]
 requires:
   mtp_type: [per_depth]
 ---

@@ -2,9 +2,8 @@
 # The same acuity discussion for the ratio-only dictionary, where the cost is
 # real and unpaid. Enumerated rather than globbed, because fnmatch has no
 # negation and `kaleido*` would swallow the split variants this contradicts.
-# Mutually exclusive with -split (order 28).
-section: harmonic
-order: 28
+# Mutually exclusive with -split.
+tags: [kaleidoscope-coords]
 requires:
   attention_type:
     [

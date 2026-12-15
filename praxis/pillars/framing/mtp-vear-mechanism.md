@@ -1,10 +1,9 @@
 ---
 # The vear mechanism paragraph of the multi-token family: sits between the
-# generic intro (mtp-draft, order 13) and the shared short-curve/figure body
-# (mtp-draft-window, order 15). Gated on the vear bank alone, so the paper
+# generic intro (mtp-draft) and the shared short-curve/figure body
+# (mtp-draft-window). Gated on the vear bank alone, so the paper
 # only describes the sliding-window merge when the run actually built it.
-section: harmonic
-order: 14
+tags: [mtp-mechanism]
 requires:
   mtp_type: [vear]
 ---

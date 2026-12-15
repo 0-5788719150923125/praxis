@@ -3,8 +3,6 @@
 # crystal centers, so they count alongside the plain crystal head.
 # Cites fig:geometry and does not place it: definitions-vocabulary does, on
 # every run, and a second placement printed the figure twice.
-section: harmonic
-order: 20
 requires:
   classifier_type: [crystal, crystal_harmonic, prismatic]
 proofs: [proof-harmonic-expressiveness]

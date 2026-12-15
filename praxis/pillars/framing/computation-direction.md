@@ -2,8 +2,6 @@
 # Enables when the remote-expert swarm is online (orchestration_type: swarm) -
 # the lagged, voted, non-blocking pool this argument depends on. Reframes the
 # Turing-completeness objection rather than asserting completeness.
-section: discussion
-order: 50
 requires:
   orchestration_type: [swarm*]
 ---

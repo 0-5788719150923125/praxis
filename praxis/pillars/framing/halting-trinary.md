@@ -4,8 +4,6 @@
 # recurrent-watch: halting is how the model decides where on the circle to stop.
 # All three KL profiles run this gate: kl_log changes only the training schedule
 # (halting-log-prior) and kl_log_reinject the loop it gates (halting-reinject).
-section: turning
-order: 40
 requires:
   halting_type: [kl, kl_log, kl_log_reinject]
   recurrent_steps: [">1"]

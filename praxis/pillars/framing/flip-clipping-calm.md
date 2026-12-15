@@ -12,8 +12,7 @@
 # engages. Stating it unconditionally told byte-latent readers their run was
 # direction-only when it is not. Two sibling fragments answer the same question
 # for the runs that do not clip.
-section: flip
-order: 10
+tags: [flip]
 requires:
   codec_mode: [calm]
 ---

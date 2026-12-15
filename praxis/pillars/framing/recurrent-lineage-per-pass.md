@@ -3,8 +3,8 @@
 # the framework's loop-specific parameters are the per-pass activation bank
 # (praxis/activations/depth.py). States what is not measured. Sibling of
 # recurrent-lineage-solved.
-section: turning
-order: 34
+tags: [loop]
+order: 50
 requires:
   recurrent_steps: [">1"]
   folds_depth: ["False"]

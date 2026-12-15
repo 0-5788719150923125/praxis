@@ -4,10 +4,6 @@
 # shape. The limit of the event-driven reading that extrapolation-claim
 # introduces and tests (the concentration of the delta), so it points back there
 # instead of restating either.
-section: outer-closing
-order: 20
-requires:
-  thread: blind_watchmaking
 ---
 
 Pushed one step further - and now firmly into conjecture - the same machinery

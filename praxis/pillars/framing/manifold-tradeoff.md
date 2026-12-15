@@ -3,14 +3,7 @@
 # when bias and variance come from different parts of the architecture. Carries
 # fig:landscape (left: the U; right: error as a surface over two coordinates),
 # which "Scarcity and abundance" reads as a market.
-section: manifold
-order: 10
-requires:
-  thread: blind_watchmaking
 ---
-
-\section{The Mean and the Manifold}
-\label{sec:manifold}
 
 \subsection{The tradeoff that was supposed to be a line}
 

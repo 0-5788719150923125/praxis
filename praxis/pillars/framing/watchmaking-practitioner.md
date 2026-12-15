@@ -3,10 +3,6 @@
 # representation - the practice. Cites the center-PCA densities
 # (fig:geometry, placed in definitions-vocabulary) as the "read them off
 # afterward" of the text.
-section: watchmaking
-order: 20
-requires:
-  thread: blind_watchmaking
 ---
 
 \subsection{The practitioner as proof}

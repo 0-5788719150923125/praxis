@@ -1,12 +1,8 @@
 ---
-# Gated on the thread only: the evolution figure is about the repository, not a
+# Not gated on the run: the evolution figure is about the repository, not a
 # particular run. Discussion-section reflexive note. Kept factual - the figure
 # is real git churn; the dial/self-model reading lives in next/the_dial.md, not
 # asserted as a result here.
-section: discussion
-order: 60
-requires:
-  thread: blind_watchmaking
 ---
 
 A living document can also look at itself. Praxis is built in the open, commit

@@ -1,13 +1,9 @@
 ---
 # Section 3.2, first half: the field equation and the reading of its static
-# amplitude grid as bias. Thread prose, not run-gated: the field is the
-# object the paper's argument is about, and the field_instance inline says
-# which module builds it in this run, if any. The spectrum figure
+# amplitude grid as bias. Not gated on the run: the field is the object the
+# paper's argument is about, and the field_instance inline says which module
+# builds it in this run, if any. The spectrum figure
 # (praxis/pillars/spectrum.py) follows the paragraph it illustrates.
-section: manifold
-order: 20
-requires:
-  thread: blind_watchmaking
 ---
 
 \subsection{The harmonic field: a measured instance}

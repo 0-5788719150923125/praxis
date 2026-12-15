@@ -2,10 +2,7 @@
 # The outer representation read through the attention sinks, for a run that
 # builds ghostmax and not dropoff: the head of the rim only. Sibling of
 # rim-sinks-both.
-section: rim
-order: 10
 requires:
-  thread: blind_watchmaking
   uses_ghostmax: [true]
   uses_dropoff: [false]
 ---

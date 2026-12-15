@@ -1,15 +1,9 @@
 ---
-# The Discussion's last subsection, "A direction: the moving point" (section:
-# conclusion -> \paperFramingConclusion, placed before the thread's conclusion
-# so the closing argument lands last). Gated on the thread only: a general
-# closing reflection. Other config-gated conclusion fragments can be
-# added later and the backend will swap them in by the same mechanism. Honest:
-# marked as a direction, not a result; reuses lemma-three-plane.
-section: conclusion
-order: 10
+# The Discussion's last subsection, "A direction: the moving point" (it comes
+# before the conclusion so the closing argument lands last). Not gated on the
+# run: a general closing reflection. Honest: marked as a direction, not a
+# result; reuses lemma-three-plane.
 proofs: [lemma-three-plane]
-requires:
-  thread: blind_watchmaking
 ---
 
 \subsection{A direction: the moving point}

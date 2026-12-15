@@ -3,10 +3,7 @@
 # sentence and a pointer; the argument and its falsifier are in
 # interference-capacity, after the proposition they rest on. A reading of a
 # diagnostic, so it renders only where the run builds a field to read it on.
-section: manifold
-order: 22
 requires:
-  thread: blind_watchmaking
   has_harmonic_field: [true]
 ---
 

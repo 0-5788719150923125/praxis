@@ -1,7 +1,6 @@
 ---
 # Abstract's second-component clause, standard-tokenization variant: no codec.
-section: abstract
-order: 10
+tags: [abstract-codec]
 requires:
   codec_mode: [standard]
 ---

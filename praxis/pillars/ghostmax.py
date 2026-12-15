@@ -75,8 +75,9 @@ def figure_tex(path: str) -> str:
         "full-magnitude average even when nothing matches. Ghostmax (softmax1,~"
         "\\cite{miller2023}) routes the surplus to a zero-valued ghost, so the "
         "attention spent on real tokens is $n e^{\\ell}/(1 + n e^{\\ell})$ and "
-        "falls to zero as the match strength $\\ell$ drops - the head goes quiet "
-        "instead of injecting noise the harmonic field would have to cancel."
+        "falls to zero as the match strength $\\ell$ drops - the head goes quiet"
+        "\\ifpaperHarmonicThesis{} instead of injecting noise the harmonic field "
+        "would have to cancel\\fi."
     )
     return (
         "\\newcommand{\\paperGhostmaxFigure}{%\n"

@@ -1,10 +1,7 @@
 ---
 # Section 2, the ghostmax entry. Defined only where the run's attention
 # normalizes with it (uses_ghostmax, read off the attention registry).
-section: definitions
-order: 5
 requires:
-  thread: blind_watchmaking
   uses_ghostmax: [true]
 ---
 

@@ -1,5 +1,5 @@
 ---
-# Section 3.2, after the claim-boundary fragment (order 10). The second
+# Section 3.2, after the claim-boundary fragment. The second
 # discriminator - reading the state off the interval it consumed - is not a
 # thought experiment for a run with a multi-token head: that head IS the query,
 # and its per-depth draft accuracy is the decay curve. Gated on any mtp_type,
@@ -11,8 +11,6 @@
 # itself - the shape is the claim, not the level; (2) the head trains on all K
 # offsets, so the measured profile is interpolation inside the trained window,
 # not the extrapolation the reading actually predicts.
-section: extrapolation
-order: 20
 requires:
   mtp_type: "*"
 ---

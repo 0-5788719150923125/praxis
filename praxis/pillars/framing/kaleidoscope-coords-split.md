@@ -1,10 +1,9 @@
 ---
 # The acuity half of the limits discussion, for runs whose dictionary is SPLIT
-# across two coordinate systems. Mutually exclusive with -ratio (order 28),
+# across two coordinate systems. Mutually exclusive with -ratio,
 # which states the same cost as unpaid. Every number here is measured in
 # tests/attention/test_kaleidoscope.py rather than derived.
-section: harmonic
-order: 28
+tags: [kaleidoscope-coords]
 requires:
   attention_type: [kaleido*split*]
 ---

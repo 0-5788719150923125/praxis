@@ -3,10 +3,6 @@
 # that this architecture places its learning pressure at the ends of the
 # window. How the ends get pinned is run-dependent and follows in
 # outer-objectives-*.
-section: outer-opening
-order: 10
-requires:
-  thread: blind_watchmaking
 ---
 
 \subsection{The outer representation}

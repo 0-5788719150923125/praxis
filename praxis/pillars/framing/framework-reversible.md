@@ -1,9 +1,7 @@
 ---
 # Section 6 bullet: reversible residuals.
-section: framework
-order: 60
-requires:
-  thread: blind_watchmaking
+tags: [components]
+order: 70
 ---
 
 \item \textbf{Reversible residuals}~\cite{gomez2017reversible} require

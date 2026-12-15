@@ -6,10 +6,6 @@
 # after manifold-temperature, which cites it, and before the run's own
 # temperature paragraphs. That bias and variance decouple is fig:landscape's
 # subject, so this figure does not redraw it.
-section: manifold
-order: 45
-requires:
-  thread: blind_watchmaking
 ---
 
 \begin{figure}[H]

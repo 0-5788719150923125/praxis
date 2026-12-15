@@ -2,11 +2,11 @@
 # Addendum to the byte-latent section-3.1 fragment, firing only when the encoder
 # is the Abstractinator variant (BLT + residual VQ). encoder_type
 # "abstractinator" also sets codec_mode=byte_latent, so
-# harmonic-codec-bytelatent (order 10) renders first and this (order 12) follows
+# harmonic-codec-bytelatent renders first and this follows
 # as the residual-VQ addendum. The CALM bridge is marked as conjecture, not
 # result, with its falsifier named - the paper's standard.
-section: harmonic
-order: 12
+tags: [harmonic-codec]
+order: 30
 requires:
   uses_abstractinator: [true]
   uses_harmonic_bottleneck: [false]

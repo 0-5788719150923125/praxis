@@ -1,8 +1,7 @@
 ---
 # Run clause for the trainers bullet: backpropagation beside a remote-expert
 # pool (orchestration_type swarm*), whose experts train themselves layer-wise.
-section: run-training
-order: 10
+tags: [run-training]
 requires:
   trainer_family: [backpropagation]
   expert_pool: [true]

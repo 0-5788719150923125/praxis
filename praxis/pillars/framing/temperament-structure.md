@@ -2,10 +2,6 @@
 # Section 8.5: preserve-versus-explore read as bias and variance. A claim
 # about structure only: treating the two as one dial is the mistake, and the
 # text says nothing about who is right on any concrete question.
-section: temperament
-order: 10
-requires:
-  thread: blind_watchmaking
 ---
 
 \subsection{A structural remark on temperament}

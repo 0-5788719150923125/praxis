@@ -12,8 +12,7 @@
 # a symbol. Falsifier uses instruments that already log: vq_perplexity (the
 # encoder's own metric_descriptions call a fall toward 1 codebook collapse) and
 # the per-stage vq_dead_frac_s{k} / vq_resets_s{k} telemetry.
-section: flip
-order: 10
+tags: [flip]
 requires:
   uses_abstractinator: [true]
 ---

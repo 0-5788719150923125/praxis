@@ -3,10 +3,6 @@
 # measurable form - three artifacts (state-mutating reads,
 # measurement-induced rounding, self-ingested timestamps) and the two-arm
 # ablation the remote-expert pool allows.
-section: constructor
-order: 30
-requires:
-  thread: blind_watchmaking
 ---
 
 The measurement analogy invites a sharper question than the one it usually

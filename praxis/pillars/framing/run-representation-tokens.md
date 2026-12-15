@@ -1,7 +1,6 @@
 ---
 # Run clause for the input-representation bullet: no codec.
-section: run-representation
-order: 10
+tags: [run-representation]
 requires:
   codec_mode: [standard]
 ---

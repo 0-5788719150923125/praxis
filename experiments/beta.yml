@@ -1092,7 +1092,7 @@ save_every: 64
 # and the prose components the unified ``research/body.tex`` plugs in at its
 # hooks. Unset builds ``blind_watchmaking``.
 #
-# Options: blind_watchmaking, good_get_gooder
+# Options: blind_watchmaking, retraction
 
 # title: null
 

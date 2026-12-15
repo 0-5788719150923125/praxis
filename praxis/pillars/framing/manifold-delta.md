@@ -1,11 +1,7 @@
 ---
 # Section 3.2, second half: the input-conditional delta on the amplitudes,
-# read as variance, and the delta norm that measures it. Thread prose; the
-# delta_instance inline reports the run's own.
-section: manifold
-order: 24
-requires:
-  thread: blind_watchmaking
+# read as variance, and the delta norm that measures it. Not gated on the run;
+# the delta_instance inline reports the run's own.
 ---
 
 \textbf{Variance is the input-conditional deviation.} The decisive architectural

@@ -1,7 +1,6 @@
 ---
 # Run clause for the input-representation bullet: the Abstractinator.
-section: run-representation
-order: 10
+tags: [run-representation]
 requires:
   uses_abstractinator: [true]
 ---
