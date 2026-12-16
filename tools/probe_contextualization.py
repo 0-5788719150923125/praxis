@@ -164,19 +164,53 @@ def index_c(x, groups):
     return float((ssw / (n - k)) / (sst / (n - 1))), n, k
 
 
+def encode_units(name, revision, occurrences, pick_units):
+    """Sampled unit states per layer, with the current and next token groups
+    (the in-run probe's units, praxis/metrics/context_probe.py)."""
+    tok = AutoTokenizer.from_pretrained(name, revision=revision)
+    model = AutoModel.from_pretrained(name, revision=revision, torch_dtype=torch.float32)
+    model.eval().to("cuda" if torch.cuda.is_available() else "cpu")
+    device = next(model.parameters()).device
+    causal = tok.cls_token is None
+    prefix = tok.bos_token if causal and tok.bos_token else ""
+    if tok.pad_token is None:
+        tok.pad_token = tok.eos_token
+    special = set(tok.all_special_ids)
+    keys, current, following, out = {}, [], [], []
+    for b in range(0, len(occurrences), BATCH):
+        texts = [prefix + t for t, _, _ in occurrences[b : b + BATCH]]
+        enc = tok(texts, return_tensors="pt", padding=True, add_special_tokens=not causal)
+        with torch.no_grad():
+            hs = model(**{k: v.to(device) for k, v in enc.items()}, output_hidden_states=True).hidden_states
+        hs = torch.stack(hs, dim=1).float().cpu()  # [B, L+1, T, D]
+        for i in range(len(texts)):
+            mask = enc["attention_mask"][i].bool()
+            positions = mask.nonzero().squeeze(1)
+            ids = enc["input_ids"][i][positions].tolist()
+            for t, cur, nxt in pick_units(ids, special):
+                out.append(hs[i, :, positions[t]])
+                current.append(keys.setdefault(cur, len(keys)))
+                following.append(keys.setdefault(nxt, len(keys)))
+    del model
+    torch.cuda.empty_cache()
+    return torch.stack(out, dim=1), torch.tensor(current), torch.tensor(following)
+
+
 def main_probe_set(out_path, specs):
     from pathlib import Path
 
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # the repo's praxis
-    from praxis.metrics.context_probe import probe_set, read_depths
+    from praxis.metrics.context_probe import pick_units, probe_set, read_depths, read_shares
 
     occurrences, lemmas, pairs = probe_set()
     for spec in specs:
         name, _, revision = spec.partition("@")
         reps, layers = encode(name, revision or None, list(occurrences))
+        units, current, following = encode_units(name, revision or None, list(occurrences), pick_units)
+        shares = read_shares(list(units), current, following)
         for layer in range(layers):
             read = read_depths([reps[layer]], lemmas, pairs)[0]
-            row = {"model": spec, "layer": layer, "layers": layers - 1, **read}
+            row = {"model": spec, "layer": layer, "layers": layers - 1, **read, **shares[layer]}
             print(json.dumps(row), flush=True)
             with open(out_path, "a") as f:
                 f.write(json.dumps(row) + "\n")

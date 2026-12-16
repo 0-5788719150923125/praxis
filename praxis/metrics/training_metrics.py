@@ -219,6 +219,18 @@ TRAINING_METRIC_REGISTRY: Dict[str, Dict[str, Any]] = {
             "(0.5 = chance)."
         )
     },
+    "val_current_share": {
+        "description": (
+            "Share of a token's (or patch's) state at the last depth explained "
+            "by the unit it just read."
+        )
+    },
+    "val_next_share": {
+        "description": (
+            "Share of a token's (or patch's) state at the last depth explained "
+            "by the unit that follows it."
+        )
+    },
     # Predictive states (praxis/metrics/state_probe.py): the patterns a model
     # expresses, counted as the next-token predictions it tells apart.
     "val_state_count": {
@@ -1057,6 +1069,20 @@ COMPOSITE_METRIC_REGISTRY: list = [
             r"sense_separation)$"
         ),
         "order": 58.5,
+    },
+    {
+        # Between what was said and what comes next (context_probe.py).
+        "key": "val_said_and_next",
+        "type": "multi_expert_line",
+        "title": "What Was Said vs What Comes Next",
+        "y_label": "adjusted eta^2",
+        "description": (
+            "Share of the last depth's state explained by the token just read "
+            "(current) and by the token that follows (next). Prediction moves "
+            "a state from the first toward the second."
+        ),
+        "key_pattern": r"^val_(current|next)_share$",
+        "order": 58.6,
     },
     {
         # Coarse-to-fine encoders: the bound decoded from levels 0..k alone,

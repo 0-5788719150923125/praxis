@@ -15,6 +15,19 @@ depth's representation of an occurrence is the mean of its states over the
 word's tokens, or over the patches whose bytes overlap the word in a
 byte-latent model.
 
+WHAT WAS SAID AND WHAT COMES NEXT. The index above is measured against the
+word just given. A model trained to predict also holds the opposite reference,
+a belief state: what its prefix implies about the future. The same statistic,
+grouped two other ways, places each depth between the two. At up to
+UNITS_PER_ROW evenly spaced positions of every probe sentence, a unit's state
+is grouped by the unit it just read (the current share) and by the unit that
+follows it (the next share), each an adjusted eta^2 over the same
+standardized features. A unit is a token, or a patch in a byte-latent model,
+keyed by its bytes. Text is not deterministic, so even a perfect predictor
+leaves the next share below 1; the ceiling belongs to the text, the same for
+every model read on it. A model that sees the following token in its input (a
+bidirectional encoder) reads the next share off that input.
+
 THE DEPTHS. The input to the first decoder block, then the output of every
 block call in order, so a recurrent or equilibrium loop is read at each step.
 
@@ -28,6 +41,10 @@ THE READS, each per depth on standardized features:
                                 same-sense partner among all probe occurrences
     val_sense_separation        the best depth's ROC AUC of cosine for same vs
                                 different sense (0.5 = chance)
+    val_current_share           at the last depth, the share of a unit's state
+                                explained by the unit it just read
+    val_next_share              at the last depth, the share explained by the
+                                unit that follows
 
 Reads it cannot take (no decoder blocks, no tokenizer, WiC unavailable, states
 that do not line up with tokens or patches) are left out. ``LATEST`` keeps the
@@ -47,6 +64,7 @@ from torch import Tensor, nn
 PROBE_LEMMAS = 256
 PAIRS_PER_LEMMA = 4
 MIN_OCCURRENCES = 4
+UNITS_PER_ROW = 4
 CHUNK_ROWS = 256
 
 _WARNED = set()
@@ -123,6 +141,55 @@ def token_span(tokenizer, text: str, start: int, end: int) -> Optional[tuple]:
     return ids, first, last
 
 
+def pick_units(ids: List[int], special) -> List[Tuple[int, tuple, tuple]]:
+    """Up to UNITS_PER_ROW evenly spaced token positions ``t`` whose token and
+    successor are text, as ``(t, current key, next key)``."""
+    eligible = [
+        t
+        for t in range(len(ids) - 1)
+        if ids[t] not in special and ids[t + 1] not in special
+    ]
+    chosen = [eligible[i] for i in _spread(len(eligible))]
+    return [(t, (ids[t],), (ids[t + 1],)) for t in chosen]
+
+
+def pick_patches(
+    ids: List[int], ends: List[int], special
+) -> List[Tuple[int, tuple, tuple]]:
+    """The same over trunk patches: patch ``p`` covers input positions
+    ``(ends[p-1], ends[p]]``; keys are the bytes of patch ``p`` and of ``p+1``,
+    both inside the row and free of special tokens."""
+    eligible, keys = [], []
+    for p in range(len(ends) - 1):
+        start = ends[p - 1] + 1 if p else 0
+        current = tuple(ids[start : ends[p] + 1])
+        following = tuple(ids[ends[p] + 1 : ends[p + 1] + 1])
+        if (
+            current
+            and following
+            and ends[p + 1] < len(ids)
+            and not any(i in special for i in current + following)
+        ):
+            eligible.append(p)
+            keys.append((current, following))
+    return [(eligible[i], *keys[i]) for i in _spread(len(eligible))]
+
+
+def _spread(n: int) -> List[int]:
+    m = min(n, UNITS_PER_ROW)
+    if m <= 1:
+        return list(range(m))
+    return sorted({round(j * (n - 1) / (m - 1)) for j in range(m)})
+
+
+def _special_ids(tokenizer) -> set:
+    special = set(getattr(tokenizer, "all_special_ids", None) or [])
+    for name in ("bos_token_id", "eos_token_id", "pad_token_id"):
+        if getattr(tokenizer, name, None) is not None:
+            special.add(getattr(tokenizer, name))
+    return special
+
+
 def _patch_ends(model: nn.Module, input_ids: Tensor) -> Optional[Tensor]:
     """``[B, P]`` last input position each trunk patch has read, for a
     byte-latent encoder; None for a token-level model."""
@@ -158,8 +225,11 @@ def _span_weights(
 @torch.no_grad()
 def depth_states(
     model: nn.Module, tokenizer, occurrences: tuple, aligned: bool = False
-) -> Optional[List[Tensor]]:
-    """``[N, D]`` target representations at every depth, or None."""
+) -> Optional[dict]:
+    """Per depth, ``spans``: ``[N, D]`` target representations, and ``units``:
+    ``[M, D]`` sampled unit states (None when some depth could not be sampled),
+    with ``current`` and ``next``, the ``[M]`` group of each sampled unit. None
+    when the model cannot be read."""
     model = getattr(model, "_orig_mod", model)
     decoder = getattr(model, "decoder", None)
     blocks = list(getattr(decoder, "locals", []) or [])
@@ -169,8 +239,13 @@ def depth_states(
     if any(r is None for r in rows):
         return None
     pad = getattr(tokenizer, "pad_token_id", None) or 0
+    special = _special_ids(tokenizer)
     device = next(model.parameters()).device
+    keys: Dict[tuple, int] = {}
+    current_groups: List[int] = []
+    next_groups: List[int] = []
     per_chunk: List[List[Tensor]] = []
+    per_chunk_units: List[List[Optional[Tensor]]] = []
     for c in range(0, len(rows), CHUNK_ROWS):
         chunk = rows[c : c + CHUNK_ROWS]
         length = max(len(ids) for ids, _, _ in chunk)
@@ -179,10 +254,24 @@ def depth_states(
             input_ids[r, : len(ids)] = torch.tensor(ids)
         input_ids = input_ids.to(device)
         spans = [(first, last) for _, first, last in chunk]
-        tokens, patches = _span_weights(
-            spans, length, _patch_ends(model, input_ids), device
-        )
+        patch_ends = _patch_ends(model, input_ids)
+        tokens, patches = _span_weights(spans, length, patch_ends, device)
+        picked_rows, picked_units = [], []
+        for r, (ids, _, _) in enumerate(chunk):
+            if patch_ends is None:
+                units = pick_units(ids, special)
+            else:
+                units = pick_patches(ids, patch_ends[r].tolist(), special)
+            for unit, current, following in units:
+                picked_rows.append(r)
+                picked_units.append(unit)
+                current_groups.append(keys.setdefault(current, len(keys)))
+                next_groups.append(keys.setdefault(following, len(keys)))
+        picked_rows = torch.tensor(picked_rows, dtype=torch.long, device=device)
+        picked_units = torch.tensor(picked_units, dtype=torch.long, device=device)
+        unit_length = length if patch_ends is None else patch_ends.size(1)
         captured: List[Tensor] = []
+        captured_units: List[Optional[Tensor]] = []
 
         def reduce(hidden) -> None:
             if not torch.is_tensor(hidden) or hidden.dim() != 3:
@@ -194,6 +283,11 @@ def depth_states(
             else:
                 return
             captured.append(torch.einsum("bt,btd->bd", weights, hidden.float()))
+            captured_units.append(
+                hidden[picked_rows, picked_units].float()
+                if hidden.size(1) == unit_length
+                else None
+            )
 
         def before(_module, args, kwargs):
             if not captured:
@@ -215,10 +309,23 @@ def depth_states(
         if len(captured) < 2:
             return None
         per_chunk.append(captured)
+        per_chunk_units.append(captured_units)
     # An adaptive loop can stop at different steps per chunk: keep the depths
     # every chunk reached.
     depths = min(len(c) for c in per_chunk)
-    return [torch.cat([c[d] for c in per_chunk]) for d in range(depths)]
+    spans_out = [torch.cat([c[d] for c in per_chunk]) for d in range(depths)]
+    sampled = all(u is not None for c in per_chunk_units for u in c[:depths])
+    units_out = (
+        [torch.cat([c[d] for c in per_chunk_units]) for d in range(depths)]
+        if sampled and current_groups
+        else None
+    )
+    return {
+        "spans": spans_out,
+        "units": units_out,
+        "current": torch.tensor(current_groups, dtype=torch.long),
+        "next": torch.tensor(next_groups, dtype=torch.long),
+    }
 
 
 def standardize(x: Tensor) -> Tensor:
@@ -292,6 +399,22 @@ def read_depths(states: List[Tensor], lemmas: tuple, pairs: tuple) -> List[dict]
     return out
 
 
+def read_shares(
+    units: List[Tensor], current: Tensor, following: Tensor
+) -> List[dict]:
+    """Per depth, the adjusted eta^2 of the unit just read and of the unit
+    that follows, over standardized features."""
+    out = []
+    for x in units:
+        z = standardize(x)
+        shares = {}
+        for name, groups in (("current_share", current), ("next_share", following)):
+            unexplained = contextualization(z, groups.to(z.device))
+            shares[name] = None if unexplained is None else 1.0 - unexplained
+        out.append(shares)
+    return out
+
+
 def context_probe(
     model: nn.Module, tokenizer, aligned: bool = False, step: Optional[int] = None
 ) -> Dict[str, float]:
@@ -313,7 +436,10 @@ def context_probe(
         model.train(was_training)
     if states is None:
         return {}
-    depths = read_depths(states, lemmas, pairs)
+    depths = read_depths(states["spans"], lemmas, pairs)
+    if states["units"] is not None:
+        shares = read_shares(states["units"], states["current"], states["next"])
+        depths = [{**d, **share} for d, share in zip(depths, shares)]
     LATEST = {"step": step, "depths": depths}
     stats: Dict[str, float] = {}
     if depths[-1]["index"] is not None:
@@ -326,4 +452,7 @@ def context_probe(
     separations = [d["separation"] for d in depths if d["separation"] is not None]
     if separations:
         stats["val_sense_separation"] = max(separations)
+    for name in ("current_share", "next_share"):
+        if depths[-1].get(name) is not None:
+            stats[f"val_{name}"] = depths[-1][name]
     return stats

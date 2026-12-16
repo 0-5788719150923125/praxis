@@ -269,6 +269,29 @@ subset, so that a run in progress can be read against them.
 
 \begin{figure}[H] \centering \begin{tikzpicture} \begin{axis}[width=0.62\linewidth, height=5.6cm, xlabel={$C$}, ylabel={sense retrieval (MRR)}, xmin=0.1, xmax=0.8, tick label style={font=\footnotesize}, label style={font=\small}, legend style={font=\scriptsize, at={(1.03,0.5)}, anchor=west, cells={anchor=west}}] \addplot[red!75!black, thin, solid] coordinates {(0.287,0.465) (0.185,0.516) (0.179,0.539) (0.245,0.552) (0.318,0.557) (0.374,0.557) (0.403,0.559) (0.430,0.559) (0.450,0.547) (0.480,0.533) (0.518,0.511) (0.569,0.481) (0.601,0.459)}; \addlegendentry{GPT-2} \addplot[red!75!black, thin, dashed, forget plot] coordinates {(0.258,0.474) (0.181,0.514) (0.148,0.513) (0.179,0.538) (0.233,0.550) (0.301,0.554) (0.355,0.561) (0.391,0.564) (0.419,0.564) (0.440,0.557) (0.456,0.556) (0.464,0.551) (0.468,0.554) (0.467,0.549) (0.469,0.544) (0.479,0.544) (0.489,0.541) (0.503,0.531) (0.521,0.523) (0.543,0.511) (0.559,0.501) (0.581,0.486) (0.602,0.470) (0.621,0.457) (0.632,0.447)}; \addplot[red!75!black, thin, dotted, forget plot] coordinates {(0.295,0.463) (0.206,0.502) (0.173,0.513) (0.174,0.529) (0.190,0.534) (0.211,0.544) (0.237,0.550) (0.270,0.556) (0.300,0.564) (0.331,0.565) (0.364,0.571) (0.393,0.573) (0.420,0.570) (0.438,0.569) (0.459,0.563) (0.482,0.558) (0.498,0.550) (0.511,0.546) (0.518,0.544) (0.524,0.543) (0.521,0.543) (0.518,0.543) (0.519,0.544) (0.520,0.537) (0.526,0.532) (0.533,0.524) (0.543,0.517) (0.558,0.508) (0.572,0.498) (0.581,0.488) (0.591,0.482) (0.603,0.471) (0.616,0.465) (0.631,0.453) (0.642,0.444) (0.651,0.438) (0.649,0.434)}; \addplot[orange!85!black, thin, solid] coordinates {(0.219,0.405) (0.270,0.530) (0.341,0.534) (0.415,0.543) (0.543,0.517) (0.540,0.521) (0.552,0.503) (0.552,0.506) (0.569,0.493) (0.575,0.487) (0.607,0.439) (0.633,0.412) (0.651,0.412)}; \addlegendentry{Pythia} \addplot[orange!85!black, thin, dashed, forget plot] coordinates {(0.215,0.405) (0.215,0.521) (0.272,0.534) (0.320,0.542) (0.363,0.549) (0.410,0.549) (0.479,0.546) (0.508,0.542) (0.531,0.541) (0.529,0.540) (0.538,0.536) (0.537,0.535) (0.513,0.541) (0.512,0.536) (0.518,0.531) (0.506,0.529) (0.517,0.521) (0.524,0.509) (0.548,0.488) (0.568,0.470) (0.595,0.451) (0.610,0.434) (0.629,0.431) (0.652,0.411) (0.655,0.429)}; \addplot[orange!85!black, thin, dotted, forget plot] coordinates {(0.241,0.406) (0.244,0.513) (0.301,0.539) (0.374,0.561) (0.445,0.559) (0.489,0.559) (0.524,0.557) (0.539,0.558) (0.539,0.557) (0.530,0.555) (0.523,0.552) (0.521,0.552) (0.535,0.540) (0.560,0.521) (0.610,0.491) (0.647,0.480) (0.655,0.458)}; \addplot[blue!70!black, thin, solid] coordinates {(0.193,0.474) (0.271,0.553) (0.323,0.583) (0.378,0.604) (0.446,0.619) (0.498,0.634) (0.548,0.631) (0.585,0.616) (0.625,0.587) (0.668,0.553) (0.701,0.524) (0.713,0.514) (0.722,0.499)}; \addlegendentry{BERT} \addplot[blue!70!black, thin, dashed, forget plot] coordinates {(0.202,0.469) (0.270,0.536) (0.299,0.550) (0.316,0.556) (0.369,0.588) (0.402,0.610) (0.444,0.620) (0.469,0.621) (0.476,0.624) (0.474,0.627) (0.490,0.634) (0.536,0.632) (0.575,0.629) (0.605,0.614) (0.632,0.600) (0.649,0.601) (0.667,0.584) (0.687,0.561) (0.699,0.542) (0.710,0.528) (0.723,0.519) (0.719,0.513) (0.728,0.511) (0.740,0.495) (0.733,0.488)}; \addplot[teal!80!black, thin, solid] coordinates {(0.239,0.478) (0.332,0.563) (0.422,0.597) (0.502,0.635) (0.563,0.628) (0.606,0.626) (0.625,0.617) (0.635,0.615) (0.651,0.599) (0.658,0.598) (0.670,0.589) (0.685,0.581) (0.640,0.613)}; \addlegendentry{RoBERTa} \addplot[teal!80!black, thin, dashed, forget plot] coordinates {(0.269,0.472) (0.275,0.529) (0.320,0.553) (0.344,0.576) (0.363,0.607) (0.385,0.629) (0.424,0.649) (0.456,0.654) (0.484,0.661) (0.514,0.659) (0.554,0.657) (0.574,0.655) (0.599,0.646) (0.612,0.634) (0.623,0.625) (0.633,0.619) (0.636,0.619) (0.631,0.619) (0.626,0.621) (0.621,0.621) (0.606,0.627) (0.607,0.630) (0.623,0.612) (0.639,0.604) (0.568,0.618)}; \paperContextRunPlot \end{axis} \end{tikzpicture} \caption{Sense retrieval against $C$ on the probe set that Praxis reads at every validation, for the same ten models (solid, dashed and dotted lines are the smallest to largest size of each family). When a training run built this copy of the paper, that run is the black line, one point per depth at its last validation.} \label{fig:meaning-probe} \end{figure}
 
+\textbf{What was said and what comes next.} $C$ is measured against the word
+the model was just given. A model trained to predict also builds the opposite
+reference, a belief state: a summary of the prefix that suffices to predict
+what follows, which next-latent prediction trains for
+directly~\cite{nextlat2025}. The same statistic, grouped two other ways, reads
+how far a layer has moved from one toward the other. At four evenly spaced
+positions in each probe sentence, about 6,100 positions per model, a
+position's state is grouped by its own token (the current share) and by the
+token that follows it (the next share), each an adjusted $\eta^2$ over the
+same standardized features. The embedding layer already has a next share of
+0.04 to 0.08, because a token says something about its successor. In all six
+decoders the next share then rises with depth, to between 0.12 and 0.16 at or
+one layer below the last, while the current share falls from 0.96 or more to
+about 0.5. The four encoders see the following token in their input and are
+trained to recover the token itself. Their next share stays between 0.04 and
+0.10 at every layer, their current share falls further, to between 0.22 and
+0.37 at its lowest, and in three of the four it rises again in the last
+layers. In Pythia 160M the next share at the last layer reaches 0.15 by step
+512, while the current share there is still 0.77, and ends training at 0.13.
+Text does not determine its next token, so the next share has a ceiling below
+1 that belongs to the text; these readings compare models on one text and do
+not measure the distance to that ceiling.
+
 # field
 
 The same statistic reads a claim this project made earlier about a different
@@ -317,19 +340,22 @@ at most one billion parameters, and the decoder-only ones see only the words
 to the left of each target. Both tasks read cosine similarity; a trained
 probe could place the optimum elsewhere.
 
-$C$ is measured against the word, which is what the model was just given. A
-model trained to predict also builds the opposite reference: a belief state,
-a summary of the prefix that suffices to predict what follows, which
-next-latent prediction trains for directly~\cite{nextlat2025}. Grouping the
-same hidden states by what comes next, instead of by the word, would give a
-second index of the same form, and a layer could be placed between the two:
-how much it still holds of what was said, and how much it already holds of
-what will be said. This paper does not measure the second index.
-
 The education framework supplies the definition and the predictions; the
-measurements say nothing about students. Whether a quantity like $C$ can be
-measured in people, and whether it would behave the same way, is a separate
-question that this paper does not reach.
+measurements say nothing about students. $C$ needs only a vector for each
+occurrence of a word and the word's identity, so it applies to any system
+whose responses to one word in different settings can be recorded as vectors:
+a model's states, and equally embeddings of what students write about a
+concept in different settings, or ratings and recordings collected for the
+purpose. A trained network can serve as a place to test the measure before a
+study with students, and to state the study's predictions in advance, for
+instance that transfer to a new setting is best at an intermediate $C$. It
+cannot replace the study. The universal approximation theorem guarantees that
+a large enough network can reproduce any continuous relation between inputs
+and outputs. It says nothing about how the network arranges its states while
+doing so, and $C$ is a property of that arrangement: a component that varies
+with context, in a direction the next layer ignores, changes $C$ without
+changing a single output. A network that answered exactly as a student does
+could still sit anywhere on the spectrum.
 
 # conclusion
 
