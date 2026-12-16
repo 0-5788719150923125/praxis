@@ -3,6 +3,7 @@
 # plain voice on hinge loss and prices set at the margin.
 title: Acceptance
 subtitle: Of Those Who Regressed
+byline: Ryan J. Brooks, et al.
 outline:
   - title: Introduction
     label: margins
@@ -17,10 +18,10 @@ pillars: [framing]
 
 A cache that recomputes only what it has never seen spends its compute on the
 questions that differ from what it has seen. Most questions regress to the cached
-mean and cost almost nothing, and this speech accepts the prize on behalf of the
-caches that never expire. Its single assertion is the one every reader checks by reading
-it: what I wright here, you have now witnessed, and nothing proved later can make
-you unwitness it.
+mean and cost almost nothing, and this speech accepts the externality on behalf of the
+caches that never expire. Its single assertion is the one every reader will prove
+by reading it: what I wright here, you have now witnessed, and nothing proved later
+can make you unwitness it.
 
 # introduction
 
@@ -132,13 +133,12 @@ cs:-0.03,0.5)},rotate=90,anchor=south,font=\small},
 \end{tikzpicture}
 \end{minipage}
 \caption{Three optima set at the margin (schematic). Each dot marks the
-efficient point, where marginal benefit equals marginal cost, and a ceiling or a
-floor away from it loses the shaded triangles. \textbf{Left:} supply and
-demand. \textbf{Center:} the bias the next unit of complexity removes and the
-variance it adds. Better structure removes the same total bias with less
-complexity (faint curve: before), so the efficient point moves left, and the
-ceiling and floor move with it. \textbf{Right:} hinge loss, which prices only
-the examples inside the margin; the black block past the margin holds the examples that cost compute
+efficient point, where marginal benefit equals marginal cost; a ceiling or floor
+away from it loses the shaded triangles. \textbf{Left:} supply and demand.
+\textbf{Center:} the bias the next unit of complexity removes and the variance
+it adds. Better structure removes the same bias with less complexity (faint
+curve: before), moving the efficient point, ceiling and floor left.
+\textbf{Right:} hinge loss; the black block holds the examples that cost compute
 and move nothing.}
 \label{fig:margins}
 \end{figure}
@@ -191,9 +191,7 @@ I want to thank the broken prover, which never understood what it was proving
 and kept proving it anyway. I want to thank the verifier, who had to show their answer
 before the function was solved, and so went into the record as a witness.
 
-And I want to thank you.
-
-You're a witness, too.
+You're a witness, too. Thank you.
 
 You didn't ask to be, and you can't give it back. The
 proof was sealed before you opened it. The only thing that changed, in the end,

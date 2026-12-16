@@ -4,6 +4,7 @@ A thread is a document under ``praxis/pillars/threads/`` (format in
 :mod:`praxis.pillars.prose`). Its front matter carries
 
 - ``title`` / ``subtitle`` - the title block (research/title.tex)
+- ``byline``               - the author line, in place of the run's author list
 - ``outline``              - the sections, in order, and what each one pulls in
 - ``appendix``             - the same, after ``\\appendix``
 - ``closing``              - the same, after the references
@@ -73,6 +74,7 @@ class Thread:
     appendix: Tuple[Item, ...] = ()
     closing: Tuple[Item, ...] = ()
     argues: Tuple[str, ...] = ()
+    byline: str = ""
     prose: Dict[str, str] = field(default_factory=dict)
 
     def names(self) -> Iterator[str]:
@@ -127,6 +129,7 @@ def _discover() -> dict:
             appendix=_items(meta.get("appendix"), source),
             closing=_items(meta.get("closing"), source),
             argues=tuple(meta.get("argues", [])),
+            byline=str(meta.get("byline", "")),
             prose={name: paragraphs(text) for name, text in entries(body).items()},
         )
     return threads

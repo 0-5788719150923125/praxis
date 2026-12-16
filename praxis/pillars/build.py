@@ -300,7 +300,8 @@ def build_all(
     state, e.g. the prismatic bias/variance strands; omitted on a CLI build
     (those figures stay empty). ``authors`` is the already-ordered author list
     (the PaperBuildCallback resolves first-author + the 10%% shuffle once per
-    run); written to the paper's \\author block."""
+    run); written to the paper's \\author block, unless the thread sets its own
+    ``byline``."""
     layout = resolve_thread(thread)
     summary = {"thread": write_title(layout)}
     summary["cleared"] = _clear_unused(layout.pillars)
@@ -309,9 +310,9 @@ def build_all(
 
     shutil.copyfile(_CITATIONS_SRC, _CITATIONS_BIB)
 
-    if authors:
-        _write_authors(authors)
-        summary["authors"] = list(authors)
+    authors = [layout.byline] if layout.byline else list(authors or [])
+    _write_authors(authors)
+    summary["authors"] = authors
 
     ctx = dict(
         n=n,

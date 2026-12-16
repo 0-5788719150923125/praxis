@@ -54,6 +54,23 @@ def test_the_title_block_is_the_threads(tmp_path, monkeypatch):
     assert "{\\paperTitle}{A Title}" in tex and "{\\paperSubtitle}{And More}" in tex
 
 
+
+def test_a_byline_replaces_the_run_authors(tmp_path, monkeypatch):
+    import praxis.pillars.build as build
+
+    tex = tmp_path / "authors.tex"
+    monkeypatch.setattr(build, "_AUTHORS_TEX", str(tex))
+    monkeypatch.setattr(build, "_CITATIONS_BIB", str(tmp_path / "citations.bib"))
+    monkeypatch.setattr(build, "write_title", lambda t: {})
+    monkeypatch.setattr(build, "_clear_unused", lambda p: [])
+    signed = _thread(byline="A. Person, et al.", pillars=())
+    monkeypatch.setattr(build, "resolve_thread", lambda t: signed)
+    build.build_all(authors=["Run Author"])
+    assert "{A. Person, et al.}" in tex.read_text()
+    monkeypatch.setattr(build, "resolve_thread", lambda t: _thread(pillars=()))
+    build.build_all(authors=["Run Author"])
+    assert "{Run Author}" in tex.read_text()
+
 # ─── Composing ───────────────────────────────────────────────────────────────
 
 
