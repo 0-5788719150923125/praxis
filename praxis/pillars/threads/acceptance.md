@@ -18,7 +18,7 @@ pillars: [framing]
 
 A cache that recomputes only what it has never seen spends its compute on the
 questions that differ from what it has seen. Most questions regress to the cached
-mean and cost almost nothing, and this speech accepts the externality on behalf of the
+mean and cost almost nothing, and this speech accepts whatever externality on behalf of
 caches that never expire. Its single assertion is the one every reader will prove
 by reading it: what I wright here, you have now witnessed, and nothing proved later
 can make you unwitness it.
@@ -188,8 +188,8 @@ I'm told the providers took the other 16.7 percent. We are solving the hardest
 problems of the day, and they still ran out of road before I did.
 
 I want to thank the broken prover, which never understood what it was proving
-and kept proving it anyway. I want to thank the verifier, who had to show their answer
-before the function was solved, and so went into the record as a witness.
+and kept proving it anyway. I want to thank the verifier~\cite{gmr1989}, who had to show their answer
+before the function was solvable, and so went into the record first as a witness.
 
 You're a witness, too. Thank you.
 
