@@ -35,7 +35,7 @@ Every other example can be deleted without moving the boundary.
 \begin{minipage}[b]{0.32\linewidth}\centering
 \begin{tikzpicture}
 \begin{axis}[
-scale only axis, width=3.2cm, height=2.4cm,
+scale only axis, width=3.2cm, height=2.2cm,
 legend style={draw=none, fill=none, font=\scriptsize, at={(0.5,-0.3)},
 anchor=north, legend cell align=left},
 xlabel={quantity}, ylabel={price},
@@ -70,7 +70,7 @@ cs:3.4,0.960) -- cycle;
 \begin{minipage}[b]{0.32\linewidth}\centering
 \begin{tikzpicture}
 \begin{axis}[
-scale only axis, width=3.2cm, height=2.4cm,
+scale only axis, width=3.2cm, height=2.2cm,
 legend style={draw=none, fill=none, font=\scriptsize, at={(0.5,-0.3)},
 anchor=north, legend cell align=left},
 xlabel={complexity}, ylabel={error per unit},
@@ -106,7 +106,7 @@ cs:-0.03,0.5)},rotate=90,anchor=south,font=\small},
 \begin{minipage}[b]{0.32\linewidth}\centering
 \begin{tikzpicture}
 \begin{axis}[
-scale only axis, width=3.2cm, height=2.4cm,
+scale only axis, width=3.2cm, height=2.2cm,
 legend style={draw=none, fill=none, font=\scriptsize, at={(0.5,-0.3)},
 anchor=north, legend cell align=left},
 xlabel={margin $y f(x)$}, ylabel={loss},
@@ -118,13 +118,15 @@ cs:0.5,-0.05)},anchor=north,font=\small},
 every axis y label/.style={at={(axis description
 cs:-0.03,0.5)},rotate=90,anchor=south,font=\small},
 ]
+\fill[gray!25] (axis cs:-1.5,2.5) -- (axis cs:1,0) -- (axis cs:1,2.6) -- (axis cs:-1.5,2.6) -- cycle;
+\fill[black] (axis cs:1,0) rectangle (axis cs:3,2.6);
 \addplot[black, thick] coordinates {(-1.5,2.5) (1,0) (3,0)};
 \addlegendentry{hinge loss}
 \addplot[densely dashed, gray] coordinates {(1,0) (1,2.6)};
 \addlegendentry{\textcolor{gray}{margin $y f(x) = 1$}}
-\node[font=\scriptsize, gray, anchor=east, align=right] at
+\node[font=\scriptsize, anchor=east, align=right] at
 (axis cs:0.1,0.45) {support\\vectors};
-\node[font=\scriptsize, gray, anchor=south] at (axis cs:2.05,0.08)
+\node[font=\scriptsize, white, anchor=south] at (axis cs:2.05,0.08)
 {free};
 \end{axis}
 \end{tikzpicture}
@@ -136,7 +138,8 @@ demand. \textbf{Center:} the bias the next unit of complexity removes and the
 variance it adds. Better structure removes the same total bias with less
 complexity (faint curve: before), so the efficient point moves left, and the
 ceiling and floor move with it. \textbf{Right:} hinge loss, which prices only
-the examples inside the margin.}
+the examples inside the margin; the black block past the margin holds the examples that cost compute
+and move nothing.}
 \label{fig:margins}
 \end{figure}
 
