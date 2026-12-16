@@ -168,7 +168,7 @@ residual_type: standard
 # one of the learned mixtures), ``values`` lists activation names and may nest
 # further specs, and ``linear`` fills the linear half of a GLU or PEER gate.
 #
-# Options: 35 of them, described in docs/activations.md
+# Options: 33 of them, described in docs/activations.md
 # Default: mish
 #
 # gelu: Original Implementation of the GELU activation function in Google BERT
@@ -526,11 +526,6 @@ embeddings: positional
 # Paths to a directory where artifacts will be saved.
 
 # cache_dir: build
-
-
-# Save a checkpoint every N completed batches.
-
-# save_every: 256
 
 
 # Disable the periodic research-paper rebuild (research/main.pdf, regenerated on
@@ -1074,11 +1069,11 @@ embeddings: positional
 # praxis/pillars/thread.py.
 #
 # Layouts of the living paper, one per document under
-# ``praxis/pillars/threads/``: the title block, which content generators run,
-# and the prose components the unified ``research/body.tex`` plugs in at its
-# hooks. Unset builds ``blind_watchmaking``.
+# ``praxis/pillars/threads/``: the title block, the outline that says which
+# prose goes where, the prose only that paper has, and which content generators
+# run. Unset builds ``acceptance``.
 #
-# Options: blind_watchmaking, retraction
+# Options: acceptance, blind_watchmaking, mean_of_meanings, retraction
 
 # title: null
 

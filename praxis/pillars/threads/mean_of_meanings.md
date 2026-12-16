@@ -7,8 +7,8 @@
 title: The Mean of Meanings
 subtitle: How Far Language Models Move a Word from Its Mean
 outline:
-  - title: Regression Towards Mediocrity
-    label: mediocrity
+  - title: Introduction
+    label: introduction
     pull: [introduction]
   - title: The Index
     label: yardstick

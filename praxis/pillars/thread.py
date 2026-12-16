@@ -47,7 +47,7 @@ from praxis.registry import Entry
 THREADS_DIR = os.path.join(os.path.dirname(__file__), "threads")
 TITLE_TEX = os.path.join(RESEARCH_DIR, "title.tex")
 
-DEFAULT_THREAD = "blind_watchmaking"
+DEFAULT_THREAD = "acceptance"
 
 
 @dataclass(frozen=True)

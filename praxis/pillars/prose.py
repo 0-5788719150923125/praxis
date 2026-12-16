@@ -53,7 +53,9 @@ def read_document(path: Path) -> Tuple[Dict, str]:
     else:
         raise ValueError(f"{Path(path).name}: front matter is never closed")
     meta = yaml.safe_load("\n".join(lines[1:end])) or {}
-    return meta, "\n".join(lines[end + 1 :])
+    # Markdown formatters escape a bare * on save; the bodies are LaTeX, where
+    # an escaped \* breaks pgfplots expressions such as {0.19*x}.
+    return meta, "\n".join(lines[end + 1 :]).replace("\\*", "*")
 
 
 def entries(text: str) -> Dict[str, str]:

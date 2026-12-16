@@ -33,11 +33,14 @@
 #     stays off Muon and out of weight decay (praxis/optimization). Read the
 #     Bias/Variance Strands, Delta Norm and Capacity Allocation cards.
 
+
 # ==============================================================================
 # SET BY THIS EXPERIMENT
 # ==============================================================================
 
+
 # --- hardware -----------------------------------------------------------------
+
 
 # Device to train on: cpu, cuda:N for one GPU, or cuda for every GPU on the host
 # (one process per GPU, under DDP).
@@ -45,6 +48,7 @@
 # Default: cpu
 
 device: cpu
+
 
 # Numeric precision for weights, gradients and matmul kernels. Common spellings
 # (fp16, bf16, half, ...) resolve to these names.
@@ -61,6 +65,7 @@ device: cpu
 
 precision: float32
 
+
 # Batch size to use for training.
 #
 # Rows per microbatch, the unit that has to fit in memory. --target-batch-size
@@ -71,7 +76,19 @@ precision: float32
 
 batch_size: 4
 
+
+# --- persistence --------------------------------------------------------------
+
+
+# Save a checkpoint every N optimizer steps.
+#
+# Default: 256
+
+save_every: 64
+
+
 # --- architecture -------------------------------------------------------------
+
 
 # Encoder integration to use.
 #
@@ -95,6 +112,7 @@ batch_size: 4
 
 encoder_type: byte_latent_conv
 
+
 # How to process layers in the decoder.
 #
 # How the stack of blocks is composed (sequential, parallel, weighted, ...).
@@ -109,6 +127,7 @@ encoder_type: byte_latent_conv
 
 decoder_type: sequential
 
+
 # The type of block to use for every intermediate decoder layer.
 #
 # Top-level layer types the decoder stacks. Mix attention-based and recurrent
@@ -121,6 +140,7 @@ decoder_type: sequential
 #     "experts".
 
 block_type: transformer
+
 
 # The feedforward-network implementation to use within each block.
 #
@@ -136,6 +156,7 @@ block_type: transformer
 # mlp: A multi-layer perceptron mapping ``input_dim -> input_dim``.
 
 ffn_type: mlp
+
 
 # The base attention implementation to use.
 #
@@ -156,6 +177,7 @@ ffn_type: mlp
 
 attention_type: self_attention
 
+
 # The positional encoding to use for sequence length extrapolation.
 #
 # RoPE, ALiBi, NoPE and friends - the rotational / additive position priors
@@ -168,6 +190,7 @@ attention_type: self_attention
 #     Query Attention and odd head dimensions.
 
 encoding_type: rope
+
 
 # Remote-expert pool profile: backend sidecar of tiny experts (joinable from the
 # web Stage tab) + a mixing strategy.
@@ -184,6 +207,7 @@ encoding_type: rope
 #     mixed at inference by the CALM-style expert vote.
 
 orchestration_type: swarm
+
 
 # Halting strategy for recurrent depth loops.
 #
@@ -205,6 +229,7 @@ orchestration_type: swarm
 #     the last loop carries gradient.
 
 halting_type: equilibrium
+
 
 # Build attention keys and values from a learned, signed mix of several hidden
 # states instead of each layer's own input (WhiteMatter-style); the profile
@@ -228,6 +253,7 @@ halting_type: equilibrium
 
 kv_mixing: loop_history
 
+
 # Condition the model on images with a vision encoder trained alongside it; the
 # profile names the encoder, how the sequence reads it, and the encoder's own
 # loss.
@@ -248,6 +274,7 @@ kv_mixing: loop_history
 
 vision_type: vit
 
+
 # The style of residual connection to use.
 #
 # Standard residuals vs. hyper-connections, the per-depth gains and mixtures
@@ -261,6 +288,7 @@ vision_type: vit
 
 residual_type: standard
 
+
 # The activation function to use. A bare name here; an experiment config may
 # instead give a `{type, values}` mixture - see praxis/activations.
 #
@@ -272,12 +300,13 @@ residual_type: standard
 # one of the learned mixtures), ``values`` lists activation names and may nest
 # further specs, and ``linear`` fills the linear half of a GLU or PEER gate.
 #
-# Options: 35 of them, described in docs/activations.md
+# Options: 33 of them, described in docs/activations.md
 # Default: mish
 #
 # serpent: Praxis' extended Snake activation with a second oscillation term:
 
 activation_type: serpent
+
 
 # The type of normalization to use.
 #
@@ -294,6 +323,7 @@ activation_type: serpent
 # layer_norm: LayerNorm at the pre position only.
 
 norm_type: layer_norm
+
 
 # The type of classifier to use.
 #
@@ -316,6 +346,7 @@ norm_type: layer_norm
 
 classifier_type: harmonic_conditional
 
+
 # The actual batch size to use, including accumulation steps.
 #
 # Rows per optimizer step. When it exceeds --batch-size, gradients accumulate
@@ -326,6 +357,7 @@ classifier_type: harmonic_conditional
 # Default: 256
 
 target_batch_size: 32
+
 
 # The base sequence length to train with.
 #
@@ -338,6 +370,7 @@ target_batch_size: 32
 
 block_size: 2048
 
+
 # Maximum positional capacity (unset = the model config's own default)
 #
 # Positional capacity for the modules that keep a table or count of positions
@@ -349,6 +382,7 @@ block_size: 2048
 
 max_position_embeddings: 4096
 
+
 # Buckets per n-gram hash table in the byte-latent input embedding: one value,
 # or one per window size (e.g. 1024 1024 2048 for 3-, 4- and 5-byte windows).
 # Independent of vocab_size, which under a byte tokenizer is a constant 256.
@@ -357,6 +391,7 @@ max_position_embeddings: 4096
 # Default: unset
 
 hash_buckets: [256, 256, 512]
+
 
 # The max number of experts to route through (defaults to num_layers)
 #
@@ -369,6 +404,7 @@ hash_buckets: [256, 256, 512]
 
 depth: 32
 
+
 # Number of distinct blocks in the decoder stack.
 #
 # Distinct blocks built. --depth sets how many calls a forward pass makes; when
@@ -378,6 +414,7 @@ depth: 32
 # Default: 2
 
 num_layers: 1
+
 
 # The size of the model's hidden dimensions.
 #
@@ -389,6 +426,7 @@ num_layers: 1
 
 hidden_size: 256
 
+
 # The size of the model's embedding dimension (if applicable)
 #
 # Width of the token embedding. Equal to --hidden-size, the projection between
@@ -399,11 +437,13 @@ hidden_size: 256
 
 embed_size: 256
 
+
 # The percentage of neurons to drop-out during training.
 #
 # Default: 0.0
 
 dropout: 0.0
+
 
 # Number of attention heads.
 #
@@ -411,17 +451,20 @@ dropout: 0.0
 
 num_heads: 8
 
+
 # Number of queries per attention head (for GQA/MQA)
 #
 # Default: 2
 
 num_queries: 1
 
+
 # Tie embedding and output projection weights to reduce parameters.
 #
 # Default: false
 
 tie_weights: false
+
 
 # Additive representation-shaping losses to apply.
 #
@@ -439,7 +482,9 @@ tie_weights: false
 
 regularizers: []
 
+
 # --- training -----------------------------------------------------------------
+
 
 # Disable torch.compile of the model (slower, but cleaner stack traces and lower
 # memory)
@@ -451,7 +496,9 @@ regularizers: []
 
 no_compile: true
 
+
 # --- optimization -------------------------------------------------------------
+
 
 # The optimizer profile to use.
 #
@@ -483,6 +530,7 @@ no_compile: true
 
 optimizer: Muon
 
+
 # The loss function to use.
 #
 # Per-token training criteria. Most accept optional ``loss_weights`` for
@@ -497,6 +545,7 @@ optimizer: Muon
 #     per-token ``loss_weights`` for task-weighted training.
 
 loss_func: cross_entropy
+
 
 # Named per-task loss weighting strategy from the task_weights registry. Unset =
 # identity (every task at 1.0). Fixed variants use constant scalars; learnable
@@ -518,6 +567,7 @@ loss_func: cross_entropy
 
 task_weights: difficulty_bias_pretrain
 
+
 # Optimizer wrappers to stack, in order.
 #
 # Composable wrappers layered onto the base optimizer, listed in order and
@@ -536,7 +586,9 @@ task_weights: difficulty_bias_pretrain
 
 optimizer_wrappers: [schedule_free]
 
+
 # --- networking ---------------------------------------------------------------
+
 
 # Enable the background web spider. Bare '--spider' uses the gentle profile;
 # KEY=VALUE entries override it, e.g. '--spider profile=gentle tick_seconds=600
@@ -554,9 +606,11 @@ optimizer_wrappers: [schedule_free]
 #     one request every 15 seconds, at most one hit per host a minute, and a
 #     re-fetch every 6 hours.
 
-spider: { profile: ghost }
+spider: {profile: ghost}
+
 
 # --- data ---------------------------------------------------------------------
+
 
 # Named dataset collections to train on.
 #
@@ -565,6 +619,7 @@ spider: { profile: ghost }
 # Default: [base]
 
 train_datasets: [focused, vision]
+
 
 # Dataset sampling weighting mode: 'loss' (upsample high-loss datasets via
 # per-sequence CE), 'tasker' (sample each dataset by its task's learned loss
@@ -596,7 +651,9 @@ train_datasets: [focused, vision]
 
 sampler_mode: tasker
 
+
 # --- logging ------------------------------------------------------------------
+
 
 # Seconds between inference token generation during training.
 #
@@ -604,13 +661,16 @@ sampler_mode: tasker
 
 infer_every: 10
 
+
 # Max context length (in tokens/bytes) for inference during training.
 #
 # Default: unset
 
 infer_context: 1024
 
+
 # --- tokenizer ----------------------------------------------------------------
+
 
 # Tokenizer implementation from the tokenizers registry. Unset = default
 # ('unigram').
@@ -632,6 +692,7 @@ infer_context: 1024
 
 tokenizer_type: byte_level
 
+
 # Chat format from the chat_formats registry. The entry owns the turn
 # boundaries, the assistant mask, the halting contract and the tool-call layout
 # as one unit. Unset = 'default' (ChatML).
@@ -650,7 +711,9 @@ tokenizer_type: byte_level
 
 chat_format: prose
 
+
 # --- other --------------------------------------------------------------------
+
 
 # Global seed used for reproducibility.
 #
@@ -658,10 +721,13 @@ chat_format: prose
 
 seed: 1
 
+
 # --- keys without a flag ------------------------------------------------------
+
 
 # Read from the config by the code that uses them, or flags of an integration
 # this checkout does not load.
+
 
 # Token embeddings.
 #
@@ -673,37 +739,40 @@ seed: 1
 
 embeddings: byte_multihash
 
+
 # ==============================================================================
 # EVERYTHING ELSE, AT ITS DEFAULT
 # ==============================================================================
 
+
 # Uncomment a line to set it; the value shown is the default. Flags kept out of
 # the run hash (logging, serving) are not listed.
 
+
 # --- hardware -----------------------------------------------------------------
+
 
 # Apply gradient checkpointing every X layers.
 
 # checkpoint_every: null
 
+
 # --- persistence --------------------------------------------------------------
+
 
 # Paths to a directory where artifacts will be saved.
 
 # cache_dir: build
 
-# Save a checkpoint every N optimizer steps.
-#
-# Default: 256
-
-save_every: 64
 
 # Disable the periodic research-paper rebuild (research/main.pdf, regenerated on
 # the --save-every cadence as a background task)
 
 # no_paper: false
 
+
 # --- architecture -------------------------------------------------------------
+
 
 # Titans-style long-term memory profile.
 #
@@ -719,6 +788,7 @@ save_every: 64
 
 # memory_type: none
 
+
 # Various methods used to route inputs through experts in the decoder.
 #
 # Decide which expert / block a token visits at each depth. Enables out-of-order
@@ -728,6 +798,7 @@ save_every: 64
 #     counter_attention, neural
 
 # controller_type: base
+
 
 # How to route tokens at every layer.
 #
@@ -739,19 +810,23 @@ save_every: 64
 
 # router_type: null
 
+
 # Side of the square every image is letterboxed to before the vision encoder
 # reads it (--vision-type)
 
 # image_size: 128
+
 
 # Side of one image patch; the vision encoder emits one token per patch, (image
 # size / patch size) squared per image.
 
 # image_patch_size: 16
 
+
 # Layers (or residual blocks) in the vision encoder.
 
 # vision_depth: 4
+
 
 # Train as a non-autoregressive diffusion model: the sequence is corrupted and
 # reconstructed in place, attention is bidirectional, labels are unshifted, and
@@ -765,11 +840,13 @@ save_every: 64
 
 # diffusion_type: null
 
+
 # Refinement steps per sample at generation time. Fewer steps commits more
 # positions at once, which assumes they are conditionally independent;
 # quality-vs-steps is the first thing worth measuring.
 
 # diffusion_steps: 16
+
 
 # Mixture-of-widths policy: deflate each recurrent step's inner rank to a
 # helically-precessing slice. Presets tune the floor/peak of the arch (none =
@@ -786,6 +863,7 @@ save_every: 64
 
 # width_type: null
 
+
 # Model-transform profile: walk the module tree and rewrite the matched
 # parameters in place. `tie_*` stores 1/d of a weight and derives the rest by
 # fixed signed permutation.
@@ -801,6 +879,7 @@ save_every: 64
 
 # transform_type: none
 
+
 # The type of sequence compression to use.
 #
 # Strategies for reducing sequence length between layers.
@@ -808,6 +887,7 @@ save_every: 64
 # Options: none, linear, nearest
 
 # compression_type: none
+
 
 # The type of feature sorting to use.
 #
@@ -820,6 +900,7 @@ save_every: 64
 
 # sorting_type: none
 
+
 # The absolute vocab size to use, though some architectures might scale it
 # differently.
 #
@@ -828,10 +909,12 @@ save_every: 64
 
 # vocab_size: 16384
 
+
 # Entries in the encoder's VQ codebook (abstractinator bottleneck). Defaults to
 # vocab_size when unset.
 
 # codebook_size: null
+
 
 # Number of experts per layer (1 = no MoE)
 #
@@ -842,68 +925,84 @@ save_every: 64
 
 # num_experts: 1
 
+
 # Specify the inner head dimension.
 
 # head_size: null
+
 
 # A sparse MoE, controlling the number of heads to sample. Should be smaller
 # than num_heads to enable.
 
 # k_heads: null
 
+
 # Set this value to factorize key/value projections, making them low-rank. A
 # value of 1 is lowest.
 
 # kv_rank: null
+
 
 # Sliding window size for attention (None = full attention). Only used with hex
 # attention.
 
 # window_size: null
 
+
 # Use a Linear (O(n)) attention mechanism.
 
 # linear: false
+
 
 # Use a Differential Attention mechanism.
 
 # differential: false
 
+
 # Use a Stickbreaking Attention mechanism.
 
 # stickbreaking: false
+
 
 # Use a long-term episodic memory module.
 
 # memory: false
 
+
 # Use Multi-Head Latent Attention (MLA)
 
 # mla: false
+
 
 # Use Multi-Token Attention (MTA)
 
 # mta: false
 
+
 # Equip the attention mechanism with exponentially-moving average-based gating.
 
 # mega: false
+
 
 # Add a gating network to attention outputs.
 
 # gated: false
 
+
 # Use a genomic bottleneck.
 
 # evolve: false
+
 
 # Scale the output of each layer by the inverse square root of its depth.
 
 # scaled: false
 
+
 # Enable bidirectional language modeling (forward and backward prediction)
 
 # bidirectional: false
+
 
 # MTP module type (omit to disable MTP)
 #
@@ -923,9 +1022,11 @@ save_every: 64
 
 # mtp_type: null
 
+
 # Number of Multi-Token Prediction depths.
 
 # mtp_depth: 1
+
 
 # Mono-forward graph cutting in the sequential decoder: detach hidden states on
 # a cut schedule and train each segment from a local goodness score (omit to
@@ -941,7 +1042,9 @@ save_every: 64
 
 # mono_type: null
 
+
 # --- models -------------------------------------------------------------------
+
 
 # Published model to load instead of building one.
 #
@@ -955,12 +1058,14 @@ save_every: 64
 
 # model_name: null
 
+
 # Revision of --model-name to load.
 #
 # Git revision (branch, tag or commit) of ``--model-name`` to load. Part of the
 # run's identity, because two revisions of one repo are two different models.
 
 # model_revision: null
+
 
 # Which task family --model-name is loaded as.
 #
@@ -971,6 +1076,7 @@ save_every: 64
 # Options: causal_lm
 
 # model_task: causal_lm
+
 
 # Key=value forwarded verbatim to from_pretrained.
 #
@@ -983,6 +1089,7 @@ save_every: 64
 # transformers expects.
 
 # model_kwarg: null
+
 
 # Adapter profile to finetune --model-name with.
 #
@@ -997,7 +1104,9 @@ save_every: 64
 
 # peft_type: null
 
+
 # --- training -----------------------------------------------------------------
+
 
 # Training strategy to use. 'backpropagation' is standard gradient descent.
 # 'mono_forward' trains each layer locally against its own projection matrix,
@@ -1008,6 +1117,7 @@ save_every: 64
 # Options: backpropagation, mono_forward
 
 # trainer_type: backpropagation
+
 
 # Training-loop governor: a feedback controller over a loop knob, driven by an
 # endogenous signal. 'gns_batch' governs the gradient-accumulation factor by
@@ -1024,14 +1134,17 @@ save_every: 64
 
 # governor: null
 
+
 # Maximum number of training steps (None for infinite training)
 
 # max_steps: null
+
 
 # LR warmup horizon in optimizer steps. Also gates the CALM KL anneal and
 # codec-freeze floor. Default: target_batch_size * 4.
 
 # warmup_steps: null
+
 
 # Run validation every N optimizer steps, whatever the accumulation factor.
 # Lower values like 64 or 128 give faster feedback at the cost of more
@@ -1039,7 +1152,9 @@ save_every: 64
 
 # val_every: 1024
 
+
 # --- optimization -------------------------------------------------------------
+
 
 # Settings laid over the optimizer profile, as a mapping of its keyword
 # arguments (each optimizer takes its own), e.g. {lr: 0.005, momentum: 0.9}. A
@@ -1047,6 +1162,7 @@ save_every: 64
 # profile's values; the resolved settings are part of the run hash.
 
 # optimizer_overrides: {}
+
 
 # The multitask objective strategy to use for loss combination.
 #
@@ -1060,6 +1176,7 @@ save_every: 64
 
 # strategy: naive
 
+
 # Drop the assistant_mask before composing loss weights so every token
 # contributes (the pre-2bc2cd4 language-modeling objective). Default off,
 # meaning prompts are masked. Useful for small models that lack the capacity for
@@ -1067,9 +1184,11 @@ save_every: 64
 
 # no_mask_prompts: false
 
+
 # Use a fixed (constant) learning rate schedule.
 
 # fixed_schedule: false
+
 
 # Global gradient-norm clip threshold. Watch the optimizer card's Clip Rate to
 # tell whether it's binding. Ignored by trainers that don't support clipping
@@ -1077,53 +1196,64 @@ save_every: 64
 
 # gradient_clip_val: 10.0
 
+
 # --- networking ---------------------------------------------------------------
+
 
 # URL the web app's donations icon links to (empty string hides it)
 
 # donations: https://buymeacoffee.com/vectorrent
+
 
 # Paper thread (layout) the living paper builds: the title block, master
 # document, and which content generators run. See the threads registry in
 # praxis/pillars/thread.py.
 #
 # Layouts of the living paper, one per document under
-# ``praxis/pillars/threads/``: the title block, which content generators run,
-# and the prose components the unified ``research/body.tex`` plugs in at its
-# hooks. Unset builds ``blind_watchmaking``.
+# ``praxis/pillars/threads/``: the title block, the outline that says which
+# prose goes where, the prose only that paper has, and which content generators
+# run. Unset builds ``acceptance``.
 #
-# Options: blind_watchmaking, retraction
+# Options: acceptance, blind_watchmaking, mean_of_meanings, retraction
 
 # title: null
+
 
 # Authors written to the living paper's \author block. The original author is
 # always preserved and listed first. Pass additional names to append them.
 
 # author: [Ryan J. Brooks]
 
+
 # Enable Discord bot integration.
 
 # discord: false
+
 
 # Discord bot token (can also be set via DISCORD_TOKEN env var)
 
 # discord_token: null
 
+
 # Bot's display name for prompt formatting (defaults to bot's Discord username)
 
 # discord_nickname: null
 
+
 # --- data ---------------------------------------------------------------------
+
 
 # Paths to directories of files to use as training data (can be specified
 # multiple times)
 
 # data_path: null
 
+
 # Named dataset collections to use for validation. Same format as
 # --train-datasets.
 
 # validation_datasets: [validation]
+
 
 # Enable reinforcement learning with specified algorithm. Note: Current GRPO
 # implementation uses static dataset rewards (not true RL). True RL with
@@ -1139,6 +1269,7 @@ save_every: 64
 
 # rl_type: null
 
+
 # Sequence-length curriculum. 'fixed' rolls the static per-tier chances. 'probe'
 # fits the mix by regressing a held-out probe's improvement onto the arm mixture
 # that produced it, so each length's value is measured in held-out loss. See
@@ -1151,11 +1282,13 @@ save_every: 64
 
 # seq_curriculum: fixed
 
+
 # Generated arithmetic from odtrta, steered by the model's results: probe,
 # fixed, loss, progress or factored (bare: factored). 'probe' only measures; the
 # others add it to training under that odtrta teacher.
 
 # odtrta: null
+
 
 # At each validation, nudge every Snake-family activation's frequencies and keep
 # a step only if odtrta's held-out answers improve twice
@@ -1165,11 +1298,14 @@ save_every: 64
 
 # odtrta_search: null
 
+
 # --- tokenizer ----------------------------------------------------------------
+
 
 # Train a new tokenizer and exit (shortcut mode)
 
 # train_tokenizer: false
+
 
 # The type of tokenizer to train.
 #
@@ -1177,9 +1313,11 @@ save_every: 64
 
 # tokenizer_train_type: unigram
 
+
 # The number of examples to use for tokenizer training.
 
 # tokenizer_num_examples: 5000000
+
 
 # The vocab size for tokenizer training.
 #
@@ -1187,24 +1325,30 @@ save_every: 64
 
 # tokenizer_train_vocab_size: 16384
 
+
 # --- other --------------------------------------------------------------------
+
 
 # Append keywords to a list at 'config.meta'. Used for model development. You
 # probably don't need this.
 
 # meta: []
 
+
 # Run partial evaluation every N validation intervals.
 
 # eval_every: null
+
 
 # Run a subset of evaluation tests after each validation step. This can be slow.
 
 # eval_tasks: helm|hellaswag|2|1,lighteval|glue:cola|2|1,lighteval|coqa|2|1
 
+
 # Skip auto-regeneration of docs/ from praxis registries at launch.
 
 # no_docs: false
+
 
 # Use fewer resources (3 layers, smaller datasets, etc), always start from a new
 # model (i.e. force '--reset'), and never conflict/remove existing, saved

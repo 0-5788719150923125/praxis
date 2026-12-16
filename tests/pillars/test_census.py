@@ -19,7 +19,7 @@ def test_the_table_lists_every_namespace_once():
 
 
 def test_prose_counts_nest():
-    counts = census.prose_counts("beta", None)
+    counts = census.prose_counts("beta", "blind_watchmaking")
     assert 0 < counts["rendered"] <= counts["fragments"]
     assert 0 < counts["gated"] <= counts["fragments"]
     assert counts["inlines"] > 0

@@ -36,3 +36,10 @@ def test_latex_is_passed_through_untouched():
 def test_paragraphs_join_wrapped_lines_and_keep_breaks():
     assert paragraphs("one\n  two\n\n\n\nthree\nfour\n") == "one two\n\nthree four"
     assert paragraphs("") == ""
+
+
+def test_a_formatter_escaped_asterisk_reads_bare(tmp_path):
+    path = tmp_path / "doc.md"
+    path.write_text("---\ntitle: t\n---\n\n# body\n\n\\addplot {0.19\\*x};\n")
+    _, body = read_document(path)
+    assert "{0.19*x}" in body

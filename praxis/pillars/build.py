@@ -12,10 +12,9 @@ regenerates all of them, the research-side analogue of
 - ``inlines.tex`` - single-value substitutions (:mod:`inlines`)
 - ``optimization.tex`` - how the run was trained (:mod:`optimization`)
 
-Run it, then build the PDF::
+Run it to regenerate the inputs and compile ``research/main.pdf``::
 
-    python -m praxis.pillars.build
-    (cd research && latexmk -pdf -outdir=build main.tex && cp build/main.pdf .)
+    python -m praxis.pillars.build [--title KEY] [--no-pdf]
 
 Each step is independent and best-effort: a step that finds nothing to render
 (no runs yet, no crystal geometry) leaves the paper's fallbacks in place rather
@@ -330,6 +329,42 @@ def build_all(
     return summary
 
 
+def compile_pdf() -> bool:
+    """Compile research/main.tex with latexmk into research/build/ and copy the
+    PDF over research/main.pdf only on success, so a failed compile keeps the
+    last good PDF. Prints the LaTeX errors on failure."""
+    import shutil
+    import subprocess
+
+    latexmk = shutil.which("latexmk")
+    if not latexmk:
+        print("latexmk not found; inputs regenerated, PDF not compiled")
+        return False
+    build_dir = os.path.join(RESEARCH_DIR, "build")
+    os.makedirs(build_dir, exist_ok=True)
+    proc = subprocess.run(
+        [latexmk, "-pdf", "-interaction=nonstopmode", f"-outdir={build_dir}", "main.tex"],
+        cwd=RESEARCH_DIR,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        timeout=300,
+        check=False,
+    )
+    built = os.path.join(build_dir, "main.pdf")
+    if proc.returncode == 0 and os.path.exists(built):
+        shutil.copy2(built, os.path.join(RESEARCH_DIR, "main.pdf"))
+        print(f"wrote {os.path.join(RESEARCH_DIR, 'main.pdf')}")
+        return True
+    log = os.path.join(build_dir, "main.log")
+    print(f"compile failed; kept the existing main.pdf (log: {log})")
+    if os.path.exists(log):
+        lines = open(log, errors="replace").read().split("\n")
+        for i, line in enumerate(lines):
+            if line.startswith("!"):
+                print("\n".join(lines[i : i + 3]))
+    return False
+
+
 def main():
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -350,6 +385,9 @@ def main():
         choices=sorted(registry.namespace("threads")),
         help=f"paper thread (layout) to build; default {DEFAULT_THREAD}",
     )
+    ap.add_argument(
+        "--no-pdf", action="store_true", help="regenerate inputs without compiling"
+    )
     args = ap.parse_args()
 
     build_all(
@@ -361,7 +399,9 @@ def main():
         args.json,
         thread=args.title,
     )
-    return 0
+    if args.no_pdf:
+        return 0
+    return 0 if compile_pdf() else 1
 
 
 if __name__ == "__main__":
