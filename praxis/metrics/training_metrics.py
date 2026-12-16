@@ -196,6 +196,29 @@ TRAINING_METRIC_REGISTRY: Dict[str, Dict[str, Any]] = {
     "val_code_readout_rank": {
         "description": "Effective rank of the classifier's input, over its width."
     },
+    # Contextualization (praxis/metrics/context_probe.py): one chart,
+    # val_contextualization_reads.
+    "val_contextualization": {
+        "description": (
+            "Share of a word's variance at the last depth that its identity "
+            "leaves unexplained (WiC probe set). 0 = a static embedding."
+        )
+    },
+    "val_contextualization_peak": {
+        "description": "Contextualization at the depth where sense retrieval peaks."
+    },
+    "val_sense_retrieval": {
+        "description": (
+            "Peak mean reciprocal rank of a same-sense partner among every "
+            "probe occurrence."
+        )
+    },
+    "val_sense_separation": {
+        "description": (
+            "Best depth's ROC AUC of cosine for same vs different sense "
+            "(0.5 = chance)."
+        )
+    },
     # Predictive states (praxis/metrics/state_probe.py): the patterns a model
     # expresses, counted as the next-token predictions it tells apart.
     "val_state_count": {
@@ -1016,6 +1039,24 @@ COMPOSITE_METRIC_REGISTRY: list = [
         ),
         "key_pattern": r"^val_code_(population|lifetime|rank|readout_rank)$",
         "order": 58,
+    },
+    {
+        # How far each depth moves a word from its mean, and what that buys
+        # (context_probe.py; research thread mean_of_meanings).
+        "key": "val_contextualization_reads",
+        "type": "multi_expert_line",
+        "title": "Contextualization",
+        "y_label": "fraction",
+        "description": (
+            "Share of a word's representation that comes from context, at the "
+            "last depth and where sense retrieval peaks, with that retrieval "
+            "and the best sense separation."
+        ),
+        "key_pattern": (
+            r"^val_(contextualization|contextualization_peak|sense_retrieval|"
+            r"sense_separation)$"
+        ),
+        "order": 58.5,
     },
     {
         # Coarse-to-fine encoders: the bound decoded from levels 0..k alone,

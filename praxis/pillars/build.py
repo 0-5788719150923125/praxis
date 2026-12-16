@@ -28,9 +28,9 @@ import sys
 
 from praxis import registry
 from praxis.pillars import (
-    attrition,
     census,
     conjectures,
+    contextualization,
     datasets,
     evolution,
     failures,
@@ -42,7 +42,6 @@ from praxis.pillars import (
     interference,
     optimization,
     proofs,
-    retractions,
     runs,
     spectrum,
     strands,
@@ -110,6 +109,19 @@ def _step_strands(ctx):
         return s
     except Exception as e:  # best-effort, never break the paper build
         print(f"strands: skipped ({e})")
+        return None
+
+
+def _step_contextualization(ctx):
+    try:
+        c = contextualization.export_contextualization()
+        print(
+            "contextualization: "
+            + (f"run line, {c['depths']} depths" if c["rendered"] else "no run reading")
+        )
+        return c
+    except Exception as e:  # best-effort, never break the paper build
+        print(f"contextualization: skipped ({e})")
         return None
 
 
@@ -182,15 +194,6 @@ def _step_census(ctx):
     return c
 
 
-def _step_retractions(ctx):
-    r = retractions.export_retractions()
-    print(
-        f"retractions: {r['retracted']} withdrawn, "
-        f"standing: {', '.join(r['standing']) or '(none)'}"
-    )
-    return r
-
-
 def _step_failures(ctx):
     f = failures.export_failures()
     print(f"failures: {f['count']} in the ledger")
@@ -205,12 +208,6 @@ def _step_interference(ctx):
         else "interference: skipped (no git history)"
     )
     return i
-
-
-def _step_attrition(ctx):
-    a = attrition.export_attrition()
-    print(f"attrition: {a['runs']} runs, {a['ideas']} ideas")
-    return a
 
 
 def _step_proofs(ctx):
@@ -237,6 +234,7 @@ STEPS = {
     "geometries": _step_geometries,
     "spectrum": _step_spectrum,
     "strands": _step_strands,
+    "contextualization": _step_contextualization,
     "evolution": _step_evolution,
     "halting": _step_halting,
     "ghostmax": _step_ghostmax,
@@ -244,10 +242,8 @@ STEPS = {
     "optimization": _step_optimization,
     "conjectures": _step_conjectures,
     "census": _step_census,
-    "retractions": _step_retractions,
     "failures": _step_failures,
     "interference": _step_interference,
-    "attrition": _step_attrition,
     "proofs": _step_proofs,
 }
 
@@ -260,6 +256,7 @@ OUTPUTS = {
     "geometries": (geometries.OUT_TEX,),
     "spectrum": (spectrum.OUT_TEX,),
     "strands": (strands.OUT_TEX,),
+    "contextualization": (contextualization.OUT_TEX,),
     "evolution": (evolution.OUT_VARS,),
     "halting": (halting.OUT_TEX,),
     "ghostmax": (ghostmax.OUT_TEX,),
@@ -267,10 +264,8 @@ OUTPUTS = {
     "optimization": (optimization.OUT_TEX,),
     "conjectures": (conjectures.OUT_PATH,),
     "census": (census.OUT_TEX,),
-    "retractions": (retractions.OUT_PATH,),
     "failures": (failures.OUT_PATH,),
     "interference": (interference.OUT_TEX,),
-    "attrition": (attrition.OUT_TEX,),
 }
 
 

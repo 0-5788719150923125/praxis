@@ -11,7 +11,7 @@ that the wave at the center of the original paper was shaping the model.
 # happened
 
 The field was about 0.7\% of what it multiplied, shrinking, and mirrored. The
-plain layer after it was doing the work (Section~\ref{sec:run}).
+plain layer after it was doing the work (Appendix~\ref{sec:run}).
 
 # rules-out
 

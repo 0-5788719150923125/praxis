@@ -1,5 +1,5 @@
 ---
-# The document system, and why the ledger can keep growing. Counts come from
+# The document system, and how the ledger grows. Counts come from
 # praxis/pillars/census.py.
 ---
 
@@ -20,7 +20,6 @@ build. They could not keep it from arguing for one. A test can check that a
 sentence about a harmonic head appears only when there is a harmonic head, and
 no test we wrote asked whether the sentence was true.
 
-The same machinery now runs in the other direction. A conjecture is a file, and
-a retraction is a second file with the same name. A failure is a file too.
-Adding one adds a numbered entry to Appendix~\ref{sec:ledger}, changes the count
-in the abstract, and lengthens the paper, with no other edit.
+The ledger is kept the same way. A failure is a file, and adding one puts a
+numbered entry in Appendix~\ref{sec:ledger} and changes the count in the
+introduction, with no other edit.

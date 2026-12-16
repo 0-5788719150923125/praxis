@@ -26,7 +26,7 @@ A failure file::
     What nobody needs to try again, and how far that goes.
 
 Only something that ran and lost belongs here. An idea that was never tested
-is unfinished, and :mod:`praxis.pillars.attrition` lists those.
+is unfinished.
 """
 
 from __future__ import annotations

@@ -12,6 +12,7 @@ from praxis.data.datasets.manager import InterleaveDataManager
 from praxis.metrics import compute_softmax_collapse
 from praxis.metrics.context_gain import context_gain
 from praxis.metrics.code_probe import code_probe
+from praxis.metrics.context_probe import context_probe
 from praxis.metrics.state_probe import state_probe
 from praxis.metrics.copy_probe import COPY_PROBE_ROWS, copy_gain
 from praxis.metrics.history_probe import history_swap_cost
@@ -697,6 +698,18 @@ class BackpropagationTrainer(torch.nn.Module):
                     pad_id=getattr(
                         getattr(self, "tokenizer", None), "pad_token_id", None
                     ),
+                )
+            )
+
+        # How far does each depth move a word from its mean? A fixed WiC probe
+        # set, read once per validation. See praxis/metrics/context_probe.py.
+        if batch_idx == 0:
+            stats.update(
+                context_probe(
+                    self.model,
+                    getattr(self, "tokenizer", None),
+                    aligned=self.outputs_are_aligned,
+                    step=getattr(self.trainer, "global_step", None),
                 )
             )
 

@@ -14,6 +14,15 @@ from praxis.data.datasets.message_queue import MessageQueueManager
 from praxis.optimization import get_optimizer, get_optimizer_profile
 from praxis.schedulers import get_scheduler_func
 from praxis.tokenizers import create_tokenizer
+
+
+@pytest.fixture(autouse=True)
+def no_context_probe_set(monkeypatch):
+    """The contextualization probe downloads WiC and reads 1,572 sentences;
+    tests/metrics/test_context_probe.py covers it, so validation here skips it."""
+    from praxis.metrics import context_probe
+
+    monkeypatch.setattr(context_probe, "probe_set", lambda: None)
 from praxis.trainers import BackpropagationTrainer
 
 
