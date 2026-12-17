@@ -162,90 +162,35 @@ the questions past the margin.
 
 # chat
 
-odtrta\footnote{\url{https://github.com/0-5788719150923125/odtrta}} is a
-dataset that is a program. It samples a small world, asks a question about it,
-computes the answer by running a program over that world, and generates more
-of whatever the learner is improving at, judged by the results the trainer
-reports for each document. Arithmetic fits this mold. Conversation does not,
-because no program computes the right reply to an open question. Replies
-retrieved from a corpus are copies of the corpus, and text generated from a
-model of a corpus carries no more information about the world than the corpus
-does~\cite{cover2006elements}. Both statements hold, and nothing below changes
-them. What they forbid is creating knowledge the corpus lacks. They say nothing
-about which of the corpus's own examples a learner should spend compute on, and
-the right panel of Figure~\ref{fig:margins} says that only a few of them move
-the boundary.
+A dataset can be a program. One Dataset to Rule Them All\texttrademark{}
+(odtrta)\footnote{\url{https://github.com/0-5788719150923125/odtrta}}
+samples a small world, asks a question about it, computes the answer by running
+a program over that world, and generates more of whatever the learner reports
+improving at. Conversation has no such program, since nothing computes the
+right reply to an open question, and a reply copied or generated from a corpus
+holds no more about the world than the corpus does. What the corpus can still
+decide is where compute goes. The minimizer of a regularized hinge loss is a sum
+of its examples, each weighted by its multiplier, and an example beyond the
+margin has a multiplier of zero, so removing it leaves the minimizer where it
+was (Figure~\ref{fig:margins}, right). Text supplies a margin without any
+program: at every position, the logit of the true next token minus the largest
+other logit grades the model on the text alone.
 
-\begin{proposition}
-Let $w^\ast$ minimize $\frac{1}{2}\lVert w \rVert^2 + C \sum_i \max(0, 1 - y_i
-w^\top x_i)$ over a set of examples, and remove every example with margin $y_i
-{w^\ast}^\top x_i > 1$. Then $w^\ast$ minimizes the same objective over the
-examples that remain.
-\end{proposition}
-
-\begin{proof}
-The objective is strictly convex, so every set of examples has one minimizer,
-and $w^\ast$ is it exactly when $w^\ast = C \sum_i \beta_i y_i x_i$, with
-$\beta_i = 1$ for margins below 1, $\beta_i = 0$ above 1, and $\beta_i \in [0,
-1]$ at exactly 1. These $C\beta_i$ are the multipliers of the introduction. A
-removed example has margin above 1, so its term in the sum is zero, and the
-same $\beta_i$ on the remaining examples satisfy the condition for the smaller
-set~\cite{cortes1995support}.
-\end{proof}
-
-Deciding which examples can go takes a margin, which is a real-valued score of
-the right answer against its alternatives. It takes no program that writes the
-answer. In text, the right answer at each position is the text's own next
-token. For a model with logits $z$ over the vocabulary, the margin of the true
-token $y$ is $z_y - \max_{j \neq y} z_j$, computed from the model and the text
-alone. A whole reply graded by exact match has no margin: it scores 0 or 1,
-and most replies that differ from the recorded one are not wrong. The margin at
-each position is graded, and every token of a real conversation has one.
-
-Praxis's hinge fast weights take this margin in a continuous space. At every
-position the model predicts the next position's input vector $x_{s+1}$ from its
-state, and the grade is the margin of the true next input over the best input
-already seen, $m_s = \tau(\cos(p_s, x_{s+1}) - \max_{j \leq s} \cos(p_s,
-x_j))$. In the hinge variant, a position predicted with margin to spare
-($m_s \geq 1$) writes nothing. A position inside the margin writes its
-correction $x_{s+1} - p_s$ with weight $1 - m_s$, under a key taken from its
-state, and later positions in the same document read the corrections back. The
-memory a conversation builds this way is a cache of its support vectors, held
-as vectors. A second record, the witness, keeps a running summary of the write
-decisions; running averages move it, and gradients cannot.
-
-The same grade, averaged over a document, is a number a trainer can report for
-any real conversation: the share of its positions inside the margin. odtrta's
-teacher already takes one result per document, and steering real sources by
-the results the trainer reports for them is on its roadmap. Reported margins
-would let it weight real conversations by the rule it applies to generated
-arithmetic, while the conversations stay with the trainer, since odtrta never
-serves another dataset's documents. A cache that keeps only the support vectors
-keeps exactly what the introduction priced, the examples on or inside the
-margin.
-
-Two limits apply. First, language models train on cross-entropy, where the
-proposition holds only approximately. An example whose true token gets
-probability $p_y$ sends the logits a gradient $p - e_y$, whose entries sum in
-absolute value to $2(1 - p_y)$. That is never zero, so dropping an example
-always discards something, bounded by how well it was already predicted. The
-fast weights' tempered variant joins the two losses: its write weight $1 -
-\mathrm{softmax}_j(\tau \cos(p_s, x_j))_{s+1}$ is the slope of cross-entropy,
-and as $\tau$ grows it tends to the slope of the hinge at margin zero: 0 when
-the true next input wins and 1 when it does not. Second, hinge loss charges an example on the wrong side
-in proportion to how wrong it is, so mislabeled and unlearnable examples are
-support vectors too and never leave the cache. Selecting training data by loss
-alone favors exactly those examples, and selecting by the loss a model could
-still remove does better~\cite{mindermann2022prioritized}. odtrta's teacher
-addresses the same problem: it samples by the improvement it predicts, and it
-holds what it predicts it cannot move at a small floor.
-
-None of this adds knowledge the corpus lacks. It decides where compute goes.
-For a model trained on hinge loss, the proposition proves that removing the
-examples beyond the margin changes nothing. For a language model, the cost of
-removing an example is bounded by $2(1 - p_y)$. Whether steering real
-conversations by their margins teaches a model to chat faster than sampling
-them uniformly has not been tested.
+Praxis's hinge fast weights apply the same rule in a continuous space. Each
+position predicts the next position's input vector, and its margin compares
+that prediction's cosine with the true next input against its best cosine with
+any input already seen. A position predicted with margin to spare writes
+nothing, and a position inside the margin writes its correction for later
+positions of the same document to read, so the memory a conversation builds is
+a cache of its support vectors. The share of a document's positions inside the
+margin is a result a teacher like odtrta's could steer real conversations by,
+the way it steers generated arithmetic by the results the trainer reports. Two
+limits apply. Language models train on cross-entropy, which never zeroes an
+example's gradient: one whose true token gets probability $p_y$ still sends the
+logits a gradient whose entries sum in absolute value to $2(1 - p_y)$, so
+dropping it discards no more than that. Noisy and unlearnable examples sit
+inside the margin too, so a cache of support vectors keeps them. Whether
+steering chat by margin teaches faster than sampling uniformly is untested.
 
 # conclusion
 
