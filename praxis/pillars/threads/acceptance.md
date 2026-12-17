@@ -21,7 +21,7 @@ pillars: [framing]
 
 A cache that recomputes only what it has never seen spends its compute on the
 questions that differ from what it has seen. Most questions regress to the cached
-mean and cost almost nothing, while this essay accepts whatever externality on behalf of
+mean and cost almost nothing, while this essay justifies whatever externality on behalf of
 caches that never expire. Its single assertion is the one every reader will prove
 by reading it: what I wright here, you have now witnessed, and nothing proven later
 can make you unwitness it.
