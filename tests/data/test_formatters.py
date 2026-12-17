@@ -1,6 +1,6 @@
 """Tests for praxis/data/formatters: whitespace normalization and paragraph
 reformatting (base.py), the conversation, preference-pair and joke formatters,
-and the synthetic tool-calling formatter."""
+and the layout tool-call training data takes from the chat format."""
 
 import random
 
@@ -13,7 +13,7 @@ from praxis.data.formatters import (
     text_formatter,
 )
 from praxis.data.formatters.conversation import format_human_assistant
-from praxis.data.formatters.tools import format_tool_calling
+from praxis.data.config import SYSTEM_PROMPT, sample_developer_prompt
 from praxis.tasks import TaskType
 from praxis.tokenizers.chat_templates import chat_format_of, tokenize_with_mask
 from praxis.tools import (
@@ -513,19 +513,32 @@ def test_format_joke_quality_filters():
 
 
 # ------------------------------------------------------------------------------
-# tools.py
+# tool calls (as integrations/odtrta/documents.py builds them)
 # ------------------------------------------------------------------------------
+
+
+def _tool_exchange(tokenizer):
+    """One calculator exchange, laid out by the tokenizer's chat format."""
+    messages = [
+        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "developer", "content": sample_developer_prompt("use_tools")},
+        {"role": "user", "content": "What is 25 + 17?"},
+    ]
+    messages += chat_format_of(tokenizer).tool_call_messages(
+        "calculator", {"expression": "25 + 17"}, "42", reply="25 + 17 is 42."
+    )
+    return {"messages": messages}
 
 
 def test_tool_training_data_matches_the_format(
     prose_tokenizer, default_tokenizer, seeded_random
 ):
-    """The formatter asks the chat format for the layout, not just rendering.
+    """Tool-call data asks the chat format for the layout, not just rendering.
 
     prose puts the call and result in their own roles with no markers; default
     keeps them inside assistant/tool messages as atomic tool-boundary tokens.
     """
-    prose_doc = format_tool_calling({}, [], prose_tokenizer)
+    prose_doc = _tool_exchange(prose_tokenizer)
     roles = [m["role"] for m in prose_doc["messages"]]
     assert "call" in roles and "tool" in roles
     call_msg = next(m for m in prose_doc["messages"] if m["role"] == "call")
@@ -534,7 +547,7 @@ def test_tool_training_data_matches_the_format(
     assert TOOL_RESULT_OPEN not in tool_msg["content"]
 
     tok = default_tokenizer
-    default_doc = format_tool_calling({}, [], tok)
+    default_doc = _tool_exchange(tok)
     assert "call" not in [m["role"] for m in default_doc["messages"]]
     call_msg = next(
         m
@@ -564,10 +577,10 @@ def test_prose_call_turn_and_its_boundaries_are_supervised(prose_tokenizer):
     call it was handed but never decide to open one. The empty `assistant` turn
     is what moves that boundary inside a generated span.
     """
-    doc = format_tool_calling({}, [], prose_tokenizer)
+    doc = _tool_exchange(prose_tokenizer)
     ids, mask = tokenize_with_mask(prose_tokenizer, doc["messages"])
     trained = "".join(prose_tokenizer.decode([t]) for t, m in zip(ids, mask) if m)
-    assert '"name": "calc"' in trained
+    assert '"name": "calculator"' in trained
     assert "\n\ncall\n\n" in trained  # opening the call
     assert "\n\ntool\n\n" in trained  # handing off to the tool
 
@@ -580,7 +593,7 @@ def test_prose_call_follows_the_generation_prompt(prose_tokenizer):
     training, the model would have to open one from a context it never saw.
     """
     fmt = chat_format_of(prose_tokenizer)
-    doc = format_tool_calling({}, [], prose_tokenizer)
+    doc = _tool_exchange(prose_tokenizer)
     rendered = prose_tokenizer.apply_chat_template(doc["messages"], tokenize=False)
 
     prompt_tail = prose_tokenizer.apply_chat_template(

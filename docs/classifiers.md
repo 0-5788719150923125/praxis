@@ -3,7 +3,7 @@
 
 Classifiers map features to logits over a discrete vocabulary: untied and tied linear classifiers, the harmonic field, the crystal distance classifier, and the prismatic compositions of them, whose gate-combined parallel arms split the bias and variance axes. Multi-token prediction modules are a separate registry, ``mtp``; continuous-output modules live in ``generators``.
 
-Namespace: ``registry.namespace("classifiers")``, declared in ``praxis.classifiers`` (17 entries)
+Namespace: ``registry.namespace("classifiers")``, declared in ``praxis.classifiers`` (18 entries)
 
 Selected with ``--classifier-type`` (default: ``forward``).
 
@@ -15,7 +15,7 @@ In encoder-attached mode the classifier sizes its centers to match the encoder's
 layout (so the distance computation lives in the encoder's feature space) and replaces
 the encoder's dot-product projection at the loss boundary.
 
-Source: [praxis/classifiers/crystal.py:309](../praxis/classifiers/crystal.py#L309)
+Source: [praxis/classifiers/crystal.py:311](../praxis/classifiers/crystal.py#L311)
 
 ## `crystal_harmonic`, `crystal_harmonic_static` - SequentialClassifier
 
@@ -42,7 +42,7 @@ e.g. CALM).
 
 Source: [praxis/classifiers/linear.py:11](../praxis/classifiers/linear.py#L11)
 
-## `harmonic` - HarmonicClassifier
+## `harmonic`, `harmonic_conditional` - HarmonicClassifier
 
 Learnable linear scorer with a 2D harmonic field modulating features.
 
@@ -51,7 +51,11 @@ byte-output layout in encoder mode, else ``(hidden_size, vocab_size)``). ``forwa
 modulates the features with the field, then projects through ``scorer`` - identical in
 standalone and encoder modes.
 
-Source: [praxis/classifiers/harmonic.py:1504](../praxis/classifiers/harmonic.py#L1504)
+Source: [praxis/classifiers/harmonic.py:1653](../praxis/classifiers/harmonic.py#L1653)
+
+Presets:
+- `harmonic` - class defaults
+- `harmonic_conditional` (`amp_modulation='input'`) - The harmonic field with an input-conditional envelope and its own linear readout: one head that carries both axes. The static spectrum is the part every input shares; a zero-init projection of each position's causal prefix moves the envelope per context, so the head equals ``harmonic`` with a learned envelope at initialization and its variance is whatever training adds. Read it on the Bias/Variance Strands and Delta Norm cards.
 
 ## `prismatic`, `prismatic3`, `prismatic3_repel`, `prismatic4`, `prismatic5`, `prismatic6`, `prismatic6_vear`, `prismatic7`, `prismatic8` - ParallelClassifier
 
@@ -61,7 +65,7 @@ Source: [praxis/classifiers/parallel.py:130](../praxis/classifiers/parallel.py#L
 
 Presets:
 - `prismatic` (`branches=[functools.partial(<class 'praxis.classifiers.sequential.SequentialClassifier'>, stages=[functools.partial(<class 'praxis.classifiers.harmonic.HarmonicClassifier'>, amp_modulation='learned', build_scorer=True, fast_weights=False)]), functools.partial(<class 'praxis.classifiers.sequential.SequentialClassifier'>, stages=[functools.partial(<class 'praxis.classifiers.harmonic.HarmonicClassifier'>, amp_modulation='input', build_scorer=False, fast_weights=False), <class 'praxis.classifiers.crystal.CrystalClassifier'>])]`) - A top-level parallel split that makes the bias and variance axes two physical branches. Branch 0 is a harmonic field with a learned but static envelope, read out by a plain linear classifier: the bias arm, a strong structural prior. Branch 1 refracts an input-conditional field (a per-sequence envelope delta, identity at init) through the crystal distance classifier: the variance arm, the expressive one. A learned per-token gate weights the two logit streams. Each arm emits its own Bias/Variance Strands card; #0 stays collapsed and #1 separates as variance is learned.
-- `prismatic3` (`branches=[functools.partial(<class 'praxis.classifiers.sequential.SequentialClassifier'>, stages=[functools.partial(<class 'praxis.classifiers.harmonic.HarmonicClassifier'>, amp_modulation='learned', build_scorer=True, fast_weights=True)]), functools.partial(<class 'praxis.classifiers.sequential.SequentialClassifier'>, stages=[functools.partial(<class 'praxis.classifiers.harmonic.HarmonicClassifier'>, amp_modulation='input', build_scorer=False, fast_weights=True), <class 'praxis.classifiers.crystal.CrystalClassifier'>]), functools.partial(<class 'praxis.classifiers.sequential.SequentialClassifier'>, stages=[functools.partial(<class 'praxis.classifiers.harmonic.HarmonicClassifier'>, amp_modulation='pure', build_scorer=True, fast_weights=True)])]`) - prismatic plus a third, variance-only arm: a ``pure`` field (no static spectrum; the conditional delta alone, zero at init) with its own linear readout, the mirror of the bias arm. Every arm carries fast weights, a bounded test-time overlay on its spectrum. Variance can arrive in bins the bias arms never occupy; the third arm's strand card starts empty and grows pure red.
+- `prismatic3` (`branches=[functools.partial(<class 'praxis.classifiers.sequential.SequentialClassifier'>, stages=[functools.partial(<class 'praxis.classifiers.harmonic.HarmonicClassifier'>, amp_modulation='learned', build_scorer=True, fast_weights=True)]), functools.partial(<class 'praxis.classifiers.sequential.SequentialClassifier'>, stages=[functools.partial(<class 'praxis.classifiers.harmonic.HarmonicClassifier'>, amp_modulation='input', build_scorer=False, fast_weights=True), <class 'praxis.classifiers.crystal.CrystalClassifier'>]), functools.partial(<class 'praxis.classifiers.sequential.SequentialClassifier'>, stages=[functools.partial(<class 'praxis.classifiers.harmonic.HarmonicClassifier'>, amp_modulation='pure', build_scorer=True, fast_weights=True)])]`) - prismatic plus a third, variance-only arm: a ``pure`` field (no static spectrum; the conditional delta alone, zero at init) with its own linear readout, the mirror of the bias arm. Every arm carries fast weights, a bounded test-time overlay on its spectrum. Variance can arrive in bins the bias arms never occupy; the third arm's strand card starts empty and opens as its contexts diverge.
 - `prismatic3_repel` (`branches=[functools.partial(<class 'praxis.classifiers.sequential.SequentialClassifier'>, stages=[functools.partial(<class 'praxis.classifiers.harmonic.HarmonicClassifier'>, amp_modulation='learned', build_scorer=True, fast_weights=True)]), functools.partial(<class 'praxis.classifiers.sequential.SequentialClassifier'>, stages=[functools.partial(<class 'praxis.classifiers.harmonic.HarmonicClassifier'>, amp_modulation='input', build_scorer=False, fast_weights=True), <class 'praxis.classifiers.crystal.CrystalClassifier'>]), functools.partial(<class 'praxis.classifiers.sequential.SequentialClassifier'>, stages=[functools.partial(<class 'praxis.classifiers.harmonic.HarmonicClassifier'>, amp_modulation='pure', build_scorer=True, fast_weights=True)])], gate_repulsion=0.02`) - prismatic3 with level repulsion on the gate: a pairwise log-gap penalty (strength 0.02, fixed here rather than a flag) pushes the three arms' mean weights to distinct tiers such as 70/20/10 and punishes near-ties such as 70/15/15, where two arms become equally important. Watch the "Parallel Gate Min Gap" card.
 - `prismatic4` (`branches=[functools.partial(<class 'praxis.classifiers.sequential.SequentialClassifier'>, stages=[functools.partial(<class 'praxis.classifiers.harmonic.HarmonicClassifier'>, amp_modulation='learned', build_scorer=True, fast_weights=True)]), functools.partial(<class 'praxis.classifiers.sequential.SequentialClassifier'>, stages=[functools.partial(<class 'praxis.classifiers.harmonic.HarmonicClassifier'>, amp_modulation='input', build_scorer=False, fast_weights=True), <class 'praxis.classifiers.crystal.CrystalVearClassifier'>]), functools.partial(<class 'praxis.classifiers.sequential.SequentialClassifier'>, stages=[functools.partial(<class 'praxis.classifiers.harmonic.HarmonicClassifier'>, amp_modulation='pure', build_scorer=True, fast_weights=True)])]`) - prismatic3 with a VEAR-merged bank of crystal geometries (CRYSTAL_BANK_SIZE geometries) in place of the variance arm's single crystal: sharpened routing votes a discrete output geometry per context, and inter-expert repulsion keeps the geometries distinct. See CrystalVearClassifier and praxis/routers/vear.py.
 - `prismatic5` (`branches=[functools.partial(<class 'praxis.classifiers.sequential.SequentialClassifier'>, stages=[functools.partial(<class 'praxis.classifiers.harmonic.HarmonicClassifier'>, amp_modulation='learned', build_scorer=True, fast_weights=True)]), functools.partial(<class 'praxis.classifiers.sequential.SequentialClassifier'>, stages=[functools.partial(<class 'praxis.classifiers.harmonic.HarmonicClassifier'>, amp_modulation='input', build_scorer=False, fast_weights=True), <class 'praxis.classifiers.crystal.CrystalVearClassifier'>]), functools.partial(<class 'praxis.classifiers.sequential.SequentialClassifier'>, stages=[functools.partial(<class 'praxis.classifiers.harmonic.HarmonicClassifier'>, amp_modulation='pure', build_scorer=True, fast_weights=True)]), <class 'praxis.classifiers.halo.HaloClassifier'>]`) - prismatic4 plus a fourth arm: the HALO hyperspherical distance classifier (praxis/classifiers/halo.py), a direct branch on the trunk features whose logits are detached in the gate blend, so it trains purely under HALO while the gate learns whether to trust it. Pair with ``loss_func: halo``: the loss detects the arm and runs its composite mode (mixture CE for the gate and the other arms, pure HALO geometry for this one). The last branch's gate-share card says whether HALO's scoring competes.

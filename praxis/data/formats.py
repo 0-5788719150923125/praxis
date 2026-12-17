@@ -18,7 +18,6 @@ class DataFormat(Enum):
     WIKI = "wiki"  # Wikipedia article format
     RL = "rl"  # Reinforcement learning format
     COT = "cot"  # Chain-of-thought format
-    TOOL_CALLING = "tool_calling"  # Tool calling format
     JOKE = "joke"  # Quality-filtered joke imitation (rated-jokes dataset)
     IMAGE_CONVERSATION = "image_conversation"  # Images + user/assistant turns
 

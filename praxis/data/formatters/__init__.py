@@ -26,7 +26,6 @@ from praxis.data.formatters.persona import format_personachat
 from praxis.data.formatters.print import format_print
 from praxis.data.formatters.rl import RLLogger, _rl_logger, format_rl
 from praxis.data.formatters.simple import format_simple
-from praxis.data.formatters.tools import format_tool_calling
 from praxis.data.formatters.wiki import format_wiki
 
 __all__ = [
@@ -51,7 +50,6 @@ __all__ = [
     "format_wiki",
     "format_rl",
     "format_cot",
-    "format_tool_calling",
     "format_file_as_messages",
     "format_image_conversation",
     # Utilities

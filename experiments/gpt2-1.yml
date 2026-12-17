@@ -168,7 +168,7 @@ residual_type: standard
 # one of the learned mixtures), ``values`` lists activation names and may nest
 # further specs, and ``linear`` fills the linear half of a GLU or PEER gate.
 #
-# Options: 33 of them, described in docs/activations.md
+# Options: 35 of them, described in docs/activations.md
 # Default: mish
 #
 # gelu: Original Implementation of the GELU activation function in Google BERT
@@ -435,7 +435,7 @@ discord_nickname: Q
 # Named dataset collections to train on.
 #
 # Options: base, chat, cot, dev, focused, git_history, joke, phi, pile, praxis,
-#     print, rl, slimpajama, tools, validation, vision
+#     print, rl, slimpajama, validation, vision
 # Default: [base]
 
 train_datasets: [focused, print, joke]
@@ -1163,9 +1163,10 @@ embeddings: positional
 # seq_curriculum: fixed
 
 
-# Generated arithmetic from odtrta, steered by the model's results: probe,
-# fixed, loss, progress or factored (bare: factored). 'probe' only measures; the
-# others add it to training under that odtrta teacher.
+# Adds the odtrta dataset (https://github.com/0-5788719150923125/odtrta):
+# generated arithmetic with tool calls, steered by the model's results.
+# Teachers: probe, fixed, loss, progress or factored (bare: factored). 'probe'
+# only measures; the others add it to training under that odtrta teacher.
 
 # odtrta: null
 

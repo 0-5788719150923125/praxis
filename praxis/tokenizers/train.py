@@ -65,7 +65,7 @@ def test_chat_template(tokenizer: PreTrainedTokenizerFast):
     try:
         from praxis.tools import call_tool
 
-        result = call_tool("calc", {"values": [25, 17], "op": "add"})
+        result = call_tool("calculator", {"expression": "25 + 17"})
     except ImportError:
         result = 42  # Fallback if tools not available
 
@@ -100,7 +100,7 @@ def test_chat_template(tokenizer: PreTrainedTokenizerFast):
         },
         {
             "role": "assistant",
-            "content": f'Let me calculate that for you.\n[TOOL_CALL]\n{{"name": "calc", "arguments": {{"values": [25, 17], "op": "add"}}}}\n[/TOOL_CALL][TOOL_RESULT]{result}[/TOOL_RESULT] You would have {result} qubits total. With 42 qubits, your quantum computer could theoretically represent 2^42 (about 4.4 trillion) different states simultaneously - that\'s the power of quantum superposition at scale!',
+            "content": f'Let me calculate that for you.\n[TOOL_CALL]\n{{"name": "calculator", "arguments": {{"expression": "25 + 17"}}}}\n[/TOOL_CALL][TOOL_RESULT]{result}[/TOOL_RESULT] You would have {result} qubits total. With 42 qubits, your quantum computer could theoretically represent 2^42 (about 4.4 trillion) different states simultaneously - that\'s the power of quantum superposition at scale!',
         },
     ]
 

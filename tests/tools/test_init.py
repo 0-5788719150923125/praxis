@@ -4,7 +4,6 @@ import pytest
 
 from praxis.tools import (
     ToolValidationError,
-    calc,
     call_tool,
     execute_tool_call,
     get_tools,
@@ -13,31 +12,12 @@ from praxis.tools import (
 )
 
 
-def test_calc_basic_ops():
-    assert calc.forward(values=[10, 20, 30], op="add") == 60
-    assert calc.forward(values=[100, 25], op="sub") == 75
-    assert calc.forward(values=[5, 6], op="mul") == 30.0
-    assert calc.forward(values=[50, 2], op="div") == 25.0
-    assert calc.forward(values=[9], op="sqrt") == 3.0
-    assert calc.forward(values=[2, 3], op="exp") == 8.0
-
-
-def test_calc_error_handling():
-    with pytest.raises(ValueError, match="Division by zero"):
-        calc.forward(values=[10, 0], op="div")
-    with pytest.raises(ValueError, match="negative number"):
-        calc.forward(values=[-4], op="sqrt")
-    with pytest.raises(ValueError, match="values list cannot be empty"):
-        calc.forward(values=[], op="add")
-    with pytest.raises(ValueError, match="Unknown operation"):
-        calc.forward(values=[1, 2], op="unknown_op")
-
-
 def test_get_tools_registry():
     tools = get_tools()
     assert len(tools) >= 1
     names = [t.name for t in tools]
-    assert "calc" in names
+    assert "calculator" in names
+    assert "calc" not in names
 
 
 def test_execute_tool_call_guards_non_dict():
@@ -58,22 +38,21 @@ def test_execute_tool_call_guards_non_dict():
 @pytest.mark.parametrize(
     "arguments",
     [
-        {"values": [1, 2], "op": "add"},
-        {"values": [1, 2]},  # ``op`` has a default
+        {"expression": "1 + 2"},
     ],
 )
 def test_validate_accepts_valid_calls(arguments):
-    validate_tool_arguments("calc", arguments)
+    validate_tool_arguments("calculator", arguments)
 
 
 @pytest.mark.parametrize(
     "name,arguments,match",
     [
         ("nonexistent_tool", {}, "Unknown tool"),
-        ("calc", {"op": "add"}, "Missing required"),
-        ("calc", {"values": [1], "op": "add", "extra": 1}, "Unknown parameter"),
-        ("calc", {"values": "not a list", "op": "add"}, "expected type 'array'"),
-        ("calc", [1, 2, 3], "must be an object"),
+        ("calculator", {}, "Missing required"),
+        ("calculator", {"expression": "1", "extra": 1}, "Unknown parameter"),
+        ("calculator", {"expression": 12}, "expected type 'string'"),
+        ("calculator", [1, 2, 3], "must be an object"),
     ],
 )
 def test_validate_rejects_bad_calls(name, arguments, match):
@@ -83,7 +62,7 @@ def test_validate_rejects_bad_calls(name, arguments, match):
 
 def test_call_tool_raises_validation_error_on_bad_args():
     with pytest.raises(ToolValidationError):
-        call_tool("calc", {"op": "add"})  # missing 'values'
+        call_tool("calculator", {})  # missing 'expression'
 
 
 def test_the_reported_name_is_the_one_the_executor_resolved():
@@ -91,11 +70,11 @@ def test_the_reported_name_is_the_one_the_executor_resolved():
     nested ``function.name``). The badge shares its resolver, so it cannot name
     a different tool than the one that ran."""
     for call in (
-        {"name": "calc"},
-        {"tool": "calc"},
-        {"function": {"name": "calc"}},
+        {"name": "calculator"},
+        {"tool": "calculator"},
+        {"function": {"name": "calculator"}},
     ):
-        assert tool_call_name(call) == "calc"
+        assert tool_call_name(call) == "calculator"
     assert tool_call_name({"arguments": {}}) is None
     assert tool_call_name("not a dict") is None
 
@@ -109,8 +88,26 @@ def test_calculator_evaluates_arithmetic_exactly():
     assert calculator.forward(expression="123456789 * 987654321") == 121932631112635269
 
 
+def test_calculator_keeps_whole_results_integers():
+    """odtrta trains the result as digits, so a whole quotient, a perfect
+    square's root and an integer power must come back as integers."""
+    from praxis.tools import calculator
+
+    for expression, value in [
+        ("123456789 * 1000 / 1000", 123456789),
+        ("sqrt(15241578750190521)", 123456789),
+        ("859 ** 2", 737881),
+        ("max(3, 9, 4)", 9),
+    ]:
+        result = calculator.forward(expression=expression)
+        assert result == value and isinstance(result, int), expression
+    assert calculator.forward(expression="7 / 2") == 3.5
+    assert calculator.forward(expression="sqrt(2)") == pytest.approx(2**0.5)
+
+
 @pytest.mark.parametrize(
-    "expression", ["__import__('os')", "2 ** 1000000", "x + 1", "max()", "True + 1"]
+    "expression",
+    ["__import__('os')", "2 ** 1000000", "10 ** 10 ** 10", "x + 1", "max()", "sqrt(1, 2)", "True + 1"],
 )
 def test_calculator_refuses_anything_else(expression):
     from praxis.tools import calculator

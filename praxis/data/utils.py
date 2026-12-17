@@ -9,7 +9,6 @@ from praxis.data.config import (
     DATASETS,
     DEFAULT_WEIGHT,
     DIR_WEIGHT,
-    TOOLS_WEIGHT,
     resolve_task_type,
 )
 from praxis.data.datamodule import PraxisDataModule
@@ -19,7 +18,6 @@ from praxis.data.datasets import (
     KBDataset,
     MultiDirectoryDataset,
     SyntheticPrintDataset,
-    SyntheticToolCallingDataset,
 )
 from praxis.data.datasets.network_retry import (
     hf_offline,
@@ -225,7 +223,7 @@ def get_dataset(format, tokenizer, seed, *args, **kwargs):
     """Get a dataset instance based on format type.
 
     Args:
-        format: Type of dataset (huggingface, directory, self, synthetic-tool-calling)
+        format: Type of dataset (huggingface, directory, kb, ...) or an integration's name
         tokenizer: Tokenizer to use
         seed: Random seed
         *args: Additional positional arguments
@@ -286,12 +284,6 @@ def get_dataset(format, tokenizer, seed, *args, **kwargs):
         # PraxisSampler.__init__, which made every --data-path directory
         # indistinguishable from fineweb to the task weighter.
         dataset.task_type = int(TaskType.LOCAL)
-        return dataset
-    elif format == "synthetic-tool-calling":
-        dataset_config = args[0] if args else {}
-        dataset = SyntheticToolCallingDataset(tokenizer, seed, dataset_config)
-        dataset.weight = dataset_config.get("weight", TOOLS_WEIGHT)
-        dataset.task_type = resolve_task_type(dataset_config)
         return dataset
     elif format == "kb":
         dataset_config = args[0] if args else {}

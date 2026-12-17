@@ -4,9 +4,9 @@ stream, each keyed so its per-token results come back to it."""
 from praxis.data.datasets.base import PraxisSampler
 from praxis.tasks import TaskType
 
-# Mixture weight, the one ``synthetic-tool-calling`` carries (TOOLS_WEIGHT):
-# odtrta is its replacement. Documents are short, so the share of tokens is
-# far below the share of documents.
+# Mixture weight, the one the synthetic tool-calling set it replaced carried.
+# Documents are short, so the share of tokens is far below the share of
+# documents.
 WEIGHT = 1.0
 
 

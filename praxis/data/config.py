@@ -16,7 +16,6 @@ FORMAT_TO_TASK = {
     DataFormat.HUMAN_ASSISTANT: TaskType.CONVERSATION,
     DataFormat.PERSONACHAT: TaskType.CONVERSATION,
     DataFormat.SODA: TaskType.CONVERSATION,
-    DataFormat.TOOL_CALLING: TaskType.TOOL_CALL,
     DataFormat.COT: TaskType.REASONING,
     DataFormat.RL: TaskType.RL,
     DataFormat.JOKE: TaskType.JOKE,
@@ -79,7 +78,6 @@ def sample_developer_prompt(prompt_type: str, fallback: str = "") -> str:
 # Dataset weight constants
 DEFAULT_WEIGHT = 1.0
 DIR_WEIGHT = 1.0
-TOOLS_WEIGHT = 1.0
 # High early so the ~25 print formats are learned fast (deliberate overfit);
 # blend down later for generalization.
 PRINT_WEIGHT = 5.0
@@ -100,7 +98,6 @@ DATASET_COLLECTIONS = dict(
     },
     focused={
         "praxis": DIR_WEIGHT,
-        "synthetic-tool-calling": TOOLS_WEIGHT,
         "fineweb-edu-350bt": DEFAULT_WEIGHT,
         "fineweb": DEFAULT_WEIGHT,
         "finepdfs": DEFAULT_WEIGHT,
@@ -125,10 +122,6 @@ DATASET_COLLECTIONS = dict(
         "nextcoder": 0.05,
         "nextcoder-conversational": 0.1,
         "hermes-3-dataset": 0.1,
-        "synthetic-tool-calling": TOOLS_WEIGHT,
-    },
-    tools={
-        "synthetic-tool-calling": TOOLS_WEIGHT,
     },
     pile={
         "minipile-train": DEFAULT_WEIGHT,
@@ -383,10 +376,6 @@ DATASETS = {
         )
         for name in ("clevr", "vsr", "cocoqa", "scienceqa", "vqav2", "textcaps")
     },
-    "synthetic-tool-calling": dict(
-        type="synthetic-tool-calling",
-        task_type=TaskType.TOOL_CALL,
-    ),
     "synthetic-print": dict(
         type="synthetic-print",
         task_type=TaskType.CONVERSATION,

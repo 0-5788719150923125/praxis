@@ -2,11 +2,11 @@
 
 [odtrta](https://github.com/0-5788719150923125/odtrta) (One dataset to rule them all) is a dataset that is a program: it samples a small scene, asks a question about it, computes the answer by running a program, and decides what to generate next from what the model got right. This integration puts it in a Praxis run and sends the model's results back to it.
 
-It replaces `synthetic-tool-calling`: odtrta's arithmetic domain covers those problems in many more phrasings, with tool calls among them. The calls go to the `calculator` tool (`praxis/tools`), so a call the model learns here runs at inference. The old dataset stays in its collections until a run shows odtrta does the job.
+It is Praxis's tool-calling data. The arithmetic domain asks for sums, differences, products, quotients, square roots, powers, the larger of two numbers and the next term of a sequence, in many phrasings, and some framings answer through a tool call. The calls go to the `calculator` tool (`praxis/tools`), and a test runs every task's call through it, so a call the model learns here runs at inference and returns the result it trained on.
 
 ## modes
 
-`--odtrta MODE` turns it on (bare `--odtrta` means `factored`). Every mode measures held-out documents at each validation. Every mode but `probe` also adds odtrta to the training mix (at the weight `synthetic-tool-calling` had), and the mode names the odtrta teacher that picks what gets generated:
+`--odtrta MODE` turns it on (bare `--odtrta` means `factored`). It is a flag, not a collection member: it adds the dataset to whatever `--train-datasets` selects. Every mode measures held-out documents at each validation. Every mode but `probe` also adds odtrta to the training mix, and the mode names the odtrta teacher that picks what gets generated:
 
 | mode | what it does |
 |---|---|
@@ -18,7 +18,7 @@ It replaces `synthetic-tool-calling`: odtrta's arithmetic domain covers those pr
 
 The teachers are odtrta's own (`odtrta/teacher/`).
 
-Until odtrta is published, it loads from a local checkout: the installed package if there is one, else `--odtrta-path` (default `../odtrta` beside this repo).
+The package comes from [GitHub](https://github.com/0-5788719150923125/odtrta): this integration's `pyproject.toml` installs it the first time the flag is set. To work on odtrta beside Praxis, `pip install -e` a checkout of it after that; the integration uses whichever `odtrta` is installed.
 
 ## the comparison
 

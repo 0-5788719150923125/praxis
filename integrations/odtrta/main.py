@@ -12,12 +12,10 @@ with the named odtrta teacher deciding what gets generated:
 - ``factored`` - a low-rank model of the learner over every cell coordinate,
   sampling where it predicts progress.
 
-Until odtrta is published it comes from a local checkout: the installed
-package if there is one, else ``--odtrta-path`` (default ``../odtrta`` beside
-this repository).
+The package comes from https://github.com/0-5788719150923125/odtrta, which
+this integration's pyproject.toml installs the first time the flag is set.
 """
 
-import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -27,26 +25,18 @@ MODES_HELP = "probe, fixed, loss, progress or factored"
 DEFAULT_MODE = "factored"
 
 
-def _ensure_odtrta(path: Optional[str]) -> str:
-    """Import odtrta, from a local checkout if it isn't installed."""
+SOURCE = "https://github.com/0-5788719150923125/odtrta"
+
+
+def _ensure_odtrta() -> str:
+    """Where the installed odtrta package lives."""
     try:
         import odtrta
-
-        return odtrta.__file__
     except ImportError:
-        pass
-    repo = Path(__file__).resolve().parents[2]
-    root = Path(path).expanduser() if path else repo.parent / "odtrta"
-    if not (root / "odtrta" / "__init__.py").exists():
         raise RuntimeError(
-            f"odtrta is not installed and there is no checkout at {root}. "
-            "Pass --odtrta-path, or pip install -e the checkout."
-        )
-    # Appended, not prepended: the checkout has its own tests/ package, which
-    # must not shadow this repository's.
-    sys.path.append(str(root))
-    import odtrta
-
+            f"odtrta is not installed: pip install git+{SOURCE} "
+            "(or pip install -e a checkout of it)"
+        ) from None
     return odtrta.__file__
 
 
@@ -67,7 +57,8 @@ class Integration(BaseIntegration):
             const=DEFAULT_MODE,
             default=None,
             help=(
-                f"Generated arithmetic from odtrta, steered by the model's results: {MODES_HELP} "
+                f"Adds the odtrta dataset ({SOURCE}): generated arithmetic with tool calls, "
+                f"steered by the model's results. Teachers: {MODES_HELP} "
                 f"(bare: {DEFAULT_MODE}). 'probe' only measures; the others add it to training "
                 "under that odtrta teacher."
             ),
@@ -85,13 +76,6 @@ class Integration(BaseIntegration):
                 f"Turns on --odtrta {DEFAULT_MODE} when --odtrta is not given."
             ),
         )
-        group.add_argument(
-            "--odtrta-path",
-            type=str,
-            default=None,
-            exclude_hash=True,
-            help="Local odtrta checkout, used when the package isn't installed (default: ../odtrta beside this repo)",
-        )
 
     def initialize(
         self,
@@ -106,7 +90,7 @@ class Integration(BaseIntegration):
             mode = DEFAULT_MODE
         if not mode:
             return {}
-        where = _ensure_odtrta(getattr(args, "odtrta_path", None))
+        where = _ensure_odtrta()
         from odtrta.teacher import TEACHERS
 
         modes = ("probe", *sorted(TEACHERS))

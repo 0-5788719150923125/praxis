@@ -30,14 +30,8 @@ def _load_integration():
 
 @pytest.fixture(scope="module")
 def integration():
-    module = _load_integration()
-    from staging_odtrta.main import _ensure_odtrta
-
-    try:
-        _ensure_odtrta(None)
-    except RuntimeError:
-        pytest.skip("no odtrta checkout beside this repository")
-    return module
+    pytest.importorskip("odtrta")
+    return _load_integration()
 
 
 def _session(tokenizer, block_size=256):
@@ -557,3 +551,23 @@ def test_best_of_n_reads_greedy_and_samples(integration, default_tokenizer):
     assert set(out) == {"val_odtrta/best_of/greedy", "val_odtrta/best_of/sample", "val_odtrta/best_of/any"}
     assert out["val_odtrta/best_of/any"] >= out["val_odtrta/best_of/sample"]
     _cards_match(out, "odtrta_best_of")
+
+
+def test_every_tool_call_runs_on_the_praxis_calculator(integration):
+    """A call learned from odtrta has to run at inference: the calculator
+    returns, as text, exactly the result the document trained on."""
+    from odtrta.generate import build, make_id
+    from odtrta.space import CellSpace
+
+    from praxis.tools import call_tool
+
+    space = CellSpace()
+    tools = [c for c in space.train + space.heldout_level if c.framing.startswith("tool.")]
+    tasks = set()
+    for i, cell in enumerate(tools[::3]):
+        doc = build(make_id(cell, i))
+        call = doc.messages[1].tool_call
+        result = call_tool(call["name"], call["arguments"])
+        assert str(result) == doc.parts[2].content, (doc.id, call, result)
+        tasks.add(cell.task)
+    assert tasks == {t.split(".", 1)[1] for t in space.tasks}

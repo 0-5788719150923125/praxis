@@ -6,10 +6,7 @@ from praxis.data.datasets.huggingface import FORMAT_HANDLERS, HuggingfaceDataset
 from praxis.data.datasets.kb import KBDataset
 from praxis.data.datasets.manager import InterleaveDataManager as InterleaveDataManager
 from praxis.data.datasets.multi_dir import MultiDirectoryDataset
-from praxis.data.datasets.synthetic import (
-    SyntheticPrintDataset,
-    SyntheticToolCallingDataset,
-)
+from praxis.data.datasets.synthetic import SyntheticPrintDataset
 from praxis.data.datasets.weighted import WeightedIterableDataset
 
 __all__ = [
@@ -19,7 +16,6 @@ __all__ = [
     "GitHistoryDataset",
     "KBDataset",
     "SyntheticPrintDataset",
-    "SyntheticToolCallingDataset",
     "MultiDirectoryDataset",
     "WeightedIterableDataset",
     "InterleaveDataManager",

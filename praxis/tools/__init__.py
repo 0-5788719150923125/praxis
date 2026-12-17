@@ -11,7 +11,7 @@ class Tool:
         self.name = name or func.__name__
         self.description = description or func.__doc__ or ""
         self.inputs = parameters or self._extract_parameters(func)
-        self.output_type = "float"  # Default for calc tool
+        self.output_type = "float"  # Default for calculator
 
     def _extract_parameters(self, func):
         """Extract parameters from function signature."""
@@ -120,52 +120,38 @@ def read_file(file_path: str) -> str:
         return f"Error reading file: {str(e)}"
 
 
-@tool
-def calc(values: List[float], op: str = "add") -> float:
-    """Perform a basic algebraic operation on a list of values.
-
-    Args:
-        values: List of numbers to perform the operation on
-        op: The operation to perform (choices: ["add", "sub", "mul", "div", "sqrt", "exp"])
-
-    Returns:
-        The result of the operation
-    """
-    if not values:
-        raise ValueError("values list cannot be empty")
-
-    if op == "add":
-        return sum(values)
-    elif op == "sub":
-        result = values[0]
-        for v in values[1:]:
-            result -= v
-        return result
-    elif op == "mul":
-        result = 1.0
-        for v in values:
-            result *= v
-        return result
-    elif op == "div":
-        result = values[0]
-        for v in values[1:]:
-            if v == 0:
-                raise ValueError("Division by zero")
-            result /= v
-        return result
-    elif op == "sqrt":
-        if values[0] < 0:
-            raise ValueError("Cannot take square root of negative number")
-        return math.sqrt(values[0])
-    elif op == "exp":
-        if len(values) < 2:
-            raise ValueError("exp operation requires at least 2 values")
-        return math.pow(values[0], values[1])
-    else:
-        raise ValueError(f"Unknown operation: {op}")
+# The largest power the calculator computes, in bits of the result.
+_MAX_POWER_BITS = 8192
 
 
-_CALCULATOR_FUNCTIONS = {"max": max, "min": min}
+def _sqrt(x):
+    """The root of a perfect square stays an integer."""
+    if isinstance(x, int) and x >= 0:
+        root = math.isqrt(x)
+        if root * root == x:
+            return root
+    return math.sqrt(x)
+
+
+def _divide(a, b):
+    """A division that comes out whole stays an integer."""
+    if isinstance(a, int) and isinstance(b, int) and b and a % b == 0:
+        return a // b
+    return a / b
+
+
+def _power(base, exponent):
+    size = abs(base).bit_length() if isinstance(base, int) else 64
+    if abs(exponent) > 1024 or size * abs(exponent) > _MAX_POWER_BITS:
+        raise ValueError("power too large")
+    return base**exponent
+
+
+_CALCULATOR_FUNCTIONS = {
+    "max": lambda *xs: max(xs),
+    "min": lambda *xs: min(xs),
+    "sqrt": _sqrt,
+}
 
 
 def _evaluate(node):
@@ -177,7 +163,8 @@ def _evaluate(node):
         ast.Add: operator.add,
         ast.Sub: operator.sub,
         ast.Mult: operator.mul,
-        ast.Div: operator.truediv,
+        ast.Div: _divide,
+        ast.Pow: _power,
     }
     if isinstance(node, ast.Expression):
         return _evaluate(node.body)
@@ -195,17 +182,21 @@ def _evaluate(node):
         and node.args
         and not node.keywords
     ):
-        return _CALCULATOR_FUNCTIONS[node.func.id](_evaluate(a) for a in node.args)
+        try:
+            return _CALCULATOR_FUNCTIONS[node.func.id](*(_evaluate(a) for a in node.args))
+        except TypeError:
+            raise ValueError(f"wrong arguments to {node.func.id}()") from None
     raise ValueError(f"unsupported expression: {ast.dump(node)[:80]}")
 
 
 @tool
 def calculator(expression: str) -> float:
-    """Evaluate an arithmetic expression: numbers, + - * /, parentheses,
-    unary minus, max(...) and min(...). Integer arithmetic stays exact.
+    """Evaluate an arithmetic expression: numbers, + - * / **, parentheses,
+    unary minus, max(...), min(...) and sqrt(...). Integer arithmetic stays
+    exact: a whole quotient or the root of a perfect square is an integer.
 
     Args:
-        expression: The expression, e.g. "48213 + 9907" or "max(12, 7)"
+        expression: The expression, e.g. "48213 + 9907", "max(12, 7)" or "sqrt(144)"
 
     Returns:
         The value of the expression
@@ -218,7 +209,7 @@ def calculator(expression: str) -> float:
 
 
 # Registry of available tools
-AVAILABLE_TOOLS = [get_tools, read_file, calc, calculator]
+AVAILABLE_TOOLS = [get_tools, read_file, calculator]
 
 # Registry for dynamically loaded tools (from JSON)
 DYNAMIC_TOOLS: Dict[str, Any] = {}

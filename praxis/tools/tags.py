@@ -30,8 +30,8 @@ def format_call_body(
     delimit it.
 
     Example:
-        >>> format_call_body("calc", {"values": [1, 2], "op": "add"})
-        '{"name": "calc", "arguments": {"values": [1, 2], "op": "add"}}'
+        >>> format_call_body("calculator", {"expression": "1 + 2"})
+        '{"name": "calculator", "arguments": {"expression": "1 + 2"}}'
     """
     return json.dumps({"name": tool_name, "arguments": arguments}, indent=indent)
 
@@ -47,8 +47,8 @@ def format_tool_input(
     ``indent=2``.
 
     Example:
-        >>> format_tool_input("calc", {"values": [1, 2], "op": "add"})
-        '[TOOL_CALL]\\n{"name": "calc", "arguments": {"values": [1, 2], "op": "add"}}\\n[/TOOL_CALL]'
+        >>> format_tool_input("calculator", {"expression": "1 + 2"})
+        '[TOOL_CALL]\\n{"name": "calculator", "arguments": {"expression": "1 + 2"}}\\n[/TOOL_CALL]'
     """
     json_str = format_call_body(tool_name, arguments, indent)
     return f"{TOOL_CALL_OPEN}\n{json_str}\n{TOOL_CALL_CLOSE}"
@@ -78,8 +78,8 @@ def format_tool_call_with_result(
     different lines.
 
     Example:
-        >>> format_tool_call_with_result("calc", {"values": [1, 2], "op": "add"}, 3)
-        '[TOOL_CALL]\\n{"name": "calc", "arguments": {"values": [1, 2], "op": "add"}}\\n[/TOOL_CALL]\\n[TOOL_RESULT]\\n3\\n[/TOOL_RESULT]'
+        >>> format_tool_call_with_result("calculator", {"expression": "1 + 2"}, 3)
+        '[TOOL_CALL]\\n{"name": "calculator", "arguments": {"expression": "1 + 2"}}\\n[/TOOL_CALL]\\n[TOOL_RESULT]\\n3\\n[/TOOL_RESULT]'
     """
     return (
         f"{format_tool_input(tool_name, arguments, indent)}\n"
@@ -109,9 +109,9 @@ def parse_tool_call(text: str) -> Optional[Dict[str, Any]]:
     """Parse the LAST complete tool call from decoded text.
 
     Example:
-        >>> text = '[TOOL_CALL]\\n{"name": "calc", "arguments": {"values": [1, 2], "op": "add"}}\\n[/TOOL_CALL]'
+        >>> text = '[TOOL_CALL]\\n{"name": "calculator", "arguments": {"expression": "1 + 2"}}\\n[/TOOL_CALL]'
         >>> parse_tool_call(text)
-        {'name': 'calc', 'arguments': {'values': [1, 2], 'op': 'add'}}
+        {'name': 'calculator', 'arguments': {'expression': '1 + 2'}}
     """
     matches = re.findall(get_tool_input_pattern(), text, re.DOTALL)
     for match in reversed(matches):

@@ -50,7 +50,7 @@ Every run is capped at 80% of physical RAM (plus a quarter of that in swap) - a 
 | `--bidirectional` | bool | `False` | Enable bidirectional language modeling (forward and backward prediction) |
 | `--block-size` | int | `512` | The base sequence length to train with |
 | `--block-type` | str | `transformer` | The type of block to use for every intermediate decoder layer (choices: conv, gru, mru, min, nano, recurrent, ssm, transformer, wavelet) |
-| `--classifier-type` | str | `forward` | The type of classifier to use (choices: forward, tied, harmonic, crystal, crystal_harmonic, crystal_harmonic_static, prismatic, prismatic3, prismatic3_repel, prismatic4, prismatic5, prismatic6, prismatic6_vear, prismatic7, prismatic8, prismatic9, prismatic10) |
+| `--classifier-type` | str | `forward` | The type of classifier to use (choices: forward, tied, harmonic, harmonic_conditional, crystal, crystal_harmonic, crystal_harmonic_static, prismatic, prismatic3, prismatic3_repel, prismatic4, prismatic5, prismatic6, prismatic6_vear, prismatic7, prismatic8, prismatic9, prismatic10) |
 | `--codebook-size` | int | `None` | Entries in the encoder's VQ codebook (abstractinator bottleneck). Defaults to vocab_size when unset |
 | `--compression-type` | str | `none` | The type of sequence compression to use (choices: none, linear, nearest) |
 | `--controller-type` | str | `base` | Various methods used to route inputs through experts in the decoder (choices: base, layer_shuffle, graph, pathfinder, shortcutter, attention, counter_attention, neural) |
@@ -64,6 +64,7 @@ Every run is capped at 80% of physical RAM (plus a quarter of that in swap) - a 
 | `--encoder-type` | str | `None` | Encoder integration to use (choices: byte_latent, byte_latent_conv, byte_latent_conv_small, byte_latent_conv_coarse_to_fine, byte_latent_conv_coarse_to_fine_parallel, byte_latent_transformer, byte_latent_transformer_windowed, abstractinator_rvq, abstractinator_v0, abstractinator_v1, abstractinator_v1_calm, abstractinator_v2, abstractinator_v3, abstractinator_v2_additive, calm, calm_small, calm_byte, calm_byte_small, calm_byte_small_harmonic, calm_byte_ref, calm_byte_flow, calm_byte_harmonic, calm_byte_fixed, calm_byte_hybrid, calm_byte_harmonic_codec, calm_byte_harmonic_serpent, calm_tm_ref, calm_bpe) |
 | `--encoding-type` | str | `rope` | The positional encoding to use for sequence length extrapolation (choices: nope, alibi, rope, rope_learned_rates, hope, arc) |
 | `--evolve` | bool | `False` | Use a genomic bottleneck |
+| `--fast-weights` | str | `none` | State written during the forward pass and read later in it, at every loop of the solve; the profile names what writes and how (choices: none, hinge, hinge_tempered, hinge_witnessed, hinge_hashed) |
 | `--ffn-type` | str | `glu` | The feedforward-network implementation to use within each block (choices: mlp, glu, arc, poly, scatter, kan, peer, peer_glu, peer_glu_single_head, eml_tree, spline, capsule_harmonic) |
 | `--gated` | bool | `False` | Add a gating network to attention outputs |
 | `--halting-type` | str | `None` | Halting strategy for recurrent depth loops (choices: none, kl, kl_log, equilibrium, kl_log_reinject) |
@@ -145,6 +146,7 @@ Every run is capped at 80% of physical RAM (plus a quarter of that in swap) - a 
 | `--loss-func` | str | `cross_entropy` | The loss function to use (choices: cross_entropy, dedup, focal, focal_alpha, mode_cross_entropy, mode_baseline_cross_entropy, hem, hem_plus, mile, stablemax, contrastive_token, halo, cut_cross_entropy) |
 | `--no-mask-prompts` | bool | `False` | Drop the assistant_mask before composing loss weights so every token contributes (the pre-2bc2cd4 language-modeling objective). Default off, meaning prompts are masked. Useful for small models that lack the capacity for the SFT-style prompt-conditional split. |
 | `--optimizer` | str | `Lion` | The optimizer profile to use (choices: AdamW, Lion, MARS, Muon, MuonGeo, LionGeo, Prodigy) |
+| `--optimizer-overrides` | optimizer_overrides | `{}` | Settings laid over the optimizer profile, as a mapping of its keyword arguments (each optimizer takes its own), e.g. {lr: 0.005, momentum: 0.9}. A composite's secondary takes a nested `secondary` mapping. Unset keys keep the profile's values; the resolved settings are part of the run hash |
 | `--optimizer-wrappers` |  | `[]` | Optimizer wrappers to stack, in order. Choices: gated_schedule_free, half_lion, lookahead, low_rank_moment, ortho, schedule_free, trac, wave_schedule_free. E.g. --optimizer-wrappers ortho gated_schedule_free (choices: trac, ortho, lookahead, schedule_free, gated_schedule_free, wave_schedule_free, half_lion, low_rank_moment) |
 | `--strategy` | str | `naive` | The multitask objective strategy to use for loss combination (choices: naive, real_time, weighted, weighted_clamped, capped) |
 | `--task-weights` | str | `None` | Named per-task loss weighting strategy from the task_weights registry. Unset = identity (every task at 1.0). Fixed variants use constant scalars; learnable variants use a sigmoid-gated per-task parameter with an L2 anchor. (choices: flat, bias_pretrain, learnable_bias_pretrain, difficulty_bias_pretrain) |
@@ -157,8 +159,9 @@ Every run is capped at 80% of physical RAM (plus a quarter of that in swap) - a 
 | `--donations` | str | `https://buymeacoffee.com/vectorrent` | URL the web app's donations icon links to (empty string hides it) |
 | `--host-name` | str | `localhost` | Serve the local API at this CNAME |
 | `--port` | int | `2100` | Serve the local API at this port |
+| `--publish` | bool | `False` | Publish this run's outputs through every integration that publishes (Cloudflare Pages: a static dashboard snapshot) |
 | `--spider` | str | `None` | Enable the background web spider. Bare '--spider' uses the gentle profile; KEY=VALUE entries override it, e.g. '--spider profile=gentle tick_seconds=600 max_sites=8'. See the spider registry for profiles. |
-| `--title` | str | `None` | Paper thread (layout) the living paper builds: the title block, master document, and which content generators run. See the threads registry in praxis/pillars/thread.py. (choices: blind_watchmaking, good_get_gooder) |
+| `--title` | str | `None` | Paper thread (layout) the living paper builds: the title block, master document, and which content generators run. See the threads registry in praxis/pillars/thread.py. (choices: acceptance, blind_watchmaking, mean_of_meanings, retraction) |
 
 ### data
 
@@ -168,7 +171,7 @@ Every run is capped at 80% of physical RAM (plus a quarter of that in swap) - a 
 | `--rl-type` | str | `None` | Enable reinforcement learning with specified algorithm. Note: Current GRPO implementation uses static dataset rewards (not true RL). True RL with generation will be added in a future update. (choices: cot, engagement, grpo, harmonic_weight, harmonic_weight_anchor, harmonic_weight_wave, joke, preference, reinforce) |
 | `--sampler-mode` | str | `loss` | Dataset sampling weighting mode: 'loss' (upsample high-loss datasets via per-sequence CE), 'tasker' (sample each dataset by its task's learned loss weight from --task-weights; pairs with a 'difficulty' weighter to upsample hard tasks), 'novelty' (bigram novelty via Count-Min Sketch), 'dynamic' (EMA of token counts), 'static' (use weights from DATASET_COLLECTIONS as-is), or 'uniform' (force every dataset to 1.0, ignoring DATASET_COLLECTIONS). (choices: novelty, dynamic, static, loss, tasker, uniform) |
 | `--seq-curriculum` | str | `fixed` | Sequence-length curriculum. 'fixed' rolls the static per-tier chances. 'probe' fits the mix by regressing a held-out probe's improvement onto the arm mixture that produced it, so each length's value is measured in held-out loss. See praxis/data/seq_probe.py. (choices: fixed, probe) |
-| `--train-datasets` | str | `['base']` | Named dataset collections to train on. Space- or comma-separated (e.g. '--train-datasets base phi' or '--train-datasets base,phi'). Available: base, chat, cot, dev, focused, git_history, joke, phi, pile, praxis, print, rl, slimpajama, tools, validation, vision. |
+| `--train-datasets` | str | `['base']` | Named dataset collections to train on. Space- or comma-separated (e.g. '--train-datasets base phi' or '--train-datasets base,phi'). Available: base, chat, cot, dev, focused, git_history, joke, phi, pile, praxis, print, rl, slimpajama, validation, vision. |
 | `--validation-datasets` | str | `['validation']` | Named dataset collections to use for validation. Same format as --train-datasets. |
 
 ### logging

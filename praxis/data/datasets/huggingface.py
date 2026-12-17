@@ -33,7 +33,6 @@ from praxis.data.formatters import (
     format_rl,
     format_simple,
     format_soda,
-    format_tool_calling,
     format_wiki,
 )
 
@@ -50,7 +49,6 @@ FORMAT_HANDLERS = {
     DataFormat.WIKI: format_wiki,
     DataFormat.RL: format_rl,
     DataFormat.COT: format_cot,
-    DataFormat.TOOL_CALLING: format_tool_calling,
     DataFormat.JOKE: format_joke,
     DataFormat.IMAGE_CONVERSATION: format_image_conversation,
 }
