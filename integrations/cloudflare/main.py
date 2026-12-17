@@ -502,7 +502,7 @@ def _apt_install_node() -> bool:
 def _ensure_wrangler() -> Optional[List[str]]:
     """Return a command prefix that runs wrangler, installing it (and Node.js if
     needed) on first use - the way other integrations auto-install their deps.
-    Gated behind ``--publish-snapshot``, so lean runs never pull node. Returns
+    Gated behind ``--publish``, so lean runs never pull node. Returns
     None if wrangler can't be made available."""
     global _wrangler_cmd
     if _wrangler_cmd is not None:
@@ -838,14 +838,9 @@ class Integration(BaseIntegration):
         if group is None:
             group = parser.add_argument_group("networking")
         # Publishing is a runtime/infra concern - these flags must never change
-        # a run's identity, so each declares itself out of the args hash.
-        group.add_argument(
-            "--publish-snapshot",
-            action="store_true",
-            default=False,
-            help="Periodically publish a static dashboard snapshot to Cloudflare Pages",
-            exclude_hash=True,
-        )
+        # a run's identity, so each declares itself out of the args hash. The
+        # switch itself is the core ``--publish``, shared by every integration
+        # that publishes.
         group.add_argument(
             "--publish-project",
             type=str,
@@ -873,7 +868,7 @@ class Integration(BaseIntegration):
 
         # Re-check the flag: CLI args are registered for every integration, but
         # the hook must no-op unless the user actually asked to publish.
-        if not getattr(cli_args, "publish_snapshot", False):
+        if not getattr(cli_args, "publish", False):
             return
         if self._thread is not None:
             return

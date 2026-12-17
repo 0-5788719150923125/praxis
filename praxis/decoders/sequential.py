@@ -88,6 +88,8 @@ class SequentialDecoder(BaseDecoder):
             expert = experts[depth % len(experts)]
             block_depth = self.halting.block_depth(depth)
             block_input = self.halting.inject(state, depth)
+            if self.fast_weights is not None:
+                block_input = self.fast_weights(block_input)
             with self.width.scope([expert], block_depth, max_depth=self.depth):
                 state = create_forward(
                     expert,
@@ -158,6 +160,10 @@ class SequentialDecoder(BaseDecoder):
         # Density probe: the pre-loop state is both the whole-sequence target
         # and the entry (step 0) reading the depth gain is measured against.
         self.density.begin(hidden_states)
+        # Fast weights grade each position against the decoder input one
+        # position later, so they hold this input for the whole solve.
+        if self.fast_weights is not None:
+            self.fast_weights.begin(hidden_states, valid, block_ids)
 
         current_route: List[int] = []
         realized_widths: List[float] = []  # active width fraction per executed step
@@ -218,6 +224,8 @@ class SequentialDecoder(BaseDecoder):
             block_depth = self.halting.block_depth(current_depth)
             realized_widths.append(self.width.fraction(block_depth, self.depth))
             block_input = self.halting.inject(hidden_states, current_depth)
+            if self.fast_weights is not None:
+                block_input = self.fast_weights(block_input)
             with self.width.scope([expert], block_depth, max_depth=self.depth):
                 (
                     hidden_states,
@@ -311,6 +319,8 @@ class SequentialDecoder(BaseDecoder):
                 )
 
         self.halting.release()
+        if self.fast_weights is not None:
+            self.fast_weights.release()
 
         # Mean active width actually used this forward. Varies over training even
         # under the fixed schedule, because halting samples how many depths run.

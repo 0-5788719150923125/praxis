@@ -31,6 +31,19 @@ class NetworkingGroup:
             exclude_hash=True,
         )
 
+        # One switch for every integration that puts a run's outputs somewhere
+        # public; each checks ``args.publish`` (Cloudflare Pages: a static
+        # dashboard snapshot). Where results go is not what the run is, so it
+        # stays out of the hash.
+        group.add_argument(
+            "--publish",
+            action="store_true",
+            default=False,
+            help="Publish this run's outputs through every integration that "
+            "publishes (Cloudflare Pages: a static dashboard snapshot)",
+            exclude_hash=True,
+        )
+
         group.add_argument(
             "--donations",
             type=str,

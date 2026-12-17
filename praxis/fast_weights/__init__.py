@@ -1,0 +1,66 @@
+"""Fast weights: state written during the forward pass and read later in it.
+
+A profile names what writes and how the writes are routed. The decoder holds
+one module, applies it to the block input at every loop of the solve, and hands
+it the forward's decoder input at the start (``begin``) and takes it back at the
+end (``release``).
+"""
+
+from functools import partial
+
+from praxis import registry
+from praxis.fast_weights.hinge import HingeFastWeights
+from praxis.registry import Entry
+
+
+def no_fast_weights(config) -> None:
+    """No state is written during the forward pass."""
+    return None
+
+
+registry.declare(
+    "fast_weights",
+    title="Fast weights",
+    doc=(
+        "Each profile names what writes, what is written and how writes are "
+        "routed. Needs the sequential decoder, which hands the module its input."
+    ),
+    entries={
+        "none": no_fast_weights,
+        "hinge": Entry(
+            partial(HingeFastWeights, routing="all"),
+            (
+                "Each position predicts the next position's input and is graded by "
+                "a multi-class hinge against every input it has seen. Only the "
+                "positions inside the margin write their correction; later "
+                "positions read the corrections back. The hinge is never a "
+                "training loss, and the read starts at zero."
+            ),
+        ),
+        "hinge_tempered": Entry(
+            partial(HingeFastWeights, routing="all", grade="tempered"),
+            (
+                "hinge with the write weight taken from cross-entropy over the same "
+                "candidates, one learned temperature per head: hot heads write only "
+                "their misses (the hinge at margin zero), cool heads let every "
+                "position write. Each head decides how selective its memory is."
+            ),
+        ),
+        "hinge_witnessed": Entry(
+            partial(HingeFastWeights, routing="all", grade="tempered", witness=16),
+            (
+                "hinge_tempered, with every position's write decision also recorded "
+                "in a 16-point constellation that moves only by running averages in "
+                "the forward pass, never by gradient. Later positions read the "
+                "record through a learned map that starts at zero."
+            ),
+        ),
+        "hinge_hashed": Entry(
+            partial(HingeFastWeights, routing="hashed"),
+            (
+                "hinge with each write stored in one head, chosen by a fixed random "
+                "hash of its target, so the heads carry uneven loads."
+            ),
+        ),
+    },
+)

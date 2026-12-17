@@ -1,0 +1,88 @@
+# omega: the local scratch experiment. Whatever is being tried right now, kept
+# as a small diff on beta (the public server's run) so the two can be read
+# against each other at equal steps. Tracked in git so the current trial is
+# always visible.
+#
+# CURRENTLY (2026-12-16): beta with fast weights written by the positions the
+# model got wrong, each head choosing how selective it is, and a witness that
+# records those choices where the optimizer cannot reach
+# (next/hinge_fast_weights.md).
+#     fast_weights none -> hinge_witnessed
+# One model key differs from beta. Seed, data, optimizer and batch are beta's;
+# device is cuda here and cpu there. The read starts at zero, so step 0 is beta.
+#
+# THE MECHANISM (praxis/fast_weights/hinge.py): at every loop of the solve, each
+# position s predicts the next position's decoder input from its state, and is
+# graded against it and every input it has already seen. Each of the 8 heads
+# turns the grade into a write weight with its own learned temperature:
+#     w_{s,h} = 1 - softmax_j(tau_h * cos(p_s, x_j))[s + 1]
+#   - A hot head (large tau) writes 0 where the true next input wins and 1
+#     where it loses: the hinge at margin zero, only the misses write.
+#   - A cool head (small tau) lets every position write almost equally.
+#   - Every head starts at tau = 16 (sqrt of 256). Heads that end apart moved.
+#   - Each write stores the correction x_{s+1} - p_s under a key; every later
+#     position reads the corrections back through its query. The read is added
+#     to the block input; its output projection starts at zero.
+#   - The grade is never a training loss. Cross-entropy reaches the predictor,
+#     the temperatures, keys and queries only through what the writes do.
+#   - Grading is causal: x_{s+1} is an input position s + 1 has already read.
+#
+# THE WITNESS (praxis/fast_weights/witness.py): each graded position's
+# testimony (its 8 write weights and its cosine gap) is placed against a
+# constellation of 16 points. The points start from noise and move only by
+# running averages in the forward pass (online k-means), never by gradient;
+# points that win nothing restart on real testimony. Later positions read a
+# soft 16-value code of the position just before them, and the running mean of
+# their document's codes, through one learned map that starts at zero. The
+# model can learn what the record means; it cannot change what it says.
+# Params: +4 x 256^2 + 8 + 32 x 256 on beta's (about 270k); the constellation
+# is buffers.
+#
+# WHAT TO READ (all under "Fast Weights" in the web app):
+#   Swap Cost (val)              bits lost with the read off. The answer:
+#                                0 = the corrections change nothing.
+#   Witness Swap Cost (val)      bits lost when each row reads another row's
+#                                record. Positive = the record is used.
+#   Witness: Constellation in    share of points holding decisions, and how
+#     Use / Movement             far they still move. Movement toward 0 = a
+#                                settled geometry.
+#   Witness: Decision Change     how far each position's code moves from the
+#     by Loop / Across the Solve previous loop: whether decisions settle as
+#                                the solve deepens.
+#   Cost of Pooling the          bits lost when every head runs at the heads'
+#     Temperatures (val)         mean temperature. Positive = the heads'
+#                                different choices are used. Near 0 while the
+#                                temperatures part = they drifted: a [8]
+#                                parameter goes to Muon's secondary optimizer,
+#                                whose sign step moves it at the learning rate
+#                                however weak its gradient.
+#   Temperature by Head          each head's tau. The decision itself.
+#   Effective Writers by Head    (sum w)^2 / (n sum w^2): 1 = everyone writes,
+#   / Write Weight by Head       near 0 = a few support vectors write.
+#   Effective Writers by Loop    the same at each loop of the solve: how the
+#                                decision changes as the solve deepens.
+#   Write Weight by Position     head to tip of the sequence.
+#   Write Weight Across the      first loop vs exit. Exit lower = the solve
+#     Solve                      improves the predictions it grades.
+#   Next-Input Hits              hit rate against chance. At chance while the
+#                                read is used = the grade tracks no prediction.
+#   Size of the Read             0 at init.
+#   Equilibrium: Convergence     against beta at equal steps. The read is part
+#     and Contraction            of the loop map and can weaken the contraction.
+#
+# THE BAR TO BEAT: attention already reads the prefix. self_edit found
+# prefix-fitting redundant with it (next/self_edit.md). A swap cost near 0 here
+# is the same result again.
+#
+# AGAINST BETA: same data distribution, not the same batches. The tasker
+# sampler follows each run's own losses and the spider crawls live, so the two
+# streams part after the first steps. Differences of a few hundredths of a bit
+# between the runs are not a result; the swap costs above are measured inside
+# one run and are.
+
+extends: beta
+
+device: cuda
+fast_weights: hinge_witnessed
+discord: true
+discord_nickname: Omicron

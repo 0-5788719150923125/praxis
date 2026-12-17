@@ -115,6 +115,15 @@ class ArchitectureGroup:
         )
 
         group.add_argument(
+            "--fast-weights",
+            type=str,
+            registry="fast_weights",
+            default="none",
+            help="State written during the forward pass and read later in it, at "
+            "every loop of the solve; the profile names what writes and how",
+        )
+
+        group.add_argument(
             "--vision-type",
             type=str,
             registry="vision",

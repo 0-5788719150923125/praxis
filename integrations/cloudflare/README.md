@@ -111,10 +111,10 @@ Without `CLOUDFLARE_PAGES_DOMAIN`, each run instead publishes to its own
 Add the flag to a normal training launch:
 
 ```
-python main.py ... --publish-snapshot --publish-project praxis --publish-interval 30
+python main.py ... --publish --publish-project praxis --publish-interval 30
 ```
 
-- `--publish-snapshot` - enable periodic publishing.
+- `--publish` - enable periodic publishing (the core switch every publishing integration reads).
 - `--publish-project` - Cloudflare Pages project name (default: `praxis`).
 - `--publish-interval` - minutes between publishes (default: 30).
 
@@ -150,7 +150,7 @@ they must not change a run's hash (which would fork a new run directory just for
 toggling publishing). The integration declares them via
 `BaseIntegration.hash_exclusions()`, and the CLI merges that into the args-hash
 exclusion list whenever the integration is loaded - so `python main.py ...` and
-`python main.py ... --publish-snapshot` resolve to the same run.
+`python main.py ... --publish` resolve to the same run.
 
 ## What can't come along
 

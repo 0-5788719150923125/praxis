@@ -267,6 +267,16 @@ class BaseDecoder(nn.Module):
             )
         for layer in self._history_activations:
             layer.track()
+        # Fast weights are written and read inside one forward; the decoder hands
+        # them the forward's input, so only a decoder that does can run them.
+        self.fast_weights = registry.lookup(
+            "fast_weights", getattr(config, "fast_weights", None) or "none"
+        )(config)
+        if self.fast_weights is not None and not self.clears_solve_state:
+            raise ValueError(
+                f"--fast-weights {config.fast_weights} needs the sequential decoder; "
+                f"{type(self).__name__} does not hand it the forward's input."
+            )
         if self.checkpoint_every and (self._source_mixers or self._history_activations):
             raise ValueError(
                 "--checkpoint-every re-runs a block's forward during backward, by "
@@ -401,6 +411,10 @@ class BaseDecoder(nn.Module):
         density = getattr(self, "density", None)
         if density is not None:
             extras.update(density.get_metrics())
+
+        fast_weights = getattr(self, "fast_weights", None)
+        if fast_weights is not None:
+            extras.update(fast_weights.get_metrics())
 
         # Mixture-of-widths: the per-depth active-width arch (inflate early,
         # decay through the tail). One key per depth so the dashboard can plot

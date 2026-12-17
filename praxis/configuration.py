@@ -86,6 +86,9 @@ class PraxisConfig(PretrainedConfig):
         # Keys and values from a learned mix of several hidden states
         # (praxis/attention/source_mixing.py). "none" = each layer's own input.
         kv_mixing: str = "none",
+        # State written and read inside one forward pass, at every loop
+        # (praxis/fast_weights). "none" = no fast weights.
+        fast_weights: str = "none",
         # Image conditioning (praxis/vision). "none" = text only. The sizes are
         # flags of their own: the image side, the patch side, the encoder depth.
         vision_type: str = "none",

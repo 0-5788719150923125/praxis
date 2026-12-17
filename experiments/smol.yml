@@ -661,6 +661,17 @@ seed: 42
 # kv_mixing: none
 
 
+# State written during the forward pass and read later in it, at every loop of
+# the solve; the profile names what writes and how.
+#
+# Each profile names what writes, what is written and how writes are routed.
+# Needs the sequential decoder, which hands the module its input.
+#
+# Options: none, hinge, hinge_tempered, hinge_witnessed, hinge_hashed
+
+# fast_weights: none
+
+
 # Condition the model on images with a vision encoder trained alongside it; the
 # profile names the encoder, how the sequence reads it, and the encoder's own
 # loss.

@@ -289,8 +289,8 @@ export const extractCommandInfo = (data) => {
     // The experiment loader records the matched experiments/*.yml in
     // args.config_file - the only authoritative source. Guessing from the
     // first --flag mislabeled runs whose first flag was not an experiment
-    // (e.g. `./launch compose --publish-snapshot --abstractinator-f` became
-    // "experiments/publish-snapshot.yml"). No config_file means no valid
+    // (e.g. `./launch compose --publish --abstractinator-f` became
+    // "experiments/publish.yml"). No config_file means no valid
     // experiment config: report none rather than inventing one.
     const configFilename = (data.args && data.args.config_file) || null;
     const expName = configFilename

@@ -28,8 +28,9 @@ def test_every_selectable_namespace_has_a_page():
 def test_every_package_is_a_registry_page_or_infrastructure():
     slugs = {page_slug(ns) for ns in registry_pages()}
     infra = {slug for slug, _ in INFRASTRUCTURE_PACKAGES}
+    # Page slugs are dashed; package names may use underscores.
     packages = {
-        p.name
+        p.name.replace("_", "-")
         for p in (REPO_ROOT / "praxis").iterdir()
         if p.is_dir() and not p.name.startswith(("_", "."))
     }

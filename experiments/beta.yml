@@ -811,6 +811,17 @@ embeddings: byte_multihash
 # router_type: null
 
 
+# State written during the forward pass and read later in it, at every loop of
+# the solve; the profile names what writes and how.
+#
+# Each profile names what writes, what is written and how writes are routed.
+# Needs the sequential decoder, which hands the module its input.
+#
+# Options: none, hinge, hinge_tempered, hinge_witnessed, hinge_hashed
+
+# fast_weights: none
+
+
 # Side of the square every image is letterboxed to before the vision encoder
 # reads it (--vision-type)
 

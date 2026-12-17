@@ -12,7 +12,7 @@ See [`integrations/README.md`](../integrations/README.md) for the directory layo
 
 Publish a static snapshot of the dashboard to Cloudflare Pages
 
-- Activation: `--publish-snapshot`
+- Activation: `--publish`
 - Provides: `api_server_hooks`, `cli`
 - Source: [`integrations/cloudflare/`](../integrations/cloudflare/README.md)
 

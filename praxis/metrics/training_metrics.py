@@ -183,6 +183,60 @@ TRAINING_METRIC_REGISTRY: Dict[str, Dict[str, Any]] = {
             "is_validation": True,
         },
     },
+    "val_fast_weights_swap": {
+        "description": (
+            "Bits lost when the fast weights' read is switched off (--fast-weights). "
+            "0 = the corrections the support vectors write change nothing; "
+            "negative = the read costs bits."
+        ),
+        "chart": {
+            "title": "Fast Weights Swap Cost",
+            "y_label": "bits per token lost",
+            "y_scale": "linear",
+            "order": 54,
+            "is_validation": True,
+        },
+    },
+    "val_fast_weights_pooled": {
+        "description": (
+            "Bits lost when every head of hinge_tempered runs at the heads' mean "
+            "temperature. Positive = the heads' different selectivities are used."
+        ),
+        "chart": {
+            "title": "Fast Weights: Cost of Pooling the Temperatures",
+            "y_label": "bits per token lost",
+            "y_scale": "linear",
+            "order": 54,
+            "is_validation": True,
+        },
+    },
+    "val_fast_weights_witness": {
+        "description": (
+            "Bits lost when each row reads another row's witness record. Positive = "
+            "the model uses what the witness recorded about its own document."
+        ),
+        "chart": {
+            "title": "Witness Swap Cost",
+            "y_label": "bits per token lost",
+            "y_scale": "linear",
+            "order": 54,
+            "is_validation": True,
+        },
+    },
+    "val_fast_weights_unhashed": {
+        "description": (
+            "Bits lost when hinge_hashed stores every write in every head in place "
+            "of the one head its hash picks. Positive = the model uses the uneven "
+            "split; 0 = the split changes nothing."
+        ),
+        "chart": {
+            "title": "Fast Weights: Cost of Removing the Hash",
+            "y_label": "bits per token lost",
+            "y_scale": "linear",
+            "order": 54,
+            "is_validation": True,
+        },
+    },
     # Code shape (praxis/metrics/code_probe.py): one chart, val_code_shape.
     "val_code_population": {
         "description": "Mean fraction of feedforward units each input occupies."
@@ -1624,6 +1678,253 @@ COMPOSITE_METRIC_REGISTRY: list = [
         "key_pattern": r"^halting/train_tight_loops$",
         "legend": True,
         "order": 273,
+    },
+    # ── Fast weights (praxis/fast_weights) ──────────────────────────────────
+    {
+        "key": "fast_weights_grade",
+        "type": "multi_expert_line",
+        "title": "Fast Weights: Next-Input Hits",
+        "y_label": "share of positions",
+        "description": (
+            "Share of positions whose prediction beats every seen input (hit_rate), "
+            "against a random guess among them (hit_chance). At chance = the grade "
+            "tracks no prediction."
+        ),
+        "key_pattern": r"^fast_weights/hit_(rate|chance)$",
+        "legend": True,
+        "order": 274,
+    },
+    {
+        "key": "fast_weights_writes",
+        "type": "multi_expert_line",
+        "title": "Fast Weights: Write Weight Across the Solve",
+        "y_label": "mean write weight",
+        "description": (
+            "Mean write weight at the solve's first loop and at its exit. Exit "
+            "below first = the loops improve the predictions they grade."
+        ),
+        "key_pattern": r"^fast_weights/write_(first|exit)$",
+        "legend": True,
+        "order": 275,
+    },
+    {
+        "key": "fast_weights_writers",
+        "type": "multi_expert_line",
+        "title": "Fast Weights: Effective Writers",
+        "y_label": "share of positions",
+        "description": (
+            "(sum w)^2 / (n sum w^2), mean over heads, at the first loop and at exit. "
+            "1 = every position writes equally; near 0 = a few support vectors write."
+        ),
+        "key_pattern": r"^fast_weights/writers_(first|exit)$",
+        "legend": True,
+        "order": 276,
+    },
+    {
+        "key": "fast_weights_writers_head",
+        "type": "multi_expert_line",
+        "title": "Fast Weights: Effective Writers by Head",
+        "y_label": "share of positions",
+        "description": (
+            "Effective writers per head at exit. Heads that part = some keep only "
+            "their misses, others let everything write."
+        ),
+        "key_pattern": r"^fast_weights/writers_h\d+$",
+        "series_noun": "Head",
+        "legend": True,
+        "order": 277,
+    },
+    {
+        "key": "fast_weights_write_head",
+        "type": "multi_expert_line",
+        "title": "Fast Weights: Write Weight by Head",
+        "y_label": "mean write weight",
+        "description": (
+            "Mean write weight per head at exit: how much each head writes, beside "
+            "how many positions share it (Effective Writers by Head)."
+        ),
+        "key_pattern": r"^fast_weights/write_h\d+$",
+        "series_noun": "Head",
+        "legend": True,
+        "order": 277,
+    },
+    {
+        "key": "fast_weights_temperature",
+        "type": "multi_expert_line",
+        "title": "Fast Weights: Temperature by Head",
+        "y_label": "tau",
+        "description": (
+            "hinge_tempered: each head's learned temperature, all 16 at start. Hot "
+            "= only misses write (the hinge); cool = every position writes."
+        ),
+        "key_pattern": r"^fast_weights/temperature_h\d+$",
+        "series_noun": "Head",
+        "legend": True,
+        "order": 278,
+    },
+    {
+        "key": "fast_weights_writers_loop",
+        "type": "multi_expert_line",
+        "title": "Fast Weights: Effective Writers by Loop",
+        "y_label": "share of positions",
+        "description": (
+            "Effective writers at each loop of the last trained solve, mean over "
+            "heads. How the decision to write changes as the solve deepens."
+        ),
+        "key_pattern": r"^fast_weights/writers_l\d+$",
+        "series_noun": "Loop",
+        "legend": True,
+        "order": 279,
+    },
+    {
+        "key": "fast_weights_write_position",
+        "type": "multi_expert_line",
+        "title": "Fast Weights: Write Weight by Position",
+        "y_label": "mean write weight",
+        "description": (
+            "Mean write weight per quarter of the sequence, head to tip, at exit. "
+            "Falling toward the tip = later positions miss less."
+        ),
+        "key_pattern": r"^fast_weights/write_q[1-4]$",
+        "series_labels": [None, "head", "q2", "q3", "tip"],
+        "legend": True,
+        "order": 280,
+    },
+    {
+        "key": "fast_weights_support",
+        "type": "multi_expert_line",
+        "title": "Fast Weights: Support Vectors",
+        "y_label": "share of positions",
+        "description": (
+            "hinge and hinge_hashed: share of positions inside the margin at exit, "
+            "the ones that write. 1 = the hinge selects nothing."
+        ),
+        "key_pattern": r"^fast_weights/support_share$",
+        "order": 281,
+    },
+    {
+        "key": "fast_weights_read",
+        "type": "multi_expert_line",
+        "title": "Fast Weights: Size of the Read",
+        "y_label": "||O r|| / ||h||",
+        "description": (
+            "How far the read moves the block input, at the exit loop. 0 at init, "
+            "where the output projection is zero."
+        ),
+        "key_pattern": r"^fast_weights/read_size$",
+        "order": 282,
+    },
+    {
+        "key": "fast_weights_scale",
+        "type": "multi_expert_line",
+        "title": "Fast Weights: Margin Scale (tau)",
+        "y_label": "tau",
+        "description": (
+            "hinge and hinge_hashed: the learned scale on the cosine margin; starts "
+            "at sqrt(hidden_size). Larger = a smaller gap leaves the margin."
+        ),
+        "key_pattern": r"^fast_weights/scale$",
+        "order": 283,
+    },
+    {
+        "key": "fast_weights_load",
+        "type": "multi_expert_line",
+        "title": "Fast Weights: Busiest Head",
+        "y_label": "max head share x heads",
+        "description": (
+            "hinge_hashed only: the busiest head's share of the write mass, times "
+            "the number of heads. 1 = even loads; the hash makes them uneven."
+        ),
+        "key_pattern": r"^fast_weights/head_load$",
+        "order": 284,
+    },
+    # The witness (praxis/fast_weights/witness.py): a constellation over the
+    # write decisions that only running averages move.
+    {
+        "key": "fast_weights_witness_usage",
+        "type": "multi_expert_line",
+        "title": "Witness: Constellation in Use",
+        "y_label": "share of points",
+        "description": (
+            "Perplexity of the points' running win counts over the number of points. "
+            "1 = every point holds an equal share of the decisions."
+        ),
+        "key_pattern": r"^fast_weights/witness_usage$",
+        "order": 285,
+    },
+    {
+        "key": "fast_weights_witness_movement",
+        "type": "multi_expert_line",
+        "title": "Witness: Constellation Movement",
+        "y_label": "mean ||c_new - c_old|| / ||c||",
+        "description": (
+            "How far the points moved in the last update. Falling toward 0 = the "
+            "constellation has settled into a stable geometry."
+        ),
+        "key_pattern": r"^fast_weights/witness_movement$",
+        "order": 286,
+    },
+    {
+        "key": "fast_weights_witness_spread",
+        "type": "multi_expert_line",
+        "title": "Witness: Spread",
+        "y_label": "mean squared distance",
+        "description": (
+            "Running mean squared distance from testimony to its nearest point; it "
+            "also sets how soft the code is."
+        ),
+        "key_pattern": r"^fast_weights/witness_spread$",
+        "order": 287,
+    },
+    {
+        "key": "fast_weights_witness_restarts",
+        "type": "multi_expert_line",
+        "title": "Witness: Restarted Points",
+        "y_label": "points",
+        "description": (
+            "Points restarted on random testimony in the last update because they won "
+            "almost nothing. Persistently high = the decisions use fewer places."
+        ),
+        "key_pattern": r"^fast_weights/witness_restarts$",
+        "order": 288,
+    },
+    {
+        "key": "fast_weights_witness_drift_loop",
+        "type": "multi_expert_line",
+        "title": "Witness: Decision Change by Loop",
+        "y_label": "total variation",
+        "description": (
+            "How far each position's code moved from the previous loop, at each "
+            "loop of the last trained solve. Falling = the decisions settle."
+        ),
+        "key_pattern": r"^fast_weights/witness_drift_l\d+$",
+        "series_noun": "Loop",
+        "legend": True,
+        "order": 289,
+    },
+    {
+        "key": "fast_weights_witness_drift_exit",
+        "type": "multi_expert_line",
+        "title": "Witness: Decision Change Across the Solve",
+        "y_label": "total variation",
+        "description": (
+            "How far each position's code moved from the first loop to exit. 0 = "
+            "the solve never changed what it decided to write."
+        ),
+        "key_pattern": r"^fast_weights/witness_drift_exit$",
+        "order": 290,
+    },
+    {
+        "key": "fast_weights_witness_read",
+        "type": "multi_expert_line",
+        "title": "Witness: Size of the Read",
+        "y_label": "||W code|| / ||h||",
+        "description": (
+            "How far the witness's read moves the block input at exit. 0 at init, "
+            "where its map is zero."
+        ),
+        "key_pattern": r"^fast_weights/witness_read_size$",
+        "order": 291,
     },
     {
         "key": "rezero_alpha",

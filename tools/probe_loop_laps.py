@@ -33,7 +33,7 @@ REPO = Path(__file__).resolve().parents[1]
 
 # Run arguments that are about the launch, not the model.
 LAUNCH_ONLY = {
-    "reset", "device", "publish_snapshot", "discord", "discord_nickname",
+    "reset", "device", "publish", "discord", "discord_nickname",
     "config_file", "host_name", "port", "cache_dir", "data_path", "spider",
     "eval_tasks", "donations", "author", "publish_interval", "publish_project",
     "infer_every", "val_every", "save_every", "profile_memory_steps",

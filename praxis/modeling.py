@@ -504,6 +504,11 @@ class PraxisForCausalLM(PraxisModel, CausalObjectiveMixin, GenerationMixin):
             )
         if getattr(config, "router_type", None):
             return f"--router-type {config.router_type} has no tested cache path"
+        if getattr(config, "fast_weights", "none") != "none":
+            return (
+                f"--fast-weights {config.fast_weights} reads the writes of every "
+                "earlier position, which a one-token step does not hold"
+            )
         if getattr(config, "memory_type", "none") != "none":
             return "the long-term memory's state is not carried between steps"
         if getattr(config, "decoder_type", "sequential") != "sequential" or getattr(
