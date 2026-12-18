@@ -1,7 +1,7 @@
 """A witness: a record of the model's write decisions that the optimizer cannot touch.
 
-Each graded position leaves testimony: the write weight every head gave it and
-the cosine gap between the true next input and the best input already seen.
+Each graded position leaves testimony: the write weight every head gave it (one
+weight where the heads share it) and the cosine gap between the true next input and the best input already seen.
 The witness holds a constellation of ``points`` in that space. It starts from
 noise, and it moves only by running averages taken in the forward pass (the
 moving-average codebook of VQ-VAE, which is k-means run online), never by
@@ -32,7 +32,8 @@ The Siamese comparison itself: the same constellation encodes the testimony of
 consecutive loops, and the distance between the two codes is whether a
 position's decision is still changing. It is read out by loop, never fed back.
 
-Under data parallel training each rank keeps its own constellation.
+Under data parallel training every rank uses rank 0's constellation: the wrapper
+broadcasts buffers at each forward.
 """
 
 from typing import Dict, List, Optional, Tuple

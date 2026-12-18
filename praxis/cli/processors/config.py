@@ -236,6 +236,9 @@ class ConfigBuilder:
             # registered no control tokens reports 0, and every byte-arithmetic
             # site downstream (space patcher, embedding tables) reads it from
             # the config rather than importing a constant.
+            from praxis.operators import check_tokenizer
+
+            check_tokenizer(config_kwargs.get("operators"), tokenizer)
             byte_offset = getattr(tokenizer, "byte_offset", None)
             if isinstance(byte_offset, int) and "byte_offset" in valid_config_params:
                 config_kwargs["byte_offset"] = byte_offset

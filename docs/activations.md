@@ -249,9 +249,13 @@ Shape:
 
 .. image:: ../scripts/activation_images/Sigmoid.png
 
+:func:`torch.sigmoid`, :meth:`torch.Tensor.sigmoid`,
+:func:`torch.nn.functional.sigmoid`, and :func:`torch.special.expit` compute the same
+element-wise function.
+
 Examples::
 
->>> m = nn.Sigmoid()     >>> input = torch.randn(2)     >>> output = m(input)
+>>> m = ...
 
 Source: `torch.nn.modules.activation` (external dependency)
 

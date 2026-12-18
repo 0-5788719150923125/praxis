@@ -64,7 +64,7 @@ Every run is capped at 80% of physical RAM (plus a quarter of that in swap) - a 
 | `--encoder-type` | str | `None` | Encoder integration to use (choices: byte_latent, byte_latent_conv, byte_latent_conv_small, byte_latent_conv_coarse_to_fine, byte_latent_conv_coarse_to_fine_parallel, byte_latent_transformer, byte_latent_transformer_windowed, abstractinator_rvq, abstractinator_v0, abstractinator_v1, abstractinator_v1_calm, abstractinator_v2, abstractinator_v3, abstractinator_v2_additive, calm, calm_small, calm_byte, calm_byte_small, calm_byte_small_harmonic, calm_byte_ref, calm_byte_flow, calm_byte_harmonic, calm_byte_fixed, calm_byte_hybrid, calm_byte_harmonic_codec, calm_byte_harmonic_serpent, calm_tm_ref, calm_bpe) |
 | `--encoding-type` | str | `rope` | The positional encoding to use for sequence length extrapolation (choices: nope, alibi, rope, rope_learned_rates, hope, arc) |
 | `--evolve` | bool | `False` | Use a genomic bottleneck |
-| `--fast-weights` | str | `none` | State written during the forward pass and read later in it, at every loop of the solve; the profile names what writes and how (choices: none, hinge, hinge_tempered, hinge_witnessed, hinge_hashed) |
+| `--fast-weights` | str | `none` | State written during the forward pass and read later in it, at every loop of the solve; the profile names what writes and how (choices: none, hinge, hinge_tempered, hinge_witnessed, hinge_enclave, hinge_cached, hinge_exchange, hinge_hashed) |
 | `--ffn-type` | str | `glu` | The feedforward-network implementation to use within each block (choices: mlp, glu, arc, poly, scatter, kan, peer, peer_glu, peer_glu_single_head, eml_tree, spline, capsule_harmonic) |
 | `--gated` | bool | `False` | Add a gating network to attention outputs |
 | `--halting-type` | str | `None` | Halting strategy for recurrent depth loops (choices: none, kl, kl_log, equilibrium, kl_log_reinject) |
@@ -91,6 +91,7 @@ Every run is capped at 80% of physical RAM (plus a quarter of that in swap) - a 
 | `--num-heads` | int | `4` | Number of attention heads |
 | `--num-layers` | int | `2` | Number of distinct blocks in the decoder stack |
 | `--num-queries` | int | `2` | Number of queries per attention head (for GQA/MQA) |
+| `--operators` | str | `none` | Exact computation on the numbers in the text, at every loop of the solve: the model picks the operators, and only the picks train (choices: none, arithmetic) |
 | `--orchestration-type` | str | `none` | Remote-expert pool profile: backend sidecar of tiny experts (joinable from the web Stage tab) + a mixing strategy (choices: none, swarm, swarm_mean, swarm_wave, swarm_sidecar, frontend_only) |
 | `--regularizers` | str | `['contrastive_isotropy']` | Additive representation-shaping losses to apply (space-separated; pass with no values to disable all) (choices: contrastive_isotropy, isotropy_probe, activation, harmonic_kl, ouroboros_budget, dissonance, dissonance_probe) |
 | `--residual-type` | str | `standard` | The style of residual connection to use (choices: standard, hyper, rezero, none, smear) |

@@ -44,6 +44,7 @@ from praxis.pillars import (
     runs,
     spectrum,
     strands,
+    tree,
 )
 from praxis.pillars.geometries import RESEARCH_DIR
 from praxis.pillars.thread import DEFAULT_THREAD, resolve_thread, write_title
@@ -209,6 +210,12 @@ def _step_interference(ctx):
     return i
 
 
+def _step_tree(ctx):
+    t = tree.export_tree(ctx["run"])
+    print(f"tree: {t['strands']} strands, grown from {t['run'] or 'no run'}")
+    return t
+
+
 def _step_proofs(ctx):
     # Theorem-prover (consistency check over the framing<->proof wiring).
     report = proofs.check_consistency(framing.FRAMING)
@@ -243,6 +250,7 @@ STEPS = {
     "census": _step_census,
     "failures": _step_failures,
     "interference": _step_interference,
+    "tree": _step_tree,
     "proofs": _step_proofs,
 }
 
@@ -265,6 +273,7 @@ OUTPUTS = {
     "census": (census.OUT_TEX,),
     "failures": (failures.OUT_PATH,),
     "interference": (interference.OUT_TEX,),
+    "tree": (tree.OUT_TEX,),
 }
 
 
@@ -291,6 +300,7 @@ def build_all(
     model=None,
     authors=None,
     thread=None,
+    run=None,
 ):
     """Regenerate the selected thread's paper inputs. Returns per-step summaries.
 
@@ -300,8 +310,8 @@ def build_all(
     state, e.g. the prismatic bias/variance strands; omitted on a CLI build
     (those figures stay empty). ``authors`` is the already-ordered author list
     (the PaperBuildCallback resolves first-author + the 10%% shuffle once per
-    run); written to the paper's \\author block, unless the thread sets its own
-    ``byline``."""
+    ``byline``. ``run`` is the hash of the run being written about (default: the
+    newest)."""
     layout = resolve_thread(thread)
     summary = {"thread": write_title(layout)}
     summary["cleared"] = _clear_unused(layout.pillars)
@@ -323,6 +333,7 @@ def build_all(
         as_json=as_json,
         model=model,
         thread=layout.key,
+        run=run,
     )
     for name in layout.pillars:
         summary[name] = STEPS[name](ctx)

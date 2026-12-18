@@ -223,6 +223,101 @@ TRAINING_METRIC_REGISTRY: Dict[str, Dict[str, Any]] = {
             "is_validation": True,
         },
     },
+    "val_fast_weights_ungraded": {
+        "description": (
+            "Bits lost when every write gets the running mean grade in place of its "
+            "own (hinge_enclave). Positive = which positions the grade selects "
+            "matters; 0 = any write would do."
+        ),
+        "chart": {
+            "title": "Fast Weights: Cost of Equal Grades",
+            "y_label": "bits per token lost",
+            "y_scale": "linear",
+            "order": 54,
+            "is_validation": True,
+        },
+    },
+    "val_fast_weights_unwindowed": {
+        "description": (
+            "Bits lost when each reader spreads the same total weight over its "
+            "writes with no regard to age (hinge_enclave). Positive = the age "
+            "windows are used."
+        ),
+        "chart": {
+            "title": "Fast Weights: Cost of Ignoring Age",
+            "y_label": "bits per token lost",
+            "y_scale": "linear",
+            "order": 54,
+            "is_validation": True,
+        },
+    },
+    "val_fast_weights_enclave": {
+        "description": (
+            "Bits lost when each row reads another row's forecast, surprise and "
+            "agreement (hinge_enclave). Positive = the model uses what the "
+            "enclave lets out about its own document."
+        ),
+        "chart": {
+            "title": "Enclave Swap Cost",
+            "y_label": "bits per token lost",
+            "y_scale": "linear",
+            "order": 54,
+            "is_validation": True,
+        },
+    },
+    "val_fast_weights_straight": {
+        "description": (
+            "Bits lost when the enclave's line is held straight, unbent by each "
+            "document's misses (hinge_enclave). Positive = the support vectors' bend is "
+            "used."
+        ),
+        "chart": {
+            "title": "Enclave: Cost of a Straight Line",
+            "y_label": "bits per token lost",
+            "y_scale": "linear",
+            "order": 54,
+            "is_validation": True,
+        },
+    },
+    "val_fast_weights_cache": {
+        "description": (
+            "Bits lost with the cache of earlier documents' support vectors closed "
+            "(hinge_cached). Positive = other documents' hard cases help this one."
+        ),
+        "chart": {
+            "title": "Support Vector Cache: Cost of Closing It",
+            "y_label": "bits per token lost",
+            "y_scale": "linear",
+            "order": 54.2,
+            "is_validation": True,
+        },
+    },
+    "val_fast_weights_cache_shuffled": {
+        "description": (
+            "Bits lost when the set a position chose is swapped for another. Near 0 while "
+            "closing the cache costs something = any set will do."
+        ),
+        "chart": {
+            "title": "Support Vector Cache: Cost of the Wrong Set",
+            "y_label": "bits per token lost",
+            "y_scale": "linear",
+            "order": 54.4,
+            "is_validation": True,
+        },
+    },
+    "val_fast_weights_exchange": {
+        "description": (
+            "Bits lost when positions read the cache without conversing with it first "
+            "(hinge_exchange). Positive = the back-and-forth is used."
+        ),
+        "chart": {
+            "title": "Support Vector Cache: Cost of Silence",
+            "y_label": "bits per token lost",
+            "y_scale": "linear",
+            "order": 54.6,
+            "is_validation": True,
+        },
+    },
     "val_fast_weights_unhashed": {
         "description": (
             "Bits lost when hinge_hashed stores every write in every head in place "
@@ -236,6 +331,53 @@ TRAINING_METRIC_REGISTRY: Dict[str, Dict[str, Any]] = {
             "order": 54,
             "is_validation": True,
         },
+    },
+    # Operators (praxis/metrics/operators_probe.py).
+    "val_operators_swap": {
+        "description": (
+            "Bits lost on the validation text when the operators' results are switched "
+            "off (--operators). Ordinary text holds few numbers, so near 0 says little."
+        ),
+        "chart": {
+            "title": "Operators Swap Cost",
+            "y_label": "bits per token lost",
+            "y_scale": "linear",
+            "order": 54,
+            "is_validation": True,
+        },
+    },
+    "val_operators_exam_swap": {
+        "description": (
+            "Bits per answer byte lost on a fixed exam of sums, differences and products "
+            "when the operators' results are switched off."
+        ),
+        "chart": {
+            "title": "Operators: Exam Swap Cost",
+            "y_label": "bits per answer byte lost",
+            "y_scale": "linear",
+            "order": 54,
+            "is_validation": True,
+        },
+    },
+    "val_operators_exam_idle": {
+        "description": (
+            "Bits per answer byte lost on the exam when every pick is 'keep', so numbers "
+            "return and nothing is computed. Positive = the computation itself is used."
+        ),
+        "chart": {
+            "title": "Operators: Exam Cost of Not Computing",
+            "y_label": "bits per answer byte lost",
+            "y_scale": "linear",
+            "order": 54,
+            "is_validation": True,
+        },
+    },
+    # Drawn as two lines on one card, operators_exam below.
+    "val_operators_exam_right": {
+        "description": "Share of exam answers with every digit right."
+    },
+    "val_operators_exam_right_off": {
+        "description": "The same with the operators' results switched off."
     },
     # Code shape (praxis/metrics/code_probe.py): one chart, val_code_shape.
     "val_code_population": {
@@ -1686,11 +1828,11 @@ COMPOSITE_METRIC_REGISTRY: list = [
         "title": "Fast Weights: Next-Input Hits",
         "y_label": "share of positions",
         "description": (
-            "Share of positions whose prediction beats every seen input (hit_rate), "
-            "against a random guess among them (hit_chance). At chance = the grade "
-            "tracks no prediction."
+            "Share of positions whose prediction beats every seen input, against a "
+            "random guess (hit_chance) and, where misses bend the line, the unbent "
+            "line (hit_straight)."
         ),
-        "key_pattern": r"^fast_weights/hit_(rate|chance)$",
+        "key_pattern": r"^fast_weights/hit_(rate|chance|straight)$",
         "legend": True,
         "order": 274,
     },
@@ -1925,6 +2067,334 @@ COMPOSITE_METRIC_REGISTRY: list = [
         ),
         "key_pattern": r"^fast_weights/witness_read_size$",
         "order": 291,
+    },
+    # The enclave (praxis/fast_weights/enclave.py): the grader held as running
+    # statistics, and the age windows on its writes.
+    {
+        "key": "fast_weights_window",
+        "type": "multi_expert_line",
+        "title": "Fast Weights: Window Width by Head",
+        "y_label": "positions",
+        "description": (
+            "hinge_enclave: how far back each head reads, starting at 1, 2, 4 and on. "
+            "A write's weight falls with its age on this scale; large = age is ignored."
+        ),
+        "key_pattern": r"^fast_weights/window_h\d+$",
+        "series_noun": "Head",
+        "legend": True,
+        "order": 292,
+    },
+    {
+        "key": "fast_weights_enclave_forecast",
+        "type": "multi_expert_line",
+        "title": "Enclave: Forecast Against Verdict",
+        "y_label": "correlation",
+        "description": (
+            "Correlation between the grade forecast before the answer arrives and the "
+            "grade it then gets, at exit. 0 = the state does not show a miss coming."
+        ),
+        "key_pattern": r"^fast_weights/forecast_correlation$",
+        "order": 293,
+    },
+    {
+        "key": "fast_weights_enclave_agreement",
+        "type": "multi_expert_line",
+        "title": "Enclave: Agreement Among Corrections",
+        "y_label": "mean cosine",
+        "description": (
+            "Mean cosine between two different corrections inside a head's window, "
+            "one vote each. 0 = unrelated; 1 = all pointing one way."
+        ),
+        "key_pattern": r"^fast_weights/agreement_h\d+$",
+        "series_noun": "Head",
+        "legend": True,
+        "order": 294,
+    },
+    {
+        "key": "fast_weights_enclave_movement",
+        "type": "multi_expert_line",
+        "title": "Enclave: Predictor Movement",
+        "y_label": "||P_new - P_old|| / ||P||",
+        "description": (
+            "How far the closed-form predictor moved in the last update. Falling = it "
+            "has caught up with the states it grades."
+        ),
+        "key_pattern": r"^fast_weights/enclave_movement$",
+        "order": 295,
+    },
+    {
+        "key": "fast_weights_enclave_read",
+        "type": "multi_expert_line",
+        "title": "Enclave: Size of the Read",
+        "y_label": "||W s|| / ||h||",
+        "description": (
+            "How far the forecast, surprise and agreement move the block input at "
+            "exit. 0 at init, where their map is zero."
+        ),
+        "key_pattern": r"^fast_weights/enclave_read_size$",
+        "order": 296,
+    },
+    {
+        "key": "fast_weights_enclave_dropped",
+        "type": "multi_expert_line",
+        "title": "Enclave: Dropped Updates",
+        "y_label": "1 = dropped",
+        "description": (
+            "Whether the last statistics update was thrown away because it was not "
+            "finite or could not be solved. Should stay at 0."
+        ),
+        "key_pattern": r"^fast_weights/enclave_dropped$",
+        "order": 297,
+    },
+    # The cache of support vectors (praxis/fast_weights/cache.py).
+    {
+        "key": "fast_weights_cache_spelled",
+        "type": "multi_expert_line",
+        "title": "Support Vector Cache: Text Spelled Back",
+        "y_label": "share of tokens",
+        "description": (
+            "Tokens of the stored text spelled right from a vector's learned meaning: "
+            "every set, the newest (not trained on yet), and the commonest token "
+            "guessed everywhere."
+        ),
+        "key_pattern": r"^fast_weights/cache_spelled(_new|_commonest)?$",
+        "legend": True,
+        "order": 297.1,
+    },
+    {
+        "key": "fast_weights_cache_price",
+        "type": "multi_expert_line",
+        "title": "Support Vector Cache: What a Set Is Worth",
+        "y_label": "loss",
+        "description": (
+            "Mean over sets of the loss the model would gain by losing one, to first "
+            "order. 0 at init, when nothing is read."
+        ),
+        "key_pattern": r"^fast_weights/cache_price$",
+        "order": 297.2,
+    },
+    {
+        "key": "fast_weights_cache_keeping",
+        "type": "multi_expert_line",
+        "title": "Support Vector Cache: Sets Earning Their Place",
+        "y_label": "share",
+        "description": (
+            "Share of sets with a price above 0, and the weight positions put on the "
+            "cache as a whole instead of on nothing."
+        ),
+        "key_pattern": r"^fast_weights/cache_(worth_keeping|taken)$",
+        "legend": True,
+        "order": 297.3,
+    },
+    {
+        "key": "fast_weights_cache_age",
+        "type": "multi_expert_line",
+        "title": "Support Vector Cache: Age of the Sets",
+        "y_label": "admissions since",
+        "description": (
+            "Mean and greatest age. Both level at the number of sets = first in, first "
+            "out; a growing greatest age = some sets endure."
+        ),
+        "key_pattern": r"^fast_weights/cache_(age|oldest)$",
+        "legend": True,
+        "order": 297.4,
+    },
+    {
+        "key": "fast_weights_cache_length",
+        "type": "multi_expert_line",
+        "title": "Support Vector Cache: Length of a Set",
+        "y_label": "vectors",
+        "description": (
+            "Mean support vectors per set. A set is as long as its document was "
+            "surprising, up to 32."
+        ),
+        "key_pattern": r"^fast_weights/cache_length$",
+        "order": 297.5,
+    },
+    {
+        "key": "fast_weights_cache_read",
+        "type": "multi_expert_line",
+        "title": "Support Vector Cache: Size of the Read",
+        "y_label": "||O m|| / ||h||",
+        "description": (
+            "How far the cache moves the block input at exit. 0 at init, where its map "
+            "is zero."
+        ),
+        "key_pattern": r"^fast_weights/cache_read_size$",
+        "order": 297.6,
+    },
+    {
+        "key": "fast_weights_cache_patterns",
+        "type": "multi_expert_line",
+        "title": "Support Vector Cache: Patterns Held (K)",
+        "y_label": "effective count",
+        "description": (
+            "Distinct patterns (Vendi score): among the stored corrections, among the "
+            "meanings the map gives them, and among whole sets. The last cannot pass 64."
+        ),
+        "key_pattern": r"^fast_weights/cache_patterns_(stored|told_apart|sets)$",
+        "legend": True,
+        "order": 297.7,
+    },
+    {
+        "key": "fast_weights_cache_ejected_age",
+        "type": "multi_expert_line",
+        "title": "Support Vector Cache: Age at Ejection",
+        "y_label": "admissions survived",
+        "description": (
+            "Mean age of the last 24 sets to leave. At the number of sets = first in, first "
+            "out; below = newcomers fail first."
+        ),
+        "key_pattern": r"^fast_weights/cache_ejected_age$",
+        "order": 297.8,
+    },
+    {
+        "key": "fast_weights_cache_ejected_price",
+        "type": "multi_expert_line",
+        "title": "Support Vector Cache: Price at Ejection",
+        "y_label": "loss",
+        "description": (
+            "Mean price of the last 24 sets to leave. Below 0 = they were doing harm."
+        ),
+        "key_pattern": r"^fast_weights/cache_ejected_price$",
+        "order": 297.82,
+    },
+    {
+        "key": "fast_weights_cache_ejected_early",
+        "type": "multi_expert_line",
+        "title": "Support Vector Cache: Ejected Early",
+        "y_label": "share",
+        "description": (
+            "Share of the last 24 ejections younger than one turnover of the cache. High = "
+            "an old guard holds its place."
+        ),
+        "key_pattern": r"^fast_weights/cache_ejected_early$",
+        "order": 297.84,
+    },
+    {
+        "key": "fast_weights_exchange_gap",
+        "type": "multi_expert_line",
+        "title": "Exchange: Does It Matter Who Spoke First",
+        "y_label": "relative gap",
+        "description": (
+            "Distance between the conversation the backbone opened and the one the cache "
+            "opened, after the first hop and at the end. 0 = they agree."
+        ),
+        "key_pattern": r"^fast_weights/exchange_gap(_first)?$",
+        "legend": True,
+        "order": 297.9,
+    },
+    {
+        "key": "fast_weights_exchange_hops",
+        "type": "multi_expert_line",
+        "title": "Exchange: Hops to Settle",
+        "y_label": "hops",
+        "description": (
+            "Mean hops before a position's exchange settles, 8 at most."
+        ),
+        "key_pattern": r"^fast_weights/exchange_hops$",
+        "order": 297.91,
+    },
+    {
+        "key": "fast_weights_exchange_settled",
+        "type": "multi_expert_line",
+        "title": "Exchange: Positions Settled",
+        "y_label": "share",
+        "description": (
+            "Share of positions whose last hop moved them less than 1%."
+        ),
+        "key_pattern": r"^fast_weights/exchange_settled$",
+        "order": 297.92,
+    },
+    {
+        "key": "fast_weights_exchange_breadth",
+        "type": "multi_expert_line",
+        "title": "Exchange: Sets in View",
+        "y_label": "effective sets",
+        "description": (
+            "How many sets a hop looks at, first hop and last. Each hop looks wider than "
+            "the one before."
+        ),
+        "key_pattern": r"^fast_weights/exchange_breadth(_first)?$",
+        "legend": True,
+        "order": 297.93,
+    },
+    {
+        "key": "fast_weights_exchange_hears",
+        "type": "multi_expert_line",
+        "title": "Exchange: Stored Vectors Answered by the Others",
+        "y_label": "cosine above another's",
+        "description": (
+            "With its own set closed, how well a stored vector's state brings back its "
+            "correction, and its correction its state. 0 = chance."
+        ),
+        "key_pattern": r"^fast_weights/exchange_hears_(correction|state)$",
+        "legend": True,
+        "order": 297.94,
+    },
+    # Operators (praxis/operators): exact computation the model picks.
+    {
+        "key": "operators_exam",
+        "type": "multi_expert_line",
+        "title": "Operators: Exam Answers Right",
+        "y_label": "share of answers",
+        "description": (
+            "A fixed exam of sums, differences and products: answers with every digit "
+            "right, with the operators' results on and off. The gap is what they add."
+        ),
+        "key_pattern": r"^val_operators_exam_right(_off)?$",
+        "legend": True,
+        "order": 298,
+    },
+    {
+        "key": "operators_answers",
+        "type": "multi_expert_line",
+        "title": "Operators: Results Against the Text",
+        "y_label": "share of numbers",
+        "description": (
+            "Where the text goes on to spell a number: how often the chain ends in it "
+            "(right), one changed pick would (reachable), or it repeats the last (copied)."
+        ),
+        "key_pattern": r"^operators/answer_(right|reachable|copied)$",
+        "legend": True,
+        "order": 299,
+    },
+    {
+        "key": "operators_picks",
+        "type": "multi_expert_line",
+        "title": "Operators: Picks",
+        "y_label": "share of picks",
+        "description": (
+            "Which operators the model picks, over all steps and every position that has "
+            "read a number. All keep = it computes nothing."
+        ),
+        "key_pattern": r"^operators/pick_\w+$",
+        "legend": True,
+        "order": 300,
+    },
+    {
+        "key": "operators_flips",
+        "type": "multi_expert_line",
+        "title": "Operators: Picks Still Changing",
+        "y_label": "share of positions",
+        "description": (
+            "Positions whose picks differ between the last two loops of the solve. High = "
+            "the solve is sitting on edges between picks."
+        ),
+        "key_pattern": r"^operators/flips$",
+        "order": 301,
+    },
+    {
+        "key": "operators_read",
+        "type": "multi_expert_line",
+        "title": "Operators: Size of the Read",
+        "y_label": "||W d|| / ||h||",
+        "description": (
+            "How far the returned digits move the states that receive them, at exit. 0 at "
+            "init, where their map is zero."
+        ),
+        "key_pattern": r"^operators/read_size$",
+        "order": 302,
     },
     {
         "key": "rezero_alpha",

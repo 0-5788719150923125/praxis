@@ -1,10 +1,13 @@
 # Hinge fast weights: only the positions the model got wrong write to memory
 
-> Status: **built, not run** (2026-12-16). `--fast-weights hinge`,
+> Status: **built; `hinge_witnessed` ran** (2026-12-17, omega, 6,144 steps): the
+> module is worth 0.013 bits per byte and its grade is at chance, so the hinge
+> selects nothing (Section 5a). Built 2026-12-16: `--fast-weights hinge`,
 > `hinge_tempered`, `hinge_witnessed` and `hinge_hashed`
-> (praxis/fast_weights/); `--omega` runs beta plus
-> `fast_weights: hinge_witnessed` (Sections 2a and 2b) with no ablations first:
-> the run goes straight to the version to be tested, on a 13-year-old machine. Opened from a proposal to use hinge loss as a
+> (praxis/fast_weights/); `--omega` ran beta plus
+> `fast_weights: hinge_witnessed` (Sections 2a and 2b) with no ablations first,
+> and now carries its successor `hinge_enclave`, whose grader the loss cannot reach
+> ([chirp_windows.md](chirp_windows.md)). Opened from a proposal to use hinge loss as a
 > shared, KL-like signal between layers instead of as a metric: a fast-weight
 > control tuned during the forward pass by the distribution of marginal
 > improvement, which the training never sees as a loss, with the marginal
@@ -241,6 +244,23 @@ with the uneven split, to run after it:
 Step 0 on omega's config (CPU, 2 x 512 bytes): 19 loops, converged; support
 share 0.993, hit rate 0.045 against chance 0.055, busiest head 2.8x an even
 share.
+
+## 5a. Reading omega (`hinge_witnessed`, run `8c37b9485`, 2026-12-17)
+
+At step 6,144, on 64 FineWeb windows the run was not validated on:
+
+- **Swap cost 0.013 ± 0.001 bits per byte** (validation: 0.002 at step 1,024,
+  0.012 at 5,120). The read is used.
+- **The grade is not.** Setting every write weight to 1 costs 0.0003 ± 0.0002.
+  The true next input ranks at the 51st percentile of the inputs already seen;
+  effective writers 0.985. Nothing in the path from cross-entropy to the
+  predictor rewards predicting.
+- **The temperatures drifted** (11.5 to 36.7) with a pooling cost of zero.
+- **The witness's record is close to unused** (0.0007 ± 0.0003 when swapped
+  between rows): it recorded a grade that said nothing.
+
+The fix, the measurements behind it and the next build are in
+[chirp_windows.md](chirp_windows.md): a grader the main loss cannot reach.
 
 ## 6. Open questions
 

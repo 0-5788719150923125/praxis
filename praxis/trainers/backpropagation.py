@@ -16,6 +16,7 @@ from praxis.metrics.state_probe import state_probe
 from praxis.metrics.copy_probe import COPY_PROBE_ROWS, copy_gain
 from praxis.metrics.fast_weights_probe import fast_weights_costs
 from praxis.metrics.history_probe import history_swap_cost
+from praxis.metrics.operators_probe import operators_costs
 from praxis.metrics.source_probe import source_swap_cost
 from praxis.metrics.trunk_probe import trunk_swap_cost
 from praxis.trainers.compile import try_compile
@@ -690,6 +691,13 @@ class BackpropagationTrainer(torch.nn.Module):
             # See praxis/metrics/fast_weights_probe.py.
             stats.update(
                 fast_weights_costs(
+                    self.model, input_ids, aligned=self.outputs_are_aligned
+                )
+            )
+            # And under --operators, does the computation matter?
+            # See praxis/metrics/operators_probe.py.
+            stats.update(
+                operators_costs(
                     self.model, input_ids, aligned=self.outputs_are_aligned
                 )
             )

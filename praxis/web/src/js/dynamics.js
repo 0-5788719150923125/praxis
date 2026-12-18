@@ -9,6 +9,7 @@ import { createTabHeader, pdfButton } from './components.js';
 import { formatRelativeTime, initChartDeck, applyChartTheme, upsertChart, formatAxisTick } from './charts.js';
 import { sampleColormap } from './colormaps.js';
 import { dedupe, hasRealContent } from './prefetch.js';
+import { renderInnerWorld } from './world.js';
 
 // Chart instances
 export const dynamicsCharts = {};
@@ -2774,6 +2775,7 @@ const SNAPSHOT_RENDERERS = {
     rlct_mesh: renderRLCTMesh,
     param_manifold: renderParamManifold,
     param_field: renderParamField,
+    inner_world: (canvas, data) => renderInnerWorld(canvas, data, deckCardParked),
 };
 
 /**

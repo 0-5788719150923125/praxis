@@ -82,6 +82,7 @@ class PaperBuildCallback(Callback):
     def __init__(self, every: int, log_dir: str, authors=None, thread=None):
         self.every = max(int(every), 0)
         self.log_path = os.path.join(log_dir, "paper_build.log")
+        self._run = os.path.basename(os.path.normpath(log_dir))  # its hash
         self._authors = authors  # already-ordered (see builder._resolve_authors)
         # The paper thread (--title): which layout to regenerate and compile.
         from praxis.pillars.thread import resolve_thread
@@ -164,6 +165,7 @@ class PaperBuildCallback(Callback):
                             model=model,
                             authors=self._authors,
                             thread=self._thread_key,
+                            run=self._run,
                         )
                     # PDF compile is the only latexmk-dependent step; the inputs
                     # above already refreshed from the live model. Build into an

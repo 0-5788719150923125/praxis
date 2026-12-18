@@ -124,6 +124,15 @@ class ArchitectureGroup:
         )
 
         group.add_argument(
+            "--operators",
+            type=str,
+            registry="operators",
+            default="none",
+            help="Exact computation on the numbers in the text, at every loop of "
+            "the solve: the model picks the operators, and only the picks train",
+        )
+
+        group.add_argument(
             "--vision-type",
             type=str,
             registry="vision",

@@ -277,6 +277,16 @@ class BaseDecoder(nn.Module):
                 f"--fast-weights {config.fast_weights} needs the sequential decoder; "
                 f"{type(self).__name__} does not hand it the forward's input."
             )
+        # Exact operators on the numbers in the text. The model hands them each
+        # forward's tokens (PraxisModel.forward); the sequential decoder applies them.
+        self.operators = registry.lookup(
+            "operators", getattr(config, "operators", None) or "none"
+        )(config)
+        if self.operators is not None and not self.clears_solve_state:
+            raise ValueError(
+                f"--operators {config.operators} needs the sequential decoder; "
+                f"{type(self).__name__} does not apply them."
+            )
         if self.checkpoint_every and (self._source_mixers or self._history_activations):
             raise ValueError(
                 "--checkpoint-every re-runs a block's forward during backward, by "
@@ -415,6 +425,10 @@ class BaseDecoder(nn.Module):
         fast_weights = getattr(self, "fast_weights", None)
         if fast_weights is not None:
             extras.update(fast_weights.get_metrics())
+
+        operators = getattr(self, "operators", None)
+        if operators is not None:
+            extras.update(operators.get_metrics())
 
         # Mixture-of-widths: the per-depth active-width arch (inflate early,
         # decay through the tail). One key per depth so the dashboard can plot

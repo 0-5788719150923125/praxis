@@ -2772,3 +2772,26 @@ body.hybrid-active .prism-logo {
 .biz-dl-menu[hidden] {
     display: none;
 }
+
+/* The enclave's world (world.js): captions over the planet. */
+.world-label,
+.world-note {
+    position: absolute;
+    left: 12px;
+    max-width: calc(100% - 24px);
+    color: rgba(226, 232, 244, 0.92);
+    font-size: 12px;
+    line-height: 1.5;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+    pointer-events: none;
+}
+
+.world-label {
+    top: 10px;
+}
+
+.world-note {
+    bottom: 10px;
+    opacity: 0;
+    transition: opacity 0.2s;
+}

@@ -17,64 +17,79 @@
 #     read against each other at equal steps. Tracked in git so the current
 #     trial is always visible.
 #
-#     CURRENTLY (2026-12-16): beta with fast weights written by the positions
-#     the model got wrong, each head choosing how selective it is, and a witness
-#     that records those choices where the optimizer cannot reach
-#     (next/hinge_fast_weights.md). fast_weights none -> hinge_witnessed One
-#     model key differs from beta. Seed, data, optimizer and batch are beta's;
-#     device is cuda here and cpu there. The read starts at zero, so step 0 is
+#     CURRENTLY (2026-12-18): beta with a small cache of support vectors that
+#     outlive their document (next/support_vector_cache.md) and that every
+#     position converses with before reading. It is filled by an enclave the
+#     training loss cannot reach (next/chirp_windows.md). Exact operators on the
+#     numbers in the text run beside it (next/operators.md). fast_weights none
+#     -> hinge_exchange, operators none -> arithmetic, and odtrta factored,
+#     which puts arithmetic in the data. Seed, optimizer and batch are beta's;
+#     device is cuda here and cpu there. Every read starts at zero, so step 0 is
 #     beta.
 #
-#     THE MECHANISM (praxis/fast_weights/hinge.py): at every loop of the solve,
-#     each position s predicts the next position's decoder input from its state,
-#     and is graded against it and every input it has already seen. Each of the
-#     8 heads turns the grade into a write weight with its own learned
-#     temperature: w_{s,h} = 1 - softmax_j(tau_h * cos(p_s, x_j))[s + 1] - A hot
-#     head (large tau) writes 0 where the true next input wins and 1 where it
-#     loses: the hinge at margin zero, only the misses write. - A cool head
-#     (small tau) lets every position write almost equally. - Every head starts
-#     at tau = 16 (sqrt of 256). Heads that end apart moved. - Each write stores
-#     the correction x_{s+1} - p_s under a key; every later position reads the
-#     corrections back through its query. The read is added to the block input;
-#     its output projection starts at zero. - The grade is never a training
-#     loss. Cross-entropy reaches the predictor, the temperatures, keys and
-#     queries only through what the writes do. - Grading is causal: x_{s+1} is
-#     an input position s + 1 has already read.
+#     THE CACHE (praxis/fast_weights/cache.py): after each trained forward, the
+#     positions that surprised the enclave most in one document are stored as a
+#     variable-length set, 64 sets in all. Each vector keeps the 16 tokens that
+#     end with what was missed, and a learned map has to spell them from the
+#     vector. What the map makes of a set is what every later document can read.
+#     A set is priced by the loss that losing it would cost, and the cheapest
+#     leaves.
 #
-#     THE WITNESS (praxis/fast_weights/witness.py): each graded position's
-#     testimony (its 8 write weights and its cosine gap) is placed against a
-#     constellation of 16 points. The points start from noise and move only by
-#     running averages in the forward pass (online k-means), never by gradient;
-#     points that win nothing restart on real testimony. Later positions read a
-#     soft 16-value code of the position just before them, and the running mean
-#     of their document's codes, through one learned map that starts at zero.
-#     The model can learn what the record means; it cannot change what it says.
-#     Params: +4 x 256^2 + 8 + 32 x 256 on beta's (about 270k); the
-#     constellation is buffers.
+#     THE EXCHANGE (same file): the backbone and the cache apply one shared
+#     function from a vector to a vector, at the same moments, up to 8 hops,
+#     each adding what only it can see. Updating both at once is two
+#     conversations interleaved, one opened by each side, so a position is
+#     settled when it no longer matters who spoke first. Early hops look at the
+#     nearest sets, later ones wider. The function is trained on the cache
+#     alone: every stored vector opens with its state and must hear its
+#     correction, and the reverse, with its own set closed, and the two
+#     conversations are pulled together.
 #
-#     WHAT TO READ (all under "Fast Weights" in the web app): Swap Cost (val)
-#     bits lost with the read off. The answer: 0 = the corrections change
-#     nothing. Witness Swap Cost (val) bits lost when each row reads another
-#     row's record. Positive = the record is used. Witness: Constellation in
-#     share of points holding decisions, and how Use / Movement far they still
-#     move. Movement toward 0 = a settled geometry. Witness: Decision Change how
-#     far each position's code moves from the by Loop / Across the Solve
-#     previous loop: whether decisions settle as the solve deepens. Cost of
-#     Pooling the bits lost when every head runs at the heads' Temperatures
-#     (val) mean temperature. Positive = the heads' different choices are used.
-#     Near 0 while the temperatures part = they drifted: a [8] parameter goes to
-#     Muon's secondary optimizer, whose sign step moves it at the learning rate
-#     however weak its gradient. Temperature by Head each head's tau. The
-#     decision itself. Effective Writers by Head (sum w)^2 / (n sum w^2): 1 =
-#     everyone writes, / Write Weight by Head near 0 = a few support vectors
-#     write. Effective Writers by Loop the same at each loop of the solve: how
-#     the decision changes as the solve deepens. Write Weight by Position head
-#     to tip of the sequence. Write Weight Across the first loop vs exit. Exit
-#     lower = the solve Solve improves the predictions it grades. Next-Input
-#     Hits hit rate against chance. At chance while the read is used = the grade
-#     tracks no prediction. Size of the Read 0 at init. Equilibrium: Convergence
-#     against beta at equal steps. The read is part and Contraction of the loop
-#     map and can weaken the contraction.
+#     OPERATORS (praxis/operators): at every loop of the solve, each position
+#     holds the last four whole numbers it has read. Three times over, the model
+#     picks one of keep, drop, add, subtract, multiply, divide, remainder,
+#     power, root, larger, smaller; the last two numbers are replaced by the
+#     exact result; the model sees the digits and picks again. The final digits
+#     return through a map that starts at zero. The picks have two teachers:
+#     every chain that differs in one pick is credited with what its digits
+#     would have changed in the loss, and where the text goes on to spell a
+#     number, the picks are pulled toward the operators whose chain ends there
+#     (a loss of its own, `operators`, whose answer is used in training only).
+#
+#     THE ENCLAVE (praxis/fast_weights/enclave.py): a ridge regression from a
+#     position's state to the next position's input, solved from running
+#     averages. The grade is the share of seen inputs that beat the true next
+#     one, and it is the write weight. Positions that were beaten become support
+#     vectors: they pull the document's later predictions toward the truth they
+#     missed and away from the inputs that beat it. Each of the 8 heads reads
+#     corrections through a one-sided window over their age. A forecast of the
+#     grade, its surprise, the agreement among corrections and the witness's
+#     record return through maps that start at zero.
+#
+#     WHAT TO READ FIRST: Support Vector Cache: Cost of Closing It, on
+#     validation text. Positive = other documents' hard cases help this one.
+#     Cost of the Wrong Set: near 0 = any set will do. Patterns Held (K): the
+#     first try at this (8fa845a5e, hinge_cached, stopped at step 152) priced
+#     its sets at 0, and the same map in a short check told 64 sets apart as
+#     about 2.
+#
+#     THEN THE EXCHANGE: Cost of Silence, whether it is used. Stored Vectors
+#     Answered by the Others: 0 = chance. Does It Matter Who Spoke First, and
+#     Hops to Settle: both should fall. The Enclave's World, on the Dynamics
+#     tab, draws the cache as a planet seen from inside.
+#
+#     THE OPERATORS: the model does not have to learn to use them for this run
+#     to be worth reading. Exam Answers Right, on against off; Exam Cost of Not
+#     Computing; Results Against the Text. The run before this one
+#     (hinge_witnessed, 8c37b9485) ended with 0 correct on every arithmetic task
+#     in odtrta's own report.
+#
+#     THEN THE ENCLAVE: Next-Input Hits against chance, and against the unbent
+#     line (hit_straight). Cost of Equal Grades (val), the number to beat:
+#     0.0003 bits in the last run. Cost of a Straight Line, Cost of Ignoring
+#     Age, Enclave Swap Cost, Swap Cost (val): 0 = that piece is unused.
+#     Equilibrium Convergence: picks and ranks move in steps, and Operators:
+#     Picks Still Changing says whether the solve sits on those edges.
 #
 #     THE BAR TO BEAT: attention already reads the prefix. self_edit found
 #     prefix-fitting redundant with it (next/self_edit.md). A swap cost near 0
@@ -118,15 +133,47 @@ device: cuda
 # Each profile names what writes, what is written and how writes are routed.
 # Needs the sequential decoder, which hands the module its input.
 #
-# Options: none, hinge, hinge_tempered, hinge_witnessed, hinge_hashed
+# Options: none, hinge, hinge_tempered, hinge_witnessed, hinge_enclave,
+#     hinge_cached, hinge_exchange, hinge_hashed
 # Default: none
 #
-# hinge_witnessed: hinge_tempered, with every position's write decision also
-#     recorded in a 16-point constellation that moves only by running averages
-#     in the forward pass, never by gradient. Later positions read the record
-#     through a learned map that starts at zero.
+# hinge_exchange: hinge_cached, and each position converses with the cache
+#     before it reads. Both sides apply one shared function from a vector to a
+#     vector, at the same moments, for up to 8 hops or until it no longer
+#     matters which side spoke first. Every stored vector also rehearses the
+#     exchange with its own set closed, opening with its state and with its
+#     correction, so the other sets have to answer for it.
 
-fast_weights: hinge_witnessed
+fast_weights: hinge_exchange
+
+
+# Exact computation on the numbers in the text, at every loop of the solve: the
+# model picks the operators, and only the picks train.
+#
+# Exact computation on the numbers in the text, outside the gradient. The model
+# chooses the operators; only the choice is trained. Needs a byte-level
+# tokenizer and the sequential decoder.
+#
+# Options: none, arithmetic
+# Default: none
+#
+# arithmetic: Each position holds the last four whole numbers it has read. Three
+#     times over, the model picks an operator, the last two numbers are replaced
+#     by the exact result, and the model sees that result before it picks again.
+#     The final digits return through a map that starts at zero.
+
+operators: arithmetic
+
+
+# --- training -----------------------------------------------------------------
+
+
+# Disable torch.compile of the model (slower, but cleaner stack traces and lower
+# memory)
+#
+# Default: false
+
+no_compile: true
 
 
 # --- networking ---------------------------------------------------------------
@@ -144,6 +191,19 @@ discord: true
 # Default: unset
 
 discord_nickname: Omicron
+
+
+# --- data ---------------------------------------------------------------------
+
+
+# Adds the odtrta dataset (https://github.com/0-5788719150923125/odtrta):
+# generated arithmetic with tool calls, steered by the model's results.
+# Teachers: probe, fixed, loss, progress or factored (bare: factored). 'probe'
+# only measures; the others add it to training under that odtrta teacher.
+#
+# Default: unset
+
+odtrta: factored
 
 
 # ==============================================================================
@@ -480,7 +540,7 @@ discord_nickname: Omicron
 # one of the learned mixtures), ``values`` lists activation names and may nest
 # further specs, and ``linear`` fills the linear half of a GLU or PEER gate.
 #
-# Options: 35 of them, described in docs/activations.md
+# Options: 33 of them, described in docs/activations.md
 
 # activation_type: mish
 
@@ -868,12 +928,6 @@ discord_nickname: Omicron
 # warmup_steps: null
 
 
-# Disable torch.compile of the model (slower, but cleaner stack traces and lower
-# memory)
-
-# no_compile: false
-
-
 # Run validation every N optimizer steps, whatever the accumulation factor.
 # Lower values like 64 or 128 give faster feedback at the cost of more
 # validation overhead. Can also be set in experiment YAML as 'val_every'.
@@ -1091,14 +1145,6 @@ discord_nickname: Omicron
 # Options: fixed, probe
 
 # seq_curriculum: fixed
-
-
-# Adds the odtrta dataset (https://github.com/0-5788719150923125/odtrta):
-# generated arithmetic with tool calls, steered by the model's results.
-# Teachers: probe, fixed, loss, progress or factored (bare: factored). 'probe'
-# only measures; the others add it to training under that odtrta teacher.
-
-# odtrta: null
 
 
 # At each validation, nudge every Snake-family activation's frequencies and keep

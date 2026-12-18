@@ -3,18 +3,21 @@
 
 Each profile names what writes, what is written and how writes are routed. Needs the sequential decoder, which hands the module its input.
 
-Namespace: ``registry.namespace("fast_weights")``, declared in ``praxis.fast_weights`` (5 entries)
+Namespace: ``registry.namespace("fast_weights")``, declared in ``praxis.fast_weights`` (8 entries)
 
 Selected with ``--fast-weights`` (default: ``none``).
 
-## `hinge`, `hinge_hashed`, `hinge_tempered`, `hinge_witnessed` - HingeFastWeights
+## `hinge`, `hinge_cached`, `hinge_enclave`, `hinge_exchange`, `hinge_hashed`, `hinge_tempered`, `hinge_witnessed` - HingeFastWeights
 
 Corrections written by the positions the model got wrong, read by later ones.
 
-Source: [praxis/fast_weights/hinge.py:78](../praxis/fast_weights/hinge.py#L78)
+Source: [praxis/fast_weights/hinge.py:101](../praxis/fast_weights/hinge.py#L101)
 
 Presets:
 - `hinge` (`routing='all'`) - Each position predicts the next position's input and is graded by a multi-class hinge against every input it has seen. Only the positions inside the margin write their correction; later positions read the corrections back. The hinge is never a training loss, and the read starts at zero.
+- `hinge_cached` (`bend=True, cache=64, grade='ranked', routing='all', window=True, witness=16`) - hinge_enclave with a cache that outlives the document. The positions that surprised the enclave most are stored as one variable-length set with the text that made them, 64 sets in all. A learned map has to spell that text from the stored vectors, and what it makes of them is what every later document reads, through a map that starts at zero. The set whose loss would cost least is replaced.
+- `hinge_enclave` (`bend=True, grade='ranked', routing='all', window=True, witness=16`) - Each position is graded by a next-input predictor held as running statistics, which no gradient reaches, and writes its correction in proportion to the seen inputs that beat the true one. A document's misses bend the predictor for the rest of it. Each head reads writes through its own one-sided window over their age. A forecast of the grade, its surprise, the agreement among corrections and a witness's record reach the model through maps that start at zero.
+- `hinge_exchange` (`bend=True, cache=64, exchange=True, grade='ranked', routing='all', window=True, witness=16`) - hinge_cached, and each position converses with the cache before it reads. Both sides apply one shared function from a vector to a vector, at the same moments, for up to 8 hops or until it no longer matters which side spoke first. Every stored vector also rehearses the exchange with its own set closed, opening with its state and with its correction, so the other sets have to answer for it.
 - `hinge_hashed` (`routing='hashed'`) - hinge with each write stored in one head, chosen by a fixed random hash of its target, so the heads carry uneven loads.
 - `hinge_tempered` (`grade='tempered', routing='all'`) - hinge with the write weight taken from cross-entropy over the same candidates, one learned temperature per head: hot heads write only their misses (the hinge at margin zero), cool heads let every position write. Each head decides how selective its memory is.
 - `hinge_witnessed` (`grade='tempered', routing='all', witness=16`) - hinge_tempered, with every position's write decision also recorded in a 16-point constellation that moves only by running averages in the forward pass, never by gradient. Later positions read the record through a learned map that starts at zero.

@@ -796,3 +796,113 @@ def test_a_pasted_image_is_sent_as_a_content_part_and_shown(page, app_url):
     assert content[1]["type"] == "image_url"
     assert content[1]["image_url"]["url"].startswith("data:image/png;base64,")
     assert page.locator(".pending-images").count() == 0
+
+
+# ---------------------------------------------------------------------------
+# the enclave's world: the cache of support vectors as a WebGL card
+# ---------------------------------------------------------------------------
+
+
+def _world(sets, ejected=2):
+    import math
+
+    def at(i):
+        z = 1 - 2 * (i + 0.5) / (sets + ejected)
+        r = math.sqrt(1 - z * z)
+        return [r * math.cos(2.4 * i), r * math.sin(2.4 * i), z]
+
+    return {
+        "sets": [
+            {
+                "id": i + 1,
+                "at": at(i),
+                "price": (i - 2) * 1e-5,
+                "use": i / sets,
+                "age": sets - i,
+                "kinds": [0.5, 0.2, 0.2, 0.1],
+                "members": [at(i), at(i + 1)],
+            }
+            for i in range(sets)
+        ],
+        "ejected": [
+            {"id": -j, "at": at(sets + j), "price": 0.0, "age": 9} for j in range(ejected)
+        ],
+        "capacity": 64,
+        "admitted": sets + ejected,
+        "patterns": {"stored": 12.0, "told_apart": 8.0, "sets": 3.4},
+    }
+
+
+def _serve(page, url, body):
+    """Answer every request to ``url`` with ``body``."""
+
+    def answer(route, request):
+        route.fulfill(
+            status=200, content_type="application/json", body=json.dumps(body)
+        )
+
+    page.route(url, answer)
+
+
+def _open_dynamics(page):
+    """Click the tab, then load it again past whatever the page prefetched."""
+    page.locator(".tab-button", has_text="Dynamics").first.click()
+    page.wait_for_timeout(600)
+    page.evaluate("""async () => {
+            const { loadDynamicsWithCharts } = await import('/static/js/dynamics.js');
+            await loadDynamicsWithCharts(true);
+        }""")
+
+
+@pytest.fixture
+def window(browser, app_url):
+    """A small page of its own: this card never stops drawing, and a browser
+    without a GPU draws it on the CPU."""
+    context, page = _open(browser, app_url, viewport={"width": 480, "height": 420})
+    yield page
+    context.close()
+
+
+def test_the_world_is_drawn_on_the_dynamics_tab(window, app_url):
+    """Through the tab's own path: payloads in, a lit planet and its caption out."""
+    page, errors = window, []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    from praxis.fast_weights.cache import SupportCache
+
+    dynamics = {
+        "status": "ok",
+        "runs": [
+            {
+                "hash": "abc",
+                "metadata": {},
+                "dynamics": {"steps": [0, 1]},
+                "chart_registry": [],
+                "descriptions": SupportCache.metric_descriptions,
+            }
+        ],
+    }
+    snapshots = {"status": "ok", "snapshots": {"support_constellation": _world(12)}}
+    _serve(page, f"{app_url}api/dynamics*", dynamics)
+    _serve(page, f"{app_url}api/classifier_snapshots*", snapshots)
+    if not page.evaluate("!!document.createElement('canvas').getContext('webgl')"):
+        pytest.skip("this browser has no WebGL")
+    _open_dynamics(page)
+    page.wait_for_selector(".world-label", state="attached", timeout=10000)
+    page.wait_for_timeout(800)
+    label = page.locator(".world-label").first.inner_text()
+    assert "3.4 patterns across 12 of 64 sets" in label and "2 ejected" in label
+    # A drawn frame has many colors; an empty or failed one has a single color.
+    colors = page.evaluate("""() => {
+            const world = document.querySelector('.world-label')
+                .parentElement.querySelector('canvas')._world;
+            world.draw(performance.now());
+            const gl = world.gl, w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
+            const px = new Uint8Array(4 * w * h);
+            gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+            const seen = new Set();
+            for (let i = 0; i < px.length; i += 4 * 97)
+                seen.add((px[i] >> 4) * 256 + (px[i + 1] >> 4) * 16 + (px[i + 2] >> 4));
+            return seen.size;
+        }""")
+    assert colors > 20, colors
+    assert not errors

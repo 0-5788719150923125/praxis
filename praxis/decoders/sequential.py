@@ -90,6 +90,8 @@ class SequentialDecoder(BaseDecoder):
             block_input = self.halting.inject(state, depth)
             if self.fast_weights is not None:
                 block_input = self.fast_weights(block_input)
+            if self.operators is not None:
+                block_input = self.operators(block_input)
             with self.width.scope([expert], block_depth, max_depth=self.depth):
                 state = create_forward(
                     expert,
@@ -226,6 +228,8 @@ class SequentialDecoder(BaseDecoder):
             block_input = self.halting.inject(hidden_states, current_depth)
             if self.fast_weights is not None:
                 block_input = self.fast_weights(block_input)
+            if self.operators is not None:
+                block_input = self.operators(block_input)
             with self.width.scope([expert], block_depth, max_depth=self.depth):
                 (
                     hidden_states,
@@ -320,7 +324,15 @@ class SequentialDecoder(BaseDecoder):
 
         self.halting.release()
         if self.fast_weights is not None:
+            if losses is not None and self.training:
+                cache_loss = self.fast_weights.loss()
+                if cache_loss is not None:
+                    losses.add_loss("cache", cache_loss)
             self.fast_weights.release()
+        if self.operators is not None and losses is not None:
+            hindsight = self.operators.hindsight(hidden_states.shape[:2].numel())
+            if hindsight is not None:
+                losses.add_loss("operators", hindsight)
 
         # Mean active width actually used this forward. Varies over training even
         # under the fixed schedule, because halting samples how many depths run.

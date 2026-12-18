@@ -353,9 +353,22 @@ seed: 42
 # Each profile names what writes, what is written and how writes are routed.
 # Needs the sequential decoder, which hands the module its input.
 #
-# Options: none, hinge, hinge_tempered, hinge_witnessed, hinge_hashed
+# Options: none, hinge, hinge_tempered, hinge_witnessed, hinge_enclave,
+#     hinge_cached, hinge_exchange, hinge_hashed
 
 # fast_weights: none
+
+
+# Exact computation on the numbers in the text, at every loop of the solve: the
+# model picks the operators, and only the picks train.
+#
+# Exact computation on the numbers in the text, outside the gradient. The model
+# chooses the operators; only the choice is trained. Needs a byte-level
+# tokenizer and the sequential decoder.
+#
+# Options: none, arithmetic
+
+# operators: none
 
 
 # Condition the model on images with a vision encoder trained alongside it; the
@@ -486,7 +499,7 @@ seed: 42
 # one of the learned mixtures), ``values`` lists activation names and may nest
 # further specs, and ``linear`` fills the linear half of a GLU or PEER gate.
 #
-# Options: 35 of them, described in docs/activations.md
+# Options: 33 of them, described in docs/activations.md
 
 # activation_type: mish
 

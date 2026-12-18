@@ -294,3 +294,35 @@ def test_a_changed_payload_breaks_the_etag_within_a_run():
 
     store.set("thing", {"step": 2})
     assert client.get("/api/thing", headers={"If-None-Match": etag}).status_code == 200
+
+
+def test_the_support_vector_cache_reaches_the_dashboard_as_a_world():
+    """Recipe and description both find the cache on a live model, under the one key
+    the card is mounted by."""
+    import torch
+
+    from praxis import PraxisConfig, PraxisForCausalLM
+    from praxis.metrics import get_metric_descriptions
+
+    torch.manual_seed(0)
+    model = PraxisForCausalLM(
+        PraxisConfig(
+            vocab_size=64,
+            hidden_size=32,
+            embed_size=32,
+            num_heads=4,
+            depth=2,
+            num_layers=1,
+            decoder_type="sequential",
+            attention_type="self_attention",
+            halting_type="equilibrium",
+            fast_weights="hinge_exchange",
+        )
+    ).train()
+    ids = torch.randint(1, 64, (2, 24))
+    while int(model.decoder.fast_weights.cache.admitted) < 5:
+        model(input_ids=ids, labels=ids[:, 1:].contiguous()).loss.backward()
+    world = _recipe_classifier_snapshots(model)["snapshots"]["support_constellation"]
+    assert len(world["sets"]) == 5
+    entry = get_metric_descriptions(model)["support_constellation"]
+    assert entry["snapshot"]["renderer"] == "inner_world"

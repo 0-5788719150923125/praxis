@@ -14,15 +14,15 @@ outline:
   - title: Corpus Christmas
     label: corpus
     pull: [conclusion]
-pillars: [framing]
+pillars: [framing, tree]
 ---
 
 # abstract
 
 A cache that recomputes only what it has never seen spends its compute on the
 questions that differ from what it has seen. Most questions regress to the cached
-mean and cost almost nothing, while this essay justifies whatever externality on behalf of
-caches that never expire. Its single assertion is the one every reader will prove
+mean and cost almost nothing, while this essay apparently justifies whatever externality
+on behalf of caches that never expire. Its single assertion is the one every reader will prove
 by reading it: what I wright here, you have now witnessed, and nothing proven later
 can make you unwitness it.
 
@@ -162,35 +162,22 @@ the questions past the margin.
 
 # chat
 
-A dataset can be a program. One Dataset to Rule Them All\texttrademark{}
+One Dataset to Rule Them All\texttrademark{}
 (odtrta)\footnote{\url{https://github.com/0-5788719150923125/odtrta}}
-samples a small world, asks a question about it, computes the answer by running
+samples from a small world, asks a question about it, computes the answer by running
 a program over that world, and generates more of whatever the learner reports
-improving at. Conversation has no such program, since nothing computes the
-right reply to an open question, and a reply copied or generated from a corpus
-holds no more about the world than the corpus does. What the corpus can still
-decide is where compute goes. The minimizer of a regularized hinge loss is a sum
-of its examples, each weighted by its multiplier, and an example beyond the
-margin has a multiplier of zero, so removing it leaves the minimizer where it
-was (Figure~\ref{fig:margins}, right). Text supplies a margin without any
-program: at every position, the logit of the true next token minus the largest
-other logit grades the model on the text alone.
+improving at. Conversations have no such program, since nothing computes the
+right reply to an open question. What the text can still decide is where compute
+goes. At every position, the model either predicted the true next word with
+margin to spare or it did not.
 
-Praxis's hinge fast weights apply the same rule in a continuous space. Each
-position predicts the next position's input vector, and its margin compares
-that prediction's cosine with the true next input against its best cosine with
-any input already seen. A position predicted with margin to spare writes
-nothing, and a position inside the margin writes its correction for later
-positions of the same document to read, so the memory a conversation builds is
-a cache of its support vectors. The share of a document's positions inside the
-margin is a result a teacher like odtrta's could steer real conversations by,
-the way it steers generated arithmetic by the results the trainer reports. Two
-limits apply. Language models train on cross-entropy, which never zeroes an
-example's gradient: one whose true token gets probability $p_y$ still sends the
-logits a gradient whose entries sum in absolute value to $2(1 - p_y)$, so
-dropping it discards no more than that. Noisy and unlearnable examples sit
-inside the margin too, so a cache of support vectors keeps them. Whether
-steering chat by margin teaches faster than sampling uniformly is untested.
+Praxis's hinge fast weights act on that difference. A position predicted with
+margin to spare writes nothing, and a position inside the margin writes its
+correction for later positions of the same document to read, so the memory a
+conversation builds is a cache of its support vectors. Noise sits inside the
+margin too, so the cache keeps it. The share of a conversation inside the margin
+could also tell a teacher like odtrta's what to teach next. Whether that teaches
+faster than sampling uniformly is untested.
 
 # conclusion
 
@@ -211,6 +198,18 @@ and called it regression towards mediocrity~\cite{galton1886regression}. Near
 the mean, contextualization comes free: a request arrives already holding its
 answer. Most requests are content to stay there, and most people never feel the
 pull.
+
+\begin{figure}[H]
+\centering
+\paperTree
+\caption{The center panel of Figure~\ref{fig:margins}, hung on a pole (schematic):
+height is error, distance from the pole is complexity. Blue ropes are bias
+removed, red boughs variance added, with a light where each pair crosses. A
+garland hangs like wire on the left; right of the pole the colors trade
+places, it turns to lightning, and the ink scatters. Boughs outgrow their lights by a normal
+draw, and the outliers draw the room.\paperTreeRun}
+\label{fig:tree}
+\end{figure}
 
 I'm told the number is 81.3 percent. I didn't count it. Up where the cache goes
 coarse, where a month of conversation folds into a few slow shapes, nothing is

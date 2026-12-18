@@ -225,6 +225,30 @@ class PraxisModel(PreTrainedModel):
         if layout is not None:
             SelfAttention.set_layout(self.decoder, layout)
 
+        # Exact operators read the numbers in the text itself, up to the last
+        # token each trunk position has seen.
+        # and a cache of support vectors keeps the text that made each one.
+        operators = getattr(self.decoder, "operators", None)
+        fast_weights = getattr(self.decoder, "fast_weights", None)
+        cached = getattr(fast_weights, "cache", None) is not None
+        if operators is not None or cached:
+            if self.encoder:
+                token_ends = self.encoder.trunk_token_ends(patch_lengths)
+                if token_ends is None:
+                    raise ValueError(
+                        f"--operators and --fast-weights hinge_cached need a trunk "
+                        f"that reads its input as one causal stream; {type(self.encoder).__name__} does not say "
+                        "which tokens each position has read."
+                    )
+            else:
+                token_ends = torch.arange(
+                    input_ids.size(1), device=input_ids.device
+                ).expand(input_ids.size(0), -1)
+            if operators is not None:
+                operators.begin(input_ids, token_ends, token_block_ids)
+            if cached:
+                fast_weights.hold_text(input_ids, token_ends, token_block_ids)
+
         # A patched trunk counts patches, as the BLT reference's does. Counting
         # bytes advances RoPE several positions per word, which spins even its
         # slowest bands too fast to match content at a distance.
@@ -244,6 +268,8 @@ class PraxisModel(PreTrainedModel):
         finally:
             if layout is not None:
                 SelfAttention.set_layout(self.decoder, None)
+            if operators is not None:
+                operators.release()
 
         return PraxisModelOutput(
             last_hidden_state=last_hidden_state,
@@ -508,6 +534,11 @@ class PraxisForCausalLM(PraxisModel, CausalObjectiveMixin, GenerationMixin):
             return (
                 f"--fast-weights {config.fast_weights} reads the writes of every "
                 "earlier position, which a one-token step does not hold"
+            )
+        if getattr(config, "operators", "none") != "none":
+            return (
+                f"--operators {config.operators} reads numbers from the whole "
+                "prefix, which a one-token step does not hold"
             )
         if getattr(config, "memory_type", "none") != "none":
             return "the long-term memory's state is not carried between steps"

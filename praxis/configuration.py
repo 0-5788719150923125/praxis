@@ -89,6 +89,9 @@ class PraxisConfig(PretrainedConfig):
         # State written and read inside one forward pass, at every loop
         # (praxis/fast_weights). "none" = no fast weights.
         fast_weights: str = "none",
+        # Exact computation on the numbers in the text, chosen by the model
+        # (praxis/operators). "none" = none.
+        operators: str = "none",
         # Image conditioning (praxis/vision). "none" = text only. The sizes are
         # flags of their own: the image side, the patch side, the encoder depth.
         vision_type: str = "none",

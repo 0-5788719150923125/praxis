@@ -228,6 +228,12 @@ def _recipe_classifier_snapshots(model):
         from praxis.metrics.specialization import collect_attention_snapshots
 
         snapshots.update(collect_attention_snapshots(model) or {})
+    # The cache of support vectors, as a world (praxis/fast_weights/cache.py).
+    cache = getattr(
+        getattr(getattr(model, "decoder", None), "fast_weights", None), "cache", None
+    )
+    if cache is not None:
+        snapshots.update(cache.dashboard_snapshots())
     # RLCT loss-landscape grid, stashed on the model by RLCTLandscapeCallback.
     rlct = getattr(model, "_rlct_landscape", None)
     if isinstance(rlct, dict):

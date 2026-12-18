@@ -55,6 +55,65 @@ registry.declare(
                 "record through a learned map that starts at zero."
             ),
         ),
+        "hinge_enclave": Entry(
+            partial(
+                HingeFastWeights,
+                routing="all",
+                grade="ranked",
+                window=True,
+                bend=True,
+                witness=16,
+            ),
+            (
+                "Each position is graded by a next-input predictor held as running "
+                "statistics, which no gradient reaches, and writes its correction in "
+                "proportion to the seen inputs that beat the true one. A document's "
+                "misses bend the predictor for the rest of it. Each head "
+                "reads writes through its own one-sided window over their age. A "
+                "forecast of the grade, its surprise, the agreement among "
+                "corrections and a witness's record reach the model through maps "
+                "that start at zero."
+            ),
+        ),
+        "hinge_cached": Entry(
+            partial(
+                HingeFastWeights,
+                routing="all",
+                grade="ranked",
+                window=True,
+                bend=True,
+                witness=16,
+                cache=64,
+            ),
+            (
+                "hinge_enclave with a cache that outlives the document. The positions "
+                "that surprised the enclave most are stored as one variable-length "
+                "set with the text that made them, 64 sets in all. A learned map has "
+                "to spell that text from the stored vectors, and what it makes of "
+                "them is what every later document reads, through a map that starts "
+                "at zero. The set whose loss would cost least is replaced."
+            ),
+        ),
+        "hinge_exchange": Entry(
+            partial(
+                HingeFastWeights,
+                routing="all",
+                grade="ranked",
+                window=True,
+                bend=True,
+                witness=16,
+                cache=64,
+                exchange=True,
+            ),
+            (
+                "hinge_cached, and each position converses with the cache before it "
+                "reads. Both sides apply one shared function from a vector to a "
+                "vector, at the same moments, for up to 8 hops or until it no longer "
+                "matters which side spoke first. Every stored vector also rehearses "
+                "the exchange with its own set closed, opening with its state and "
+                "with its correction, so the other sets have to answer for it."
+            ),
+        ),
         "hinge_hashed": Entry(
             partial(HingeFastWeights, routing="hashed"),
             (

@@ -122,6 +122,12 @@ def _candidates(model: Any) -> Iterable[Dict[str, Any]]:
         if isinstance(descs, dict):
             yield descs
 
+    # The fast weights' cache of support vectors, drawn as a world.
+    fast_weights = getattr(decoder, "fast_weights", None)
+    cache = getattr(fast_weights, "cache", None)
+    if cache is not None:
+        yield type(cache).metric_descriptions
+
     # MTP harmonic-field diagnostics (vear bank's Serpent spectrum).
     mtp = getattr(model, "mtp", None)
     if mtp is not None and hasattr(mtp, "field_metric_descriptions"):
