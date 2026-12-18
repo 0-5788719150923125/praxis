@@ -6,7 +6,6 @@ import time
 
 import torch
 import torch.nn.functional as F
-from torcheval.metrics.functional import perplexity
 
 from praxis.data.datasets.manager import InterleaveDataManager
 from praxis.metrics import compute_softmax_collapse
@@ -653,7 +652,10 @@ class BackpropagationTrainer(torch.nn.Module):
                 if self.outputs_are_aligned
                 else outputs.logits[..., :-1, :].detach()
             )
-            stats["val_perplexity"] = perplexity(val_logits, labels)
+            stats["val_perplexity"] = F.cross_entropy(
+                val_logits.reshape(-1, val_logits.shape[-1]).float(),
+                labels.reshape(-1),
+            ).exp()
 
         # Does the model use its long-range context? Read over the first
         # COPY_PROBE_ROWS validation rows, whatever the batch size; each batch
