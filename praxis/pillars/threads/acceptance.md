@@ -163,13 +163,13 @@ the questions past the margin.
 # chat
 
 One Dataset to Rule Them All\texttrademark{}
-(odtrta)\footnote{\url{https://github.com/0-5788719150923125/odtrta}}
+(odtrta)\hyperlink{odtrta}{\textsuperscript{1}}
 samples from a small world, asks a question about it, computes the answer by running
 a program over that world, and generates more of whatever the learner reports
 improving at. Conversations have no such program, since nothing computes the
 right reply to an open question. What the text can still decide is where compute
 goes. At every position, the model either predicted the true next word with
-margin to spare or it did not.
+margin to spare or it did not.\looseness=-1
 
 Praxis's hinge fast weights act on that difference. A position predicted with
 margin to spare writes nothing, and a position inside the margin writes its
@@ -178,6 +178,9 @@ conversation builds is a cache of its support vectors. Noise sits inside the
 margin too, so the cache keeps it. The share of a conversation inside the margin
 could also tell a teacher like odtrta's what to teach next. Whether that teaches
 faster than sampling uniformly is untested.
+
+\noindent\rule{0.4\linewidth}{0.4pt}\\
+{\footnotesize\hypertarget{odtrta}{\textsuperscript{1}}\,\url{https://github.com/0-5788719150923125/odtrta}}
 
 # conclusion
 
