@@ -120,6 +120,9 @@ class Enclave(nn.Module):
         # holds the line where the running statistics put it.
         self.shuffled = False
         self.straight = False
+        # What the last loop said of every position, ``[B, T, 2 + heads]``: the grade
+        # expected, how the position before it surprised, and the heads' agreement.
+        self.signals: Optional[Tensor] = None
         self._pending: Optional[Tuple[Tensor, Tensor, Tensor, Tensor]] = None
         self._read: Optional[Tuple[Tensor, Tensor, Tensor]] = None
         self._readings: Dict[str, float] = {}
@@ -256,6 +259,7 @@ class Enclave(nn.Module):
                 if signals.shape[0] > 1
                 else torch.zeros_like(signals)
             )
+        self.signals = signals.detach()
         out = self.read(signals.detach().to(self.read.weight.dtype))
         if record:
             with torch.no_grad():
@@ -278,7 +282,7 @@ class Enclave(nn.Module):
             for h, value in enumerate(agreement.tolist()):
                 readings[f"agreement_h{h}"] = value
             self._readings = readings
-        self._pending = self._read = None
+        self._pending = self._read = self.signals = None
 
     @torch.no_grad()
     def _update(

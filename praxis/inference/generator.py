@@ -452,13 +452,20 @@ class Generator:
             else None
         )
 
+        # How hard the model may think, for the whole turn.
+        level = gen_kwargs.pop("effort", None)
+        effort = (
+            self.backend.effort_context(level)
+            if level is not None
+            else contextlib.nullcontext()
+        )
         # Images scope the whole turn, every halt-and-resume decode in it.
         images = (
             self.backend.image_context(request.images)
             if request.images is not None
             else contextlib.nullcontext()
         )
-        with self.backend.eval_mode(), images:
+        with self.backend.eval_mode(), images, effort:
             while True:
                 # The caller's patience, enforced where it costs something.
                 # The real bound is INSIDE the decode: the deadline goes to

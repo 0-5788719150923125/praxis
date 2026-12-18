@@ -108,6 +108,21 @@ class SequentialDecoder(BaseDecoder):
             state = self.post_layer(state, block_depth)
         return state
 
+    def _loop_ahead(self, *args) -> Tensor:
+        """:meth:`_loop_once` as a look ahead: what the solve keeps between loops is
+        put back, so the solve goes on as if it had not run."""
+        banks = [
+            (layer.bank, list(layer.bank.entries)) for layer in self._source_mixers
+        ]
+        history = [(layer, layer._previous) for layer in self._history_activations]
+        with torch.no_grad():
+            state = self._loop_once(*args)
+        for bank, entries in banks:
+            bank.entries[:] = entries
+        for layer, previous in history:
+            layer._previous = previous
+        return state
+
     def forward(
         self,
         hidden_states: Tensor,
@@ -166,6 +181,12 @@ class SequentialDecoder(BaseDecoder):
         # position later, so they hold this input for the whole solve.
         if self.fast_weights is not None:
             self.fast_weights.begin(hidden_states, valid, block_ids)
+        # Under an effort profile each position buys its own loops. The solve's own
+        # readings then cover the full solves only.
+        effort = getattr(self.fast_weights, "effort", None)
+        recorded = self.halting.record_metrics
+        if effort is not None and not effort.full:
+            self.halting.record_metrics = False
 
         current_route: List[int] = []
         realized_widths: List[float] = []  # active width fraction per executed step
@@ -254,6 +275,11 @@ class SequentialDecoder(BaseDecoder):
             # Positions that already exited keep their state (per-position
             # halting); an identity for every other profile.
             hidden_states = self.halting.settle(hidden_states)
+            # The loop this step completes, or 0 inside one.
+            done, inside = divmod(current_depth + 1, self.halting.num_layers)
+            loop = 0 if inside else done
+            if effort is not None and loop:
+                hidden_states = effort.hold(hidden_states, loop)
 
             # Update route immediately after expert execution
             current_route = self.controller.update_route(
@@ -285,7 +311,17 @@ class SequentialDecoder(BaseDecoder):
             self.density.observe(hidden_states)
 
             # Check halting strategy at loop boundaries
-            if self.halting.check(hidden_states, current_depth):
+            stop = self.halting.check(hidden_states, current_depth)
+            if effort is not None and loop:
+                stop = effort.sell(
+                    hidden_states,
+                    loop,
+                    stop,
+                    ahead=lambda state: self._loop_ahead(
+                        state, ordered_experts, attention_mask, block_ids
+                    ),
+                )
+            if stop:
                 break
 
             # Check for Taxus early exit signal (passed directly, not through LossContainer)
@@ -329,6 +365,9 @@ class SequentialDecoder(BaseDecoder):
                 if cache_loss is not None:
                     losses.add_loss("cache", cache_loss)
             self.fast_weights.release()
+            if effort is not None:
+                effort.release(hidden_states)
+                self.halting.record_metrics = recorded
         if self.operators is not None and losses is not None:
             hindsight = self.operators.hindsight(hidden_states.shape[:2].numel())
             if hindsight is not None:

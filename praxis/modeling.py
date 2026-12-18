@@ -8,6 +8,7 @@ themselves from the `PraxisConfig` by looking implementations up in the registri
 
 import contextlib
 import functools
+import math
 from dataclasses import dataclass
 from typing import Dict, List, Optional, Tuple, Union
 
@@ -248,6 +249,12 @@ class PraxisModel(PreTrainedModel):
                 operators.begin(input_ids, token_ends, token_block_ids)
             if cached:
                 fast_weights.hold_text(input_ids, token_ends, token_block_ids)
+                effort = getattr(fast_weights, "effort", None)
+                if effort is not None and labels is None and not self.training:
+                    real = None
+                    if attention_mask is not None and attention_mask.dim() == 2:
+                        real = attention_mask.sum(1)
+                    effort.ask(token_ends, real)
 
         # A patched trunk counts patches, as the BLT reference's does. Counting
         # bytes advances RoPE several positions per word, which spins even its
@@ -780,6 +787,7 @@ class PraxisForCausalLM(PraxisModel, CausalObjectiveMixin, GenerationMixin):
             scorer,
             outputs.patch_embeds if self.encoder else None,
         )
+        self._settle_effort(outputs, input_ids)
         loss = self._finalize_loss(loss, outputs.losses, labels, hidden_states)
 
         if true_len is not None and torch.is_tensor(logits) and logits.dim() == 3:
@@ -792,6 +800,76 @@ class PraxisForCausalLM(PraxisModel, CausalObjectiveMixin, GenerationMixin):
             hidden_states=outputs.hidden_states,
             attentions=outputs.attentions,
         )
+
+    def _settle_effort(self, outputs: "PraxisModelOutput", input_ids: torch.Tensor):
+        """Grade one row of a full solve at every point its loops were for sale, so
+        the cache learns what they bought (praxis/fast_weights/effort.py)."""
+        fast_weights = getattr(self.decoder, "fast_weights", None)
+        effort = getattr(fast_weights, "effort", None)
+        if effort is None or not (self.training and torch.is_grad_enabled()):
+            return
+        loss = effort.settle(
+            lambda states, row: self._trunk_bits(outputs, input_ids, states, row)
+        )
+        if loss is not None:
+            outputs.losses.add_loss("effort", loss)
+
+    @torch.no_grad()
+    def _trunk_bits(
+        self,
+        outputs: "PraxisModelOutput",
+        input_ids: torch.Tensor,
+        states: torch.Tensor,
+        row: int,
+    ) -> Tuple[torch.Tensor, torch.Tensor]:
+        """Bits ``[P, T]`` that the tokens each trunk position has to predict cost when
+        the trunk of one row ends in each of ``states`` ``[P, T, D]``, and which
+        positions ``[T]`` have any. Read with the encoder and classifier in eval mode,
+        so nothing they keep is moved."""
+        count, length = states.shape[:2]
+
+        def rows(x):
+            return None if x is None else x[row : row + 1].expand(count, *x.shape[1:])
+
+        ids = rows(input_ids)
+        readers = [m for m in (self.encoder, self.classifier) if m]
+        modes = [(m, m.training) for part in readers for m in part.modules()]
+        for part in readers:
+            part.eval()
+        try:
+            states = states.to(outputs.last_hidden_state.dtype)
+            states = self.decoder.order(self.decoder.post_decoding(states), offset=0)
+            if self.encoder:
+                logits, features = self.encoder.decode(
+                    states,
+                    rows(outputs.h_encoder),
+                    ids,
+                    rows(outputs.patch_lengths),
+                    rows(outputs.local_decoder_tokens),
+                    block_ids=rows(outputs.token_block_ids),
+                )
+                self.encoder.consume_pending_losses()
+                if logits is None:
+                    logits = self.classifier(features)
+                ends = self.encoder.trunk_token_ends(outputs.patch_lengths)[row]
+            else:
+                logits = self.classifier(states)
+                ends = torch.arange(length, device=states.device)
+        finally:
+            for module, mode in modes:
+                module.training = mode
+        tokens = input_ids.size(1)
+        bits = F.cross_entropy(
+            logits[:, : tokens - 1].float().transpose(1, 2),
+            ids[:, 1:],
+            reduction="none",
+        ) / math.log(2.0)
+        # Position p predicts the tokens after the last one it has read, up to the
+        # last one the next position has.
+        total = F.pad(bits.cumsum(1), (1, 0))
+        ends = ends.clamp(0, tokens - 1)
+        after = torch.cat([ends[1:], ends[-1:]])
+        return total[:, after] - total[:, ends], after > ends
 
     def _compute_logits(
         self,

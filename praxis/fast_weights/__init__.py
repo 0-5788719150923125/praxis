@@ -114,6 +114,30 @@ registry.declare(
                 "with its correction, so the other sets have to answer for it."
             ),
         ),
+        "hinge_effort": Entry(
+            partial(
+                HingeFastWeights,
+                routing="all",
+                grade="ranked",
+                window=True,
+                bend=True,
+                witness=16,
+                cache=64,
+                exchange=True,
+                effort=True,
+            ),
+            (
+                "hinge_exchange, and every position buys its own loops of the solve, "
+                "plus any extra work its layers put up for sale (the longer reads of "
+                "``--attention-type infini_reach``). "
+                "The cached vectors keep what that work once bought them, in bits; "
+                "a position bids what its nearest vectors gained, and the price is "
+                "the one at which the bids spend a set budget: low, medium, high or "
+                "max, an eighth, a quarter, half or all of the loops. Each purchase "
+                "writes one new support vector that the position's later loops read. "
+                "Needs the equilibrium halting profile."
+            ),
+        ),
         "hinge_hashed": Entry(
             partial(HingeFastWeights, routing="hashed"),
             (

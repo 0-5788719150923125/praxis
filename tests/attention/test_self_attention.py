@@ -28,23 +28,13 @@ def _packed_block_ids(batch_size: int, seq_len: int) -> torch.Tensor:
     return torch.tensor(rows, dtype=torch.long)
 
 
-# Within a segment the blocked path isolates documents (arc_nomem passes), but the
-# compressive memory folded from earlier segments is read by every later query,
-# whichever document wrote it.
-MEMORY_CROSSES_DOCUMENTS = pytest.mark.xfail(
-    strict=True,
-    reason="Infini's compressive memory carries document 1 into document 2 across "
-    "segments; block_ids never reach the memory read or its fold",
-)
-
-
 @pytest.mark.parametrize("encoding", ENCODINGS)
 @pytest.mark.parametrize(
     "key",
     [
         "causal",
-        pytest.param("infini", marks=MEMORY_CROSSES_DOCUMENTS),
-        pytest.param("arc", marks=MEMORY_CROSSES_DOCUMENTS),
+        "infini",
+        "arc",
         "arc_nomem",
     ],
 )

@@ -206,11 +206,12 @@ pull.
 \centering
 \paperTree
 \caption{The center panel of Figure~\ref{fig:margins}, hung on a pole (schematic):
-height is error, distance from the pole is complexity. Blue ropes are bias
-removed, red boughs variance added, with a light where each pair crosses. A
+height is error, distance from it is complexity. Blue ropes are bias
+removed, red boughs variance added (a third shown), with a light at each
+crossing. A
 garland hangs like wire on the left; right of the pole the colors trade
 places, it turns to lightning, and the ink scatters. Boughs outgrow their lights by a normal
-draw, and the outliers draw the room.\paperTreeRun}
+draw; outliers draw the room.\paperTreeRun}
 \label{fig:tree}
 \end{figure}
 

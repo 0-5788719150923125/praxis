@@ -32,6 +32,7 @@ from praxis.utils import coerce_to_mapping
 # understood by the generator and its backend.
 PRAXIS_GENERATION_KEYS = frozenset(
     {
+        "effort",
         "skip_special_tokens",
         "truncate_to",
         "timeout",
@@ -96,6 +97,13 @@ def parse_generation_kwargs(value: Any) -> Dict[str, Any]:
             "no_repeat_ngram_size, do_sample, ...) plus "
             f"{', '.join(sorted(PRAXIS_GENERATION_KEYS))}."
         )
+    if "effort" in kwargs:
+        from praxis.fast_weights.effort import EFFORT
+
+        if kwargs["effort"] not in EFFORT:
+            raise ValueError(
+                f"unknown effort {kwargs['effort']!r}: choose {', '.join(EFFORT)}."
+            )
     return kwargs
 
 

@@ -14,6 +14,7 @@ from praxis.metrics.code_probe import code_probe
 from praxis.metrics.context_probe import context_probe
 from praxis.metrics.state_probe import state_probe
 from praxis.metrics.copy_probe import COPY_PROBE_ROWS, copy_gain
+from praxis.metrics.effort_probe import effort_costs
 from praxis.metrics.fast_weights_probe import fast_weights_costs
 from praxis.metrics.history_probe import history_swap_cost
 from praxis.metrics.operators_probe import operators_costs
@@ -66,7 +67,9 @@ class BackpropagationTrainer(torch.nn.Module):
         # not when outputs are aligned (CALM, diffusion), nor when the decoder
         # reads its target's own code (coarse-to-fine).
         self.scores_next_token = not self.outputs_are_aligned and bool(
-            getattr(getattr(model, "encoder", None), "emits_next_token_likelihood", True)
+            getattr(
+                getattr(model, "encoder", None), "emits_next_token_likelihood", True
+            )
         )
         self.byte_level = byte_level  # Track byte-level for metrics (bits_per_byte)
         self.last_logged_step = -1  # Track last step we logged a document
@@ -694,12 +697,15 @@ class BackpropagationTrainer(torch.nn.Module):
                     self.model, input_ids, aligned=self.outputs_are_aligned
                 )
             )
+            # And where positions buy their own loops, what do the loops get them?
+            # See praxis/metrics/effort_probe.py.
+            stats.update(
+                effort_costs(self.model, input_ids, aligned=self.outputs_are_aligned)
+            )
             # And under --operators, does the computation matter?
             # See praxis/metrics/operators_probe.py.
             stats.update(
-                operators_costs(
-                    self.model, input_ids, aligned=self.outputs_are_aligned
-                )
+                operators_costs(self.model, input_ids, aligned=self.outputs_are_aligned)
             )
             # And where does the code land between local and distributed?
             # See praxis/metrics/code_probe.py.

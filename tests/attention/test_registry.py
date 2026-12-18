@@ -73,6 +73,10 @@ def test_no_zero_dim_parameters(key):
 @pytest.mark.parametrize("encoding", ENCODINGS)
 @pytest.mark.parametrize("key", READS_ENCODING)
 def test_forward_encoding(key, encoding):
+    if key == "infini_reach" and encoding == "alibi":
+        with pytest.raises(ValueError, match="encoding"):
+            _build(key, encoding=encoding)
+        return
     _run(_build(key, encoding=encoding))
 
 

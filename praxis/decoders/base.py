@@ -277,6 +277,8 @@ class BaseDecoder(nn.Module):
                 f"--fast-weights {config.fast_weights} needs the sequential decoder; "
                 f"{type(self).__name__} does not hand it the forward's input."
             )
+        if self.fast_weights is not None:
+            self.fast_weights.furnish(self.locals)
         # Exact operators on the numbers in the text. The model hands them each
         # forward's tokens (PraxisModel.forward); the sequential decoder applies them.
         self.operators = registry.lookup(

@@ -22,7 +22,7 @@ Praxis is organized as 59 registry namespaces. The feature categories below link
 
 - [Activation combination types](docs/activation-types.md) (6)
 - [Activation functions](docs/activations.md) (35)
-- [Attention mechanisms](docs/attention.md) (41)
+- [Attention mechanisms](docs/attention.md) (42)
 - [Block-stacking decoders](docs/decoders.md) (4)
 - [Chat formats](docs/chat-formats.md) (3)
 - [Classifiers](docs/classifiers.md) (18)
@@ -30,7 +30,7 @@ Praxis is organized as 59 registry namespaces. The feature categories below link
 - [Decoder block layouts](docs/blocks.md) (9)
 - [Diffusion objectives](docs/diffusion.md) (2)
 - [Expert mixing](docs/mixing.md) (6)
-- [Fast weights](docs/fast-weights.md) (8)
+- [Fast weights](docs/fast-weights.md) (9)
 - [Feedforward experts](docs/dense.md) (12)
 - [Foreign model adapters](docs/model-adapters.md) (1)
 - [Foreign model tasks](docs/model-tasks.md) (1)

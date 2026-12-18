@@ -16,7 +16,9 @@ never drawn, so it shows only where a line got that far.
 
 The pole is a black core that ends at its foot and its tip, while red and blue run on.
 It splits the picture: left of it strands are few, right of it they are dense, and
-blue and red trade places. A garland goes around the whole tree at an even pitch, from
+blue and red trade places. Every strand shows its blue line and one in three its red,
+so blue carries the tree, and on the left it is heavier too; a red line that found the
+room is always shown. A garland goes around the whole tree at an even pitch, from
 light to light, heavier the nearer it is and parted from what it passes in front of.
 On the left it hangs like wire over a town, in short whipping spans at the far side
 and long even ones behind; on the right it is lightning. The ink along it is one size
@@ -75,6 +77,8 @@ SPANS = (math.radians(19), math.radians(52))  # of the wire: at the far left, be
 SLACK = (0.3, 0.2)  # how far it hangs per unit of span, at the far left and behind
 WHIP = 0.4  # how uneven the spans and slack are at the far left; none behind
 SAG = 0.26  # the most it ever hangs
+SPARSE = 3  # one strand in this many shows its red line
+BLUER = 1.5  # how much heavier the blue ropes are on the left
 TRIES = 200  # layouts to try for one key
 
 Flat = Tuple[float, float]  # distance from the pole, height from the eye
@@ -639,18 +643,30 @@ def layout(key: str) -> Layout:
     return Layout(grown, lines, chain, path, hooks, ink(path, draw))
 
 
+def reddened(grown: Layout) -> List[bool]:
+    """Which strands show their red line: an even share of every tier, and those
+    that found an edge of the room on the left, where that line is red."""
+    return [
+        i % ROPES % SPARSE == strand.tier % SPARSE
+        or (strand.light()[0] < 0 and touched(spots) > 35)
+        for i, (strand, spots) in enumerate(zip(grown.strands, grown.spent))
+    ]
+
+
 def drawing(key: str) -> str:
     half, bottom, top = FRAME
     grown = layout(key)
     marks: List[Tuple[float, str]] = []
 
-    def line(path: List[Spot], style: str, width: float, colors=("black", "black")):
+    def line(path: List[Spot], style: str, width: float, colors):
         seen = []
         for spot in path:
             if spot[2] < NEAR:
                 break
             seen.append(spot)
         for is_right, piece in sides(seen):
+            if colors[is_right] is None:
+                continue
             points = " -- ".join("({:.2f},{:.2f})".format(*see(s)) for s in piece)
             marks.append(
                 (
@@ -660,12 +676,12 @@ def drawing(key: str) -> str:
                 )
             )
 
-    def dots(spots: List[Spot], size: float) -> None:
+    def dots(spots: List[Spot], size: float, red: bool) -> None:
         # Runs of points together, each run in front of what is behind it.
         for i in range(0, len(spots), 10):
             near = [spot for spot in spots[i : i + 10] if spot[2] > NEAR]
             for color, run in (
-                ("red", [spot for spot in near if spot[0] <= 0]),
+                ("red", [spot for spot in near if red and spot[0] <= 0]),
                 ("blue", [spot for spot in near if spot[0] > 0]),
             ):
                 if not run:
@@ -683,10 +699,12 @@ def drawing(key: str) -> str:
                     )
                 )
 
-    def piecewise(path: List[Spot], width: float, colors) -> None:
+    def piecewise(path: List[Spot], widths: Flat, colors) -> None:
         # A dashed line in short pieces, each at its own depth, the dashes unbroken.
         for is_right, side in sides([spot for spot in path if spot[2] > NEAR]):
-            gone = 0.0
+            if colors[is_right] is None:
+                continue
+            gone, width = 0.0, widths[is_right]
             for i in range(0, len(side) - 1, 4):
                 piece = side[i : i + 5]
                 seen = [see(spot) for spot in piece]
@@ -741,21 +759,30 @@ def drawing(key: str) -> str:
             (spot[2], f"\\fill[black] ({x:.2f},{y:.2f}) circle ({size / 2:.2f}pt);")
         )
 
-    for strand, spots in zip(grown.strands, grown.spent):
+    for strand, spots, red in zip(grown.strands, grown.spent, reddened(grown)):
         width = 0.25 + 0.06 * strand.tier
         # Nearer is heavier and darker, so a branch shows which way it points.
         near = AWAY / max(strand.light()[2], NEAR)
         shade = min(max(round(70 * near**1.5), 35), 90)
         path = strand.climb()
-        line(path[:5], "densely dotted", 1.5 * width, ("red!75", "blue!75"))
+        line(
+            path[:5],
+            "densely dotted",
+            1.5 * width,
+            ("red!75" if red else None, "blue!75"),
+        )
         line(
             path[4:],
             "densely dotted",
             1.5 * width * near,
-            (f"red!{shade}", f"blue!{shade}"),
+            (f"red!{shade}" if red else None, f"blue!{shade}"),
         )
-        dots(spots, 0.85)
-        piecewise(strand.rope_path(), width, ("blue!75", "red!75"))
+        dots(spots, 0.85, red)
+        piecewise(
+            strand.rope_path(),
+            (BLUER * width, width),
+            ("blue!75", "red!75" if red else None),
+        )
         light = strand.light()
         if light[2] > NEAR:
             x, y = see(light)

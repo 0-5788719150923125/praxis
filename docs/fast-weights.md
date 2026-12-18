@@ -3,19 +3,20 @@
 
 Each profile names what writes, what is written and how writes are routed. Needs the sequential decoder, which hands the module its input.
 
-Namespace: ``registry.namespace("fast_weights")``, declared in ``praxis.fast_weights`` (8 entries)
+Namespace: ``registry.namespace("fast_weights")``, declared in ``praxis.fast_weights`` (9 entries)
 
 Selected with ``--fast-weights`` (default: ``none``).
 
-## `hinge`, `hinge_cached`, `hinge_enclave`, `hinge_exchange`, `hinge_hashed`, `hinge_tempered`, `hinge_witnessed` - HingeFastWeights
+## `hinge`, `hinge_cached`, `hinge_effort`, `hinge_enclave`, `hinge_exchange`, `hinge_hashed`, `hinge_tempered`, `hinge_witnessed` - HingeFastWeights
 
 Corrections written by the positions the model got wrong, read by later ones.
 
-Source: [praxis/fast_weights/hinge.py:101](../praxis/fast_weights/hinge.py#L101)
+Source: [praxis/fast_weights/hinge.py:106](../praxis/fast_weights/hinge.py#L106)
 
 Presets:
 - `hinge` (`routing='all'`) - Each position predicts the next position's input and is graded by a multi-class hinge against every input it has seen. Only the positions inside the margin write their correction; later positions read the corrections back. The hinge is never a training loss, and the read starts at zero.
 - `hinge_cached` (`bend=True, cache=64, grade='ranked', routing='all', window=True, witness=16`) - hinge_enclave with a cache that outlives the document. The positions that surprised the enclave most are stored as one variable-length set with the text that made them, 64 sets in all. A learned map has to spell that text from the stored vectors, and what it makes of them is what every later document reads, through a map that starts at zero. The set whose loss would cost least is replaced.
+- `hinge_effort` (`bend=True, cache=64, effort=True, exchange=True, grade='ranked', routing='all', window=True, witness=16`) - hinge_exchange, and every position buys its own loops of the solve, plus any extra work its layers put up for sale (the longer reads of ``--attention-type infini_reach``). The cached vectors keep what that work once bought them, in bits; a position bids what its nearest vectors gained, and the price is the one at which the bids spend a set budget: low, medium, high or max, an eighth, a quarter, half or all of the loops. Each purchase writes one new support vector that the position's later loops read. Needs the equilibrium halting profile.
 - `hinge_enclave` (`bend=True, grade='ranked', routing='all', window=True, witness=16`) - Each position is graded by a next-input predictor held as running statistics, which no gradient reaches, and writes its correction in proportion to the seen inputs that beat the true one. A document's misses bend the predictor for the rest of it. Each head reads writes through its own one-sided window over their age. A forecast of the grade, its surprise, the agreement among corrections and a witness's record reach the model through maps that start at zero.
 - `hinge_exchange` (`bend=True, cache=64, exchange=True, grade='ranked', routing='all', window=True, witness=16`) - hinge_cached, and each position converses with the cache before it reads. Both sides apply one shared function from a vector to a vector, at the same moments, for up to 8 hops or until it no longer matters which side spoke first. Every stored vector also rehearses the exchange with its own set closed, opening with its state and with its correction, so the other sets have to answer for it.
 - `hinge_hashed` (`routing='hashed'`) - hinge with each write stored in one head, chosen by a fixed random hash of its target, so the heads carry uneven loads.

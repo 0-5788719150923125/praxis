@@ -177,6 +177,10 @@ class SupportCache(nn.Module):
         self._patterns: Dict[str, float] = {}
         self._counted = -COUNT_EVERY
         self._axes: Optional[Tensor] = None
+        # Whether this forward may admit a set, and what it admitted: the slot, the
+        # row it came from and the places in it (praxis/fast_weights/effort.py).
+        self.admits = True
+        self.newcomer: Optional[Tuple[int, int, Tensor]] = None
         self._talk: Optional[Dict[str, Tensor]] = None
         self._rehearsed: Optional[Tensor] = None
         self._tokens: Optional[Tuple[Tensor, Tensor, Optional[Tensor]]] = None
@@ -223,7 +227,9 @@ class SupportCache(nn.Module):
         says is the same everywhere, and left in it drowns what one set says alone."""
         members = F.gelu(self.member(values))
         mask = live.unsqueeze(-1).to(members.dtype)
-        mean = (members * mask).sum(1, keepdim=True) / mask.sum(1, keepdim=True).clamp_min(1)
+        mean = (members * mask).sum(1, keepdim=True) / mask.sum(
+            1, keepdim=True
+        ).clamp_min(1)
         # One size for every meaning, so only ``output`` decides how loud a read is.
         meanings = self.meaning(F.gelu(members + self.context(mean))) * mask
         shared = meanings[:cached].sum((0, 1)) / mask[:cached].sum().clamp_min(1)
@@ -332,7 +338,9 @@ class SupportCache(nn.Module):
         if len(full) < 2:
             return torch.zeros_like(meanings)
         donor = full.roll(1)
-        place = torch.arange(LENGTH, device=full.device) % self.length[donor].view(-1, 1)
+        place = torch.arange(LENGTH, device=full.device) % self.length[donor].view(
+            -1, 1
+        )
         swapped = meanings.clone()
         swapped[full] = meanings[donor.view(-1, 1), place]
         return swapped
@@ -428,7 +436,8 @@ class SupportCache(nn.Module):
             if self._owed is not None and self._owed.isfinite().all():
                 self.price.lerp_(self._owed.to(self.price.dtype), 1 - DECAY)
             self._owed = None
-            if self._tokens is not None:
+            self.newcomer = None
+            if self._tokens is not None and self.admits:
                 self._admit(*self._pending)
             if int(self.admitted) - self._counted >= COUNT_EVERY:
                 self._count_patterns()
@@ -452,7 +461,10 @@ class SupportCache(nn.Module):
             return
         documents = rows if block_ids is None else block_ids[rows, places]
         _, owner, sizes = torch.unique(
-            torch.stack([rows, documents], -1), dim=0, return_inverse=True, return_counts=True
+            torch.stack([rows, documents], -1),
+            dim=0,
+            return_inverse=True,
+            return_counts=True,
         )
         able = (sizes >= FEWEST).nonzero().flatten()
         if not len(able):
@@ -501,6 +513,7 @@ class SupportCache(nn.Module):
         self.price[slot] = price
         self.admitted.add_(1)
         self.born[slot] = self.admitted[0]
+        self.newcomer = (int(slot), int(rows[0]), places)
 
     def _spans(self, rows: Tensor, places: Tensor) -> Tensor:
         """The ``SPAN`` tokens ending with the last one each position has read,
@@ -512,7 +525,9 @@ class SupportCache(nn.Module):
         index = index.clamp_min(0)
         rows = rows.view(-1, 1)
         if block_ids is not None:
-            inside = inside & (block_ids[rows, index] == block_ids[rows, last.view(-1, 1)])
+            inside = inside & (
+                block_ids[rows, index] == block_ids[rows, last.view(-1, 1)]
+            )
         tokens = input_ids[rows, index]
         return tokens.masked_fill(~inside | (tokens >= self.vocab), -1)
 
@@ -534,7 +549,11 @@ class SupportCache(nn.Module):
                 effective_count(sets),
             ]
         ).tolist()
-        names = ("cache_patterns_stored", "cache_patterns_told_apart", "cache_patterns_sets")
+        names = (
+            "cache_patterns_stored",
+            "cache_patterns_told_apart",
+            "cache_patterns_sets",
+        )
         self._patterns = dict(zip(names, counts))
 
     def _summarize(self) -> Dict[str, float]:
@@ -551,7 +570,10 @@ class SupportCache(nn.Module):
             ("cache_worth_keeping", ((price > 0) & full).sum() / count),
         ]
         if self._read is not None:
-            readings += [("cache_read_size", self._read[0]), ("cache_taken", self._read[1])]
+            readings += [
+                ("cache_read_size", self._read[0]),
+                ("cache_taken", self._read[1]),
+            ]
         if self._spelled is not None:
             readings += [
                 ("cache_spelled", self._spelled[0]),
@@ -573,7 +595,9 @@ class SupportCache(nn.Module):
             out["cache_ejected_age"] = sum(e[2] for e in self._ejected) / n
             out["cache_ejected_price"] = sum(e[1] for e in self._ejected) / n
             # Out before the rest of the cache has turned over once.
-            out["cache_ejected_early"] = sum(e[2] < self.sets for e in self._ejected) / n
+            out["cache_ejected_early"] = (
+                sum(e[2] < self.sets for e in self._ejected) / n
+            )
         return out
 
     def get_metrics(self) -> Dict[str, float]:
@@ -642,7 +666,12 @@ class SupportCache(nn.Module):
             for i in range(len(full))
         ]
         ejected = [
-            {"id": e[0], "at": rounded(places[len(full) + j]), "price": e[1], "age": e[2]}
+            {
+                "id": e[0],
+                "at": rounded(places[len(full) + j]),
+                "price": e[1],
+                "age": e[2],
+            }
             for j, e in enumerate(gone)
         ]
         return {
@@ -651,6 +680,8 @@ class SupportCache(nn.Module):
                 "ejected": ejected,
                 "capacity": self.sets,
                 "admitted": now,
-                "patterns": {k[len("cache_patterns_") :]: v for k, v in self._patterns.items()},
+                "patterns": {
+                    k[len("cache_patterns_") :]: v for k, v in self._patterns.items()
+                },
             }
         }

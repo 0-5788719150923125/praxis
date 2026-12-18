@@ -79,6 +79,14 @@ class DecodeBackend(ABC):
             self.prepare_images([pixels])
         yield
 
+    @contextlib.contextmanager
+    def effort_context(self, level: str):
+        """Scope a generation's effort. Default: there is none to set."""
+        raise ValueError(
+            "This run sells no effort (start one with --fast-weights hinge_effort)."
+        )
+        yield
+
     def warmup(self) -> None:
         """Pay any one-time decode setup now, before a caller is waiting.
 
@@ -219,6 +227,28 @@ class ModelBackend(DecodeBackend):
         else:
             with vision.conditioned(pixels):
                 yield
+
+    @contextlib.contextmanager
+    def effort_context(self, level: str):
+        """Every forward of the generation is run at ``level``
+        (praxis/fast_weights/effort.py)."""
+        from praxis.fast_weights.effort import EFFORT, Effort
+
+        efforts = [m for m in self.model.modules() if isinstance(m, Effort)]
+        if not efforts:
+            with super().effort_context(level):
+                yield
+            return
+        if level not in EFFORT:
+            raise ValueError(f"unknown effort {level!r}: choose {', '.join(EFFORT)}.")
+        before = [effort.level for effort in efforts]
+        for effort in efforts:
+            effort.level = level
+        try:
+            yield
+        finally:
+            for effort, old in zip(efforts, before):
+                effort.level = old
 
     @property
     def max_positions(self) -> Optional[int]:

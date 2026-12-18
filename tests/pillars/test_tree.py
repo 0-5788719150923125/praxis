@@ -212,11 +212,33 @@ def test_the_colors_trade_places_at_the_pole():
         tree.drawing(KEY),
     )
     worn = {"dashed": ("blue", "red"), "dotted": ("red", "blue")}  # left, right
-    assert len(marks) > 150
+    assert len(marks) > 100
     for color, style, first, last in marks:
         across = float(first) + float(last)
         if abs(across) > 0.02:
             assert color == worn[style.split()[1]][across > 0]
+
+
+def test_blue_carries_the_tree_and_red_is_sparse():
+    for key in (KEY, "39ce905a0", "c0259d078"):
+        grown = layout(key)
+        shown = tree.reddened(grown)
+        assert 0.25 < sum(shown) / len(shown) < 0.45
+        for tier in range(tree.TIERS):  # spread over the whole height
+            assert any(s.tier == tier and r for s, r in zip(grown.strands, shown))
+        for strand, spots, red in zip(grown.strands, grown.spent, shown):
+            if strand.light()[0] < 0 and tree.touched(spots) > 35:
+                assert red  # the outliers that draw the room stay
+        marks = re.findall(
+            r"\\draw\[(red|blue)!\d+, .*?line width=([\d.]+)pt\] \((-?[\d.]+),",
+            tree.drawing(key),
+        )
+        for side in (False, True):
+            inked = {"red": 0.0, "blue": 0.0}
+            for color, width, across in marks:
+                if (float(across) > 0) == side:
+                    inked[color] += float(width)
+            assert inked["blue"] > (1.5, 1.0)[side] * inked["red"]
 
 
 def test_most_lights_are_on_the_taut_side():

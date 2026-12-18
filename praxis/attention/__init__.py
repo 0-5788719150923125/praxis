@@ -15,6 +15,7 @@ from praxis.attention.kaleidoscope import KaleidoscopeAttention
 from praxis.attention.modular import ModularAttention
 from praxis.attention.phase import CapsuleTangentStep, PhaseProjection, TangentStep
 from praxis.attention.pk_attention import ProductKeyAttention
+from praxis.attention.reach import ReachAttention
 from praxis.attention.single import (
     SingleHeadArcAttention,
     SingleHeadArcNoMemAttention,
@@ -97,6 +98,21 @@ registry.declare(
         # Configs and checkpoints written before the rename.
         "causal": Alias("self_attention"),
         "infini": InfiniAttention,
+        "infini_reach": Entry(
+            ReachAttention,
+            (
+                "Infini-attention with its long reads for sale. Every position reads "
+                "its own 32-position segment and the one before it. Beyond that it "
+                "can buy the compressed memory of everything older, then 1, 2, 4 and "
+                "8 of the older segments word for word, in the order the memory "
+                "points to them, each pass asking again with what the last one "
+                "found. All of it is one ghostmax, so a position that buys "
+                "everything gets full attention. Under ``--fast-weights "
+                "hinge_effort`` the stored support vectors price the reads; under "
+                "anything else every position reads everything. ``window_size`` sets "
+                "the segment."
+            ),
+        ),
         "arc": ArcAttention,
         "arc_dropoff": Entry(
             partial(ArcAttention, dropoff="warp"),

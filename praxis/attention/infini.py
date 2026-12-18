@@ -247,10 +247,18 @@ class InfiniAttention(SelfAttention):
         return out
 
     def _update_memory(
-        self, k: Tensor, v: Tensor, memory_states: Tensor, memory_z: Tensor
+        self,
+        k: Tensor,
+        v: Tensor,
+        memory_states: Tensor,
+        memory_z: Tensor,
+        write: Optional[Tensor] = None,
     ) -> Tuple[Tensor, Tensor]:
-        """Update memory with new keys/values using delta rule."""
+        """Update memory with new keys/values using delta rule. ``write`` ``[B, S]``
+        marks the keys that may be stored; None stores them all."""
         sigma_k = F.elu(k) + 1.0
+        if write is not None:
+            sigma_k = sigma_k * write[:, None, :, None].to(sigma_k.dtype)
 
         # Delta rule: only write what memory doesn't already know
         retrieved = (sigma_k @ memory_states) / (sigma_k @ memory_z + 1e-6)
@@ -523,6 +531,9 @@ class InfiniAttention(SelfAttention):
         memory_states, memory_z = self._init_memory(batch_size, q.device)
         gate = torch.sigmoid(self.betas)
         segment_outputs = []
+        # The document the memory belongs to: only its own positions may read it,
+        # and it starts over with the next one.
+        owner = None if block_ids is None else torch.full_like(block_ids[:, 0], -1)
 
         for start in range(0, seq_len, self.segment_size):
             end = min(start + self.segment_size, seq_len)
@@ -539,6 +550,11 @@ class InfiniAttention(SelfAttention):
 
             # Retrieve from memory (context from all prior segments)
             memory_output = self._retrieve_memory(seg_q, memory_states, memory_z)
+            if owner is not None:
+                own = seg_block_ids == owner.unsqueeze(1)
+                memory_output = memory_output * own[:, None, :, None].to(
+                    memory_output.dtype
+                )
 
             # Local causal attention within this segment
             attn_output = self._local_attention(
@@ -557,8 +573,18 @@ class InfiniAttention(SelfAttention):
             # When caching, a trailing partial segment is kept live instead.
             if cache is not None and end == seq_len and seg_len < self.segment_size:
                 continue
+            write = None
+            if owner is not None:
+                last = seg_block_ids[:, -1]
+                kept = (last == owner).view(-1, 1, 1, 1).to(memory_states.dtype)
+                memory_states, memory_z = memory_states * kept, memory_z * kept
+                write, owner = seg_block_ids == last.unsqueeze(1), last
             memory_states, memory_z = self._update_memory(
-                mem_k[:, :, start:end], mem_v[:, :, start:end], memory_states, memory_z
+                mem_k[:, :, start:end],
+                mem_v[:, :, start:end],
+                memory_states,
+                memory_z,
+                write=write,
             )
 
         if cache is not None:

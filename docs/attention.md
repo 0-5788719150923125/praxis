@@ -3,7 +3,7 @@
 
 Self-attention variants, from vanilla causal MHA to compressive-memory and per-depth-biased variants, plus the Q/K-free kaleidoscope and SSOG fields. Entries may be ``functools.partial`` profiles of one class; a profile is the variant, not a flag.
 
-Namespace: ``registry.namespace("attention")``, declared in ``praxis.attention`` (41 entries)
+Namespace: ``registry.namespace("attention")``, declared in ``praxis.attention`` (42 entries)
 
 Selected with ``--attention-type`` (default: ``modular``).
 
@@ -103,6 +103,18 @@ accumulates key-value context and a learned gate blends memory retrieval with lo
 attention output.
 
 Source: [praxis/attention/infini.py:84](../praxis/attention/infini.py#L84)
+
+## `infini_reach` - ReachAttention
+
+Infini-attention with its long reads for sale. Every position reads its own 32-position
+segment and the one before it. Beyond that it can buy the compressed memory of
+everything older, then 1, 2, 4 and 8 of the older segments word for word, in the order
+the memory points to them, each pass asking again with what the last one found. All of
+it is one ghostmax, so a position that buys everything gets full attention. Under
+``--fast-weights hinge_effort`` the stored support vectors price the reads; under
+anything else every position reads everything. ``window_size`` sets the segment.
+
+Source: [praxis/attention/reach.py:74](../praxis/attention/reach.py#L74)
 
 ## `kaleido`, `kaleido_12_dropoff_always`, `kaleido_12_norm_dropoff_always`, `kaleido_12_zoom`, `kaleido_12_zoom_crack`, `kaleido_12_zoom_dropoff_always`, `kaleido_24_dropoff_always`, `kaleido_24_norm_dropoff_always`, `kaleido_dropoff`, `kaleido_dropoff_always`, `kaleido_norm_dropoff_always`, `kaleido_pink`, `kaleido_pink_dropoff_always`, `kaleido_pink_split_dropoff_always`, `kaleido_split`, `kaleido_split_dropoff_always`, `kaleido_zoom_dropoff_always` - KaleidoscopeAttention
 

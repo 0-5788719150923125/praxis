@@ -318,6 +318,97 @@ TRAINING_METRIC_REGISTRY: Dict[str, Dict[str, Any]] = {
             "is_validation": True,
         },
     },
+    "val_effort_low": {
+        "description": (
+            "Bits lost at low effort, an eighth of the loops, against the full solve "
+            "(hinge_effort). 0 = the other loops bought nothing."
+        ),
+        "chart": {
+            "title": "Effort: Cost of Low",
+            "y_label": "bits per token lost",
+            "y_scale": "linear",
+            "order": 54.7,
+            "is_validation": True,
+        },
+    },
+    "val_effort_medium": {
+        "description": (
+            "Bits lost at medium effort, a quarter of the loops, against the full solve "
+            "(hinge_effort)."
+        ),
+        "chart": {
+            "title": "Effort: Cost of Medium",
+            "y_label": "bits per token lost",
+            "y_scale": "linear",
+            "order": 54.71,
+            "is_validation": True,
+        },
+    },
+    "val_effort_high": {
+        "description": (
+            "Bits lost at high effort, half of the loops, against the full solve "
+            "(hinge_effort)."
+        ),
+        "chart": {
+            "title": "Effort: Cost of High",
+            "y_label": "bits per token lost",
+            "y_scale": "linear",
+            "order": 54.72,
+            "is_validation": True,
+        },
+    },
+    "val_effort_misplaced": {
+        "description": (
+            "Bits lost at low effort when positions buy on each other's bids: the same loops "
+            "in the wrong places. Positive = the support vectors know who needs to think."
+        ),
+        "chart": {
+            "title": "Effort: Cost of Misplaced Loops",
+            "y_label": "bits per token lost",
+            "y_scale": "linear",
+            "order": 54.73,
+            "is_validation": True,
+        },
+    },
+    "val_effort_reach_none": {
+        "description": (
+            "Bits lost when no position may read beyond its window (infini_reach): what all "
+            "the long reads are worth, with every loop still running."
+        ),
+        "chart": {
+            "title": "Reach: Cost of Reading Nothing Older",
+            "y_label": "bits per token lost",
+            "y_scale": "linear",
+            "order": 54.75,
+            "is_validation": True,
+        },
+    },
+    "val_effort_reach_first": {
+        "description": (
+            "Bits lost when only the compressed memory may be read (infini_reach). 0 = the "
+            "older segments add nothing word for word."
+        ),
+        "chart": {
+            "title": "Reach: Cost of the Compressed Memory Alone",
+            "y_label": "bits per token lost",
+            "y_scale": "linear",
+            "order": 54.76,
+            "is_validation": True,
+        },
+    },
+    "val_effort_unthought": {
+        "description": (
+            "Bits lost in the full solve without the chain of thought. Positive = the "
+            "support vectors a position writes between purchases are used."
+        ),
+        "chart": {
+            "title": "Effort: Cost of No Chain of Thought",
+            "y_label": "bits per token lost",
+            "y_scale": "linear",
+            "order": 54.74,
+            "is_validation": True,
+        },
+    },
     "val_fast_weights_unhashed": {
         "description": (
             "Bits lost when hinge_hashed stores every write in every head in place "
@@ -2289,9 +2380,7 @@ COMPOSITE_METRIC_REGISTRY: list = [
         "type": "multi_expert_line",
         "title": "Exchange: Hops to Settle",
         "y_label": "hops",
-        "description": (
-            "Mean hops before a position's exchange settles, 8 at most."
-        ),
+        "description": ("Mean hops before a position's exchange settles, 8 at most."),
         "key_pattern": r"^fast_weights/exchange_hops$",
         "order": 297.91,
     },
@@ -2300,9 +2389,7 @@ COMPOSITE_METRIC_REGISTRY: list = [
         "type": "multi_expert_line",
         "title": "Exchange: Positions Settled",
         "y_label": "share",
-        "description": (
-            "Share of positions whose last hop moved them less than 1%."
-        ),
+        "description": ("Share of positions whose last hop moved them less than 1%."),
         "key_pattern": r"^fast_weights/exchange_settled$",
         "order": 297.92,
     },
@@ -2331,6 +2418,164 @@ COMPOSITE_METRIC_REGISTRY: list = [
         "key_pattern": r"^fast_weights/exchange_hears_(correction|state)$",
         "legend": True,
         "order": 297.94,
+    },
+    # Effort (praxis/fast_weights/effort.py): positions buy the solve's loops.
+    {
+        "key": "fast_weights_effort_skill",
+        "type": "multi_expert_line",
+        "title": "Effort: Do the Receipts Forecast",
+        "y_label": "share of variance explained",
+        "description": (
+            "How well stored vectors forecast what more loops will buy a new position, and the "
+            "same from its state alone. 0 = no better than the running mean. The cache has to "
+            "beat the state."
+        ),
+        "key_pattern": r"^fast_weights/effort_skill_(cache|alone)$",
+        "legend": True,
+        "order": 297.95,
+    },
+    {
+        "key": "fast_weights_effort_gain",
+        "type": "multi_expert_line",
+        "title": "Effort: What a Block of Loops Buys",
+        "y_label": "bits per position",
+        "description": (
+            "Running mean of the bits gained by the block that starts after 2, 4, 8 and 16 "
+            "loops. Below 0 = thinking longer made it worse."
+        ),
+        "key_pattern": r"^fast_weights/effort_gain_after_\d+$",
+        "series_noun": "After loop",
+        "legend": True,
+        "order": 297.951,
+    },
+    {
+        "key": "fast_weights_effort_price",
+        "type": "multi_expert_line",
+        "title": "Effort: Price of a Loop",
+        "y_label": "bits per loop",
+        "description": (
+            "The bid a position has to beat at each level. 0 = the bids run out before the "
+            "budget does, and the rest is left unspent."
+        ),
+        "key_pattern": r"^fast_weights/effort_price_(low|medium|high)$",
+        "legend": True,
+        "order": 297.952,
+    },
+    {
+        "key": "fast_weights_effort_spent",
+        "type": "multi_expert_line",
+        "title": "Effort: Loops Spent",
+        "y_label": "loops per position",
+        "description": (
+            "Mean loops used in training at each level. The budgets are an eighth, a quarter "
+            "and half of the depth."
+        ),
+        "key_pattern": r"^fast_weights/effort_spent_(low|medium|high)$",
+        "legend": True,
+        "order": 297.953,
+    },
+    {
+        "key": "fast_weights_effort_bought",
+        "type": "multi_expert_line",
+        "title": "Effort: Bits Bought on a Medium Budget",
+        "y_label": "bits per position",
+        "description": (
+            "On full solves: what the bids would have bought, the same loops handed out "
+            "blindly, and spent with the answers in hand. Bids should leave blindly behind."
+        ),
+        "key_pattern": r"^fast_weights/effort_bought_(bids|blindly|hindsight)$",
+        "legend": True,
+        "order": 297.954,
+    },
+    {
+        "key": "fast_weights_effort_consulted",
+        "type": "multi_expert_line",
+        "title": "Effort: Vectors Behind a Bid",
+        "y_label": "effective count",
+        "description": (
+            "How many stored vectors a bid leans on. Near the number stored = it is an average."
+        ),
+        "key_pattern": r"^fast_weights/effort_(reach_)?consulted$",
+        "order": 297.955,
+    },
+    {
+        "key": "fast_weights_effort_thought",
+        "type": "multi_expert_line",
+        "title": "Effort: Size of the Chain of Thought",
+        "y_label": "||O t|| / ||h||",
+        "description": (
+            "How far a position's own chain of support vectors moves the block input. 0 at "
+            "init, where its map is zero."
+        ),
+        "key_pattern": r"^fast_weights/effort_thought_size$",
+        "order": 297.956,
+    },
+    # Reach (praxis/attention/reach.py): the same market sells longer reads.
+    {
+        "key": "fast_weights_effort_reach_skill",
+        "type": "multi_expert_line",
+        "title": "Reach: Do the Receipts Forecast",
+        "y_label": "share of variance explained",
+        "description": (
+            "How well stored vectors forecast what a longer read will buy a new position, and the "
+            "same from its state alone. 0 = no better than the running mean."
+        ),
+        "key_pattern": r"^fast_weights/effort_reach_skill_(cache|alone)$",
+        "legend": True,
+        "order": 297.957,
+    },
+    {
+        "key": "fast_weights_effort_reach_gain",
+        "type": "multi_expert_line",
+        "title": "Reach: What a Longer Read Buys",
+        "y_label": "bits per position",
+        "description": (
+            "Bits a rung adds for a position holding nothing. 1 is the compressed memory of "
+            "everything older; 2 to 5 add 1, 2, 4 and 8 older segments word for word."
+        ),
+        "key_pattern": r"^fast_weights/effort_reach_gain_rung_\d+$",
+        "series_noun": "Rung",
+        "legend": True,
+        "order": 297.958,
+    },
+    {
+        "key": "fast_weights_effort_reach_rungs",
+        "type": "multi_expert_line",
+        "title": "Reach: Rungs Climbed",
+        "y_label": "rungs per position",
+        "description": (
+            "How far up the ladder of reads a position goes at each level, of 5. 0 = it stays in "
+            "its window."
+        ),
+        "key_pattern": r"^fast_weights/effort_reach_rungs_(low|medium|high)$",
+        "legend": True,
+        "order": 297.959,
+    },
+    {
+        "key": "fast_weights_effort_reach_paid",
+        "type": "multi_expert_line",
+        "title": "Reach: Spent on Reading",
+        "y_label": "loops per position",
+        "description": (
+            "What positions pay for longer reads at each level, in the same loops they pay for "
+            "depth."
+        ),
+        "key_pattern": r"^fast_weights/effort_reach_paid_(low|medium|high)$",
+        "legend": True,
+        "order": 297.9591,
+    },
+    {
+        "key": "fast_weights_effort_reach_bought",
+        "type": "multi_expert_line",
+        "title": "Reach: Bits Bought at the Medium Price",
+        "y_label": "bits per position",
+        "description": (
+            "On full solves: what the bids would have bought, the same reads handed out blindly, "
+            "and with the answers in hand. Bids should leave blindly behind."
+        ),
+        "key_pattern": r"^fast_weights/effort_reach_bought_(bids|blindly|hindsight)$",
+        "legend": True,
+        "order": 297.9592,
     },
     # Operators (praxis/operators): exact computation the model picks.
     {

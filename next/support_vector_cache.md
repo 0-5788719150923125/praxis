@@ -1,7 +1,8 @@
 # A cache of support vectors, kept with their text
 
 > Status: **built as `--fast-weights hinge_cached`, and with the exchange of Section 5 as
-> `hinge_exchange`, which omega runs next** (2026-12-18). `hinge_cached` ran for 152
+> `hinge_exchange`** (2026-12-18). Omega runs both next under `hinge_effort`, where the
+> vectors also [price the solve](priced_effort.md). `hinge_cached` ran for 152
 > steps (8fa845a5e): too short to judge, but every set's price had fallen to 0.
 > Opened from the paper's own claim (`praxis/pillars/threads/acceptance.md`, the chat
 > section): the memory a conversation builds is a cache of its support vectors. In the
@@ -16,7 +17,8 @@
 >
 > Siblings: [chirp_windows.md](chirp_windows.md) (the enclave the vectors come from),
 > [hinge_fast_weights.md](hinge_fast_weights.md),
-> [operators.md](operators.md) (runs beside this one).
+> [operators.md](operators.md) (runs beside this one),
+> [priced_effort.md](priced_effort.md) (what else a stored vector can know).
 
 ---
 

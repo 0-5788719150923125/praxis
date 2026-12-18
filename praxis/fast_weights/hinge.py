@@ -78,18 +78,23 @@ Cache (``cache``, a number of sets; 0 = none): the positions that surprised the
 enclave most in a document stay behind as one set when it ends, and every later
 document can read them (praxis/fast_weights/cache.py).
 
+Effort (``effort``): the cache's vectors keep what more loops of the solve once
+bought, and price the loops for every position that resembles them
+(praxis/fast_weights/effort.py).
+
 Writes and the corrections read back stay inside one packed document (``block_ids``) and skip
 padding (``valid``).
 """
 
 import math
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 import torch
 import torch.nn.functional as F
 from torch import Tensor, nn
 
 from praxis.fast_weights.cache import SupportCache
+from praxis.fast_weights.effort import Effort
 from praxis.fast_weights.enclave import Enclave
 from praxis.fast_weights.witness import Witness
 
@@ -112,6 +117,8 @@ class HingeFastWeights(nn.Module):
         witness: constellation points of the witness; 0 builds none.
         cache: sets of support vectors kept across documents; 0 builds none.
         exchange: whether positions converse with the cache before they read it.
+        effort: whether positions buy the solve's loops; needs ``exchange`` and the
+            equilibrium solve.
     """
 
     def __init__(
@@ -124,6 +131,7 @@ class HingeFastWeights(nn.Module):
         witness: int = 0,
         cache: int = 0,
         exchange: bool = False,
+        effort: bool = False,
     ) -> None:
         super().__init__()
         if routing not in _ROUTINGS:
@@ -134,6 +142,13 @@ class HingeFastWeights(nn.Module):
             raise ValueError("bend needs the ranked grade, whose grader it bends")
         if cache and grade != "ranked":
             raise ValueError("cache needs the ranked grade, whose surprise fills it")
+        if effort and not (cache and exchange):
+            raise ValueError("effort needs the cache and its exchange")
+        if effort and getattr(config, "halting_type", None) != "equilibrium":
+            raise ValueError(
+                "effort sells the loops of a solve, so it needs --halting-type "
+                f"equilibrium (got {getattr(config, 'halting_type', None)!r})"
+            )
         dim = config.hidden_size
         heads = config.num_heads
         if dim % heads:
@@ -177,6 +192,10 @@ class HingeFastWeights(nn.Module):
             if cache
             else None
         )
+        # Built by ``furnish``, once there are layers whose work can be sold.
+        self.effort: Optional[Effort] = None
+        self._sells = effort
+        self._max_loops = config.depth // (config.num_layers or config.depth)
         # Probes: ``off`` drops the read; ``unhashed`` routes every write to
         # every head; ``pooled`` gives every head the heads' mean temperature;
         # ``ungraded`` gives every write the running mean verdict; ``unwindowed``
@@ -196,8 +215,16 @@ class HingeFastWeights(nn.Module):
         return (
             f"dim={self.dim}, heads={self.heads}, routing={self.routing}, "
             f"grade={self.grade}, window={self.log_width is not None}, "
-            f"cache={self.cache.sets if self.cache is not None else 0}"
+            f"cache={self.cache.sets if self.cache is not None else 0}, "
+            f"effort={self._sells}"
         )
+
+    def furnish(self, layers: Iterable[nn.Module]) -> None:
+        """The layers one loop of the solve runs. Under ``effort`` their ladders go up
+        for sale beside the loops."""
+        if self._sells:
+            signals = 2 + self.heads
+            self.effort = Effort(self.cache, self._max_loops, layers, signals)
 
     def begin(
         self,
@@ -215,6 +242,8 @@ class HingeFastWeights(nn.Module):
         self._loops = []
         if self.cache is not None:
             self.cache.begin()
+        if self.effort is not None:
+            self.effort.begin(inputs, self._valid, self._block_ids)
 
     def hold_text(
         self, input_ids: Tensor, ends: Tensor, block_ids: Optional[Tensor]
@@ -309,7 +338,9 @@ class HingeFastWeights(nn.Module):
             )
             decision = weight  # [B, T-1, H], before routing: the witness's testimony
         if self.routing == "hashed" and not self.unhashed:
-            head = (answer[:, 1:].detach() @ self.planes.to(answer.dtype).t()).argmax(-1)
+            head = (answer[:, 1:].detach() @ self.planes.to(answer.dtype).t()).argmax(
+                -1
+            )
             weight = weight * F.one_hot(head, heads).to(weight.dtype)
         weight = weight.permute(0, 2, 1)  # [B, H, T-1]
 
@@ -332,7 +363,9 @@ class HingeFastWeights(nn.Module):
         if self.enclave is not None:
             votes = reach * graded.view(batch, 1, 1, length - 1)
             if self.ungraded:
-                weight = graded.unsqueeze(1) * self.enclave.mean_verdict.to(weight.dtype)
+                weight = graded.unsqueeze(1) * self.enclave.mean_verdict.to(
+                    weight.dtype
+                )
                 weight = weight.expand(batch, heads, length - 1)
         mass = weight.unsqueeze(2) * reach  # [B, H, t, s]
         if self.log_width is not None:
@@ -349,17 +382,19 @@ class HingeFastWeights(nn.Module):
             )
         affinity = torch.einsum("bthd,bshd->bhts", queries, keys)
         mix = affinity * mass / (1.0 + mass.sum(-1, keepdim=True))
-        read = torch.einsum("bhts,bshd->bthd", mix, error).reshape(
-            batch, length, dim
-        )
+        read = torch.einsum("bhts,bshd->bthd", mix, error).reshape(batch, length, dim)
         shift = self.output(read).to(hidden_states.dtype)
 
         if self.enclave is not None:
             shift = shift + self.enclave(
                 grades, agreement, graded, valid, hidden_states, record
             )
+            if self.effort is not None:
+                self.effort.hear(self.enclave.signals)
         if self.cache is not None:
             shift = shift + self.cache(hidden_states, record)
+            if self.effort is not None:
+                shift = shift + self.effort(hidden_states, record)
             if record and self.enclave.updates > 0:
                 surprise = self.enclave.surprise(grades, graded)
                 self.cache.observe(
@@ -453,9 +488,7 @@ class HingeFastWeights(nn.Module):
         by_quarter = []
         for q in range(_QUARTERS):
             mask = graded_f * (quarter == q).float().unsqueeze(0)
-            by_quarter.append(
-                (weight.mean(1) * mask).sum() / mask.sum().clamp_min(1.0)
-            )
+            by_quarter.append((weight.mean(1) * mask).sum() / mask.sum().clamp_min(1.0))
         self._loops.append(
             torch.cat(
                 [
@@ -466,7 +499,9 @@ class HingeFastWeights(nn.Module):
                             shift.float().norm()
                             / hidden_states.detach().float().norm().clamp_min(1e-12),
                             ((weight > 0).float().mean(1) * graded_f).sum() / count,
-                            per_head.max() * self.heads / per_head.sum().clamp_min(1e-12),
+                            per_head.max()
+                            * self.heads
+                            / per_head.sum().clamp_min(1e-12),
                         ]
                     ),
                     mean_head,
@@ -522,7 +557,9 @@ class HingeFastWeights(nn.Module):
     def get_metrics(self) -> Dict[str, float]:
         if not self._readings:
             return {}
-        metrics = {f"fast_weights/{key}": value for key, value in self._readings.items()}
+        metrics = {
+            f"fast_weights/{key}": value for key, value in self._readings.items()
+        }
         if self.enclave is None:
             tau = self.log_scale.detach().float().exp().tolist()
             if self.grade == "tempered":
@@ -533,7 +570,7 @@ class HingeFastWeights(nn.Module):
         if self.log_width is not None:
             for h, value in enumerate(self.log_width.detach().float().exp().tolist()):
                 metrics[f"fast_weights/window_h{h}"] = value
-        for part in (self.witness, self.enclave, self.cache):
+        for part in (self.witness, self.enclave, self.cache, self.effort):
             if part is not None:
                 for key, value in part.get_metrics().items():
                     metrics[f"fast_weights/{key}"] = value

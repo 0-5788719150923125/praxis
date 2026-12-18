@@ -21,11 +21,14 @@
 #     outlive their document (next/support_vector_cache.md) and that every
 #     position converses with before reading. It is filled by an enclave the
 #     training loss cannot reach (next/chirp_windows.md). Exact operators on the
-#     numbers in the text run beside it (next/operators.md). fast_weights none
-#     -> hinge_exchange, operators none -> arithmetic, and odtrta factored,
-#     which puts arithmetic in the data. Seed, optimizer and batch are beta's;
-#     device is cuda here and cpu there. Every read starts at zero, so step 0 is
-#     beta.
+#     numbers in the text run beside it (next/operators.md). The stored vectors
+#     also price the work: every position buys its own loops, and how far back
+#     it reads (next/priced_effort.md). fast_weights none -> hinge_effort,
+#     attention_type self_attention -> infini_reach, operators none ->
+#     arithmetic, and odtrta factored, which puts arithmetic in the data. Seed,
+#     optimizer and batch are beta's; device is cuda here and cpu there. At step
+#     0, full effort is beta: every added read starts at zero, and reading
+#     everything is beta's attention.
 #
 #     THE CACHE (praxis/fast_weights/cache.py): after each trained forward, the
 #     positions that surprised the enclave most in one document are stored as a
@@ -44,6 +47,25 @@
 #     alone: every stored vector opens with its state and must hear its
 #     correction, and the reverse, with its own set closed, and the two
 #     conversations are pulled together.
+#
+#     EFFORT (praxis/fast_weights/effort.py): two loops are free. After loops 2,
+#     4, 8 and 16 the next block is for sale. Half of the training steps run in
+#     full, and there each stored vector gets a receipt: the bits every block
+#     bought it. A position bids what its nearest vectors gained, and pays the
+#     price at which the bids spend the budget: an eighth, a quarter or half of
+#     the loops. Positions that stop hold their state, and one last loop is run
+#     by all. Each purchase writes one new support vector, which that position's
+#     later loops read. Served text runs at high; effort=low in the generation
+#     settings turns it down.
+#
+#     REACH (praxis/attention/reach.py): the other depth for sale. For free, a
+#     position attends to its own 32-patch segment and the one before it. At the
+#     same sales it can buy rungs: the compressed memory of everything older,
+#     then 1, 2, 4 and 8 of the older segments word for word, in the order the
+#     memory points to them, each pass asking again with what the last one
+#     found. All of it is one softmax. What is bought is read once and held
+#     until the next purchase. Loops and rungs pay the same price per
+#     multiplication out of the same budget.
 #
 #     OPERATORS (praxis/operators): at every loop of the solve, each position
 #     holds the last four whole numbers it has read. Three times over, the model
@@ -77,6 +99,19 @@
 #     Answered by the Others: 0 = chance. Does It Matter Who Spoke First, and
 #     Hops to Settle: both should fall. The Enclave's World, on the Dynamics
 #     tab, draws the cache as a planet seen from inside.
+#
+#     THEN EFFORT: Do the Receipts Forecast, the cache against the state alone.
+#     If the state does as well, the support vectors are not what knows. What a
+#     Block of Loops Buys: 0 past the second block = nothing to sell. Cost of
+#     Low, and Cost of Misplaced Loops: positive = it matters who thinks. The
+#     equilibrium cards now cover the full solves only.
+#
+#     THEN REACH: Cost of Reading Nothing Older is what the window gives up and
+#     the purchases have to win back. Cost of the Compressed Memory Alone: 0 =
+#     the fuzzy cache is enough and the exact one is waste. What a Longer Read
+#     Buys, Does the Fuzzy Cache Find the Page (against chance), and Spent on
+#     Reading beside Loops Spent: which axis the model buys, and when. Reading
+#     is cheap next to a loop, so the price of a loop should rarely stop it.
 #
 #     THE OPERATORS: the model does not have to learn to use them for this run
 #     to be worth reading. Exam Answers Right, on against off; Exam Cost of Not
@@ -127,6 +162,29 @@ device: cuda
 # --- architecture -------------------------------------------------------------
 
 
+# The base attention implementation to use.
+#
+# Self-attention variants, from vanilla causal MHA to compressive-memory and
+# per-depth-biased variants, plus the Q/K-free kaleidoscope and SSOG fields.
+# Entries may be ``functools.partial`` profiles of one class; a profile is the
+# variant, not a flag.
+#
+# Options: 42 of them, described in docs/attention.md
+# Default: modular
+#
+# infini_reach: Infini-attention with its long reads for sale. Every position
+#     reads its own 32-position segment and the one before it. Beyond that it
+#     can buy the compressed memory of everything older, then 1, 2, 4 and 8 of
+#     the older segments word for word, in the order the memory points to them,
+#     each pass asking again with what the last one found. All of it is one
+#     ghostmax, so a position that buys everything gets full attention. Under
+#     ``--fast-weights hinge_effort`` the stored support vectors price the
+#     reads; under anything else every position reads everything.
+#     ``window_size`` sets the segment.
+
+attention_type: infini_reach
+
+
 # State written during the forward pass and read later in it, at every loop of
 # the solve; the profile names what writes and how.
 #
@@ -134,17 +192,19 @@ device: cuda
 # Needs the sequential decoder, which hands the module its input.
 #
 # Options: none, hinge, hinge_tempered, hinge_witnessed, hinge_enclave,
-#     hinge_cached, hinge_exchange, hinge_hashed
+#     hinge_cached, hinge_exchange, hinge_effort, hinge_hashed
 # Default: none
 #
-# hinge_exchange: hinge_cached, and each position converses with the cache
-#     before it reads. Both sides apply one shared function from a vector to a
-#     vector, at the same moments, for up to 8 hops or until it no longer
-#     matters which side spoke first. Every stored vector also rehearses the
-#     exchange with its own set closed, opening with its state and with its
-#     correction, so the other sets have to answer for it.
+# hinge_effort: hinge_exchange, and every position buys its own loops of the
+#     solve, plus any extra work its layers put up for sale (the longer reads of
+#     ``--attention-type infini_reach``). The cached vectors keep what that work
+#     once bought them, in bits; a position bids what its nearest vectors
+#     gained, and the price is the one at which the bids spend a set budget:
+#     low, medium, high or max, an eighth, a quarter, half or all of the loops.
+#     Each purchase writes one new support vector that the position's later
+#     loops read. Needs the equilibrium halting profile.
 
-fast_weights: hinge_exchange
+fast_weights: hinge_effort
 
 
 # Exact computation on the numbers in the text, at every loop of the solve: the
@@ -311,18 +371,6 @@ odtrta: factored
 #     peer_glu_single_head, eml_tree, spline, capsule_harmonic
 
 # ffn_type: glu
-
-
-# The base attention implementation to use.
-#
-# Self-attention variants, from vanilla causal MHA to compressive-memory and
-# per-depth-biased variants, plus the Q/K-free kaleidoscope and SSOG fields.
-# Entries may be ``functools.partial`` profiles of one class; a profile is the
-# variant, not a flag.
-#
-# Options: 41 of them, described in docs/attention.md
-
-# attention_type: modular
 
 
 # Titans-style long-term memory profile.
