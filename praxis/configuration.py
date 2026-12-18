@@ -92,6 +92,9 @@ class PraxisConfig(PretrainedConfig):
         # Exact computation on the numbers in the text, chosen by the model
         # (praxis/operators). "none" = none.
         operators: str = "none",
+        # A memory of the order things came in, as a route around two loops
+        # (praxis/winding). "none" = none.
+        winding: str = "none",
         # Image conditioning (praxis/vision). "none" = text only. The sizes are
         # flags of their own: the image side, the patch side, the encoder depth.
         vision_type: str = "none",

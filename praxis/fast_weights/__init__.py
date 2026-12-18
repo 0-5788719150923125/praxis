@@ -138,6 +138,29 @@ registry.declare(
                 "Needs the equilibrium halting profile."
             ),
         ),
+        "hinge_ghosted": Entry(
+            partial(
+                HingeFastWeights,
+                routing="all",
+                grade="ranked",
+                window=True,
+                bend=True,
+                witness=16,
+                cache=64,
+                exchange=True,
+                effort=True,
+                ghosts=True,
+            ),
+            (
+                "hinge_effort, and what the cache answers leaves it in five versions: as "
+                "it is, as the model edits it, and as three ghosts, the same numbers "
+                "moved and sign-flipped by the quaternion units. A Siamese judge scores "
+                "each against the state, and a hinge passes on the best. The judge is "
+                "taught on the stored vectors alone, where the true correction is known, "
+                "so an answer gets through only as far as it can be told from itself in "
+                "the wrong seats."
+            ),
+        ),
         "hinge_hashed": Entry(
             partial(HingeFastWeights, routing="hashed"),
             (

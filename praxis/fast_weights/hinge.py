@@ -117,6 +117,8 @@ class HingeFastWeights(nn.Module):
         witness: constellation points of the witness; 0 builds none.
         cache: sets of support vectors kept across documents; 0 builds none.
         exchange: whether positions converse with the cache before they read it.
+        ghosts: whether what the exchange answers has to beat its own ghosts
+            (praxis/fast_weights/ghosts.py); needs ``exchange``.
         effort: whether positions buy the solve's loops; needs ``exchange`` and the
             equilibrium solve.
     """
@@ -132,6 +134,7 @@ class HingeFastWeights(nn.Module):
         cache: int = 0,
         exchange: bool = False,
         effort: bool = False,
+        ghosts: bool = False,
     ) -> None:
         super().__init__()
         if routing not in _ROUTINGS:
@@ -142,6 +145,8 @@ class HingeFastWeights(nn.Module):
             raise ValueError("bend needs the ranked grade, whose grader it bends")
         if cache and grade != "ranked":
             raise ValueError("cache needs the ranked grade, whose surprise fills it")
+        if ghosts and not (cache and exchange):
+            raise ValueError("ghosts need the cache and its exchange")
         if effort and not (cache and exchange):
             raise ValueError("effort needs the cache and its exchange")
         if effort and getattr(config, "halting_type", None) != "equilibrium":
@@ -188,9 +193,7 @@ class HingeFastWeights(nn.Module):
         vocab = getattr(config, "byte_vocab_size", None) or config.vocab_size
         offset = getattr(config, "byte_offset", None) if vocab < 512 else None
         self.cache = (
-            SupportCache(dim, vocab, cache, exchange=exchange, byte_offset=offset)
-            if cache
-            else None
+            SupportCache(dim, vocab, cache, exchange, offset, ghosts) if cache else None
         )
         # Built by ``furnish``, once there are layers whose work can be sold.
         self.effort: Optional[Effort] = None
@@ -219,12 +222,14 @@ class HingeFastWeights(nn.Module):
             f"effort={self._sells}"
         )
 
-    def furnish(self, layers: Iterable[nn.Module]) -> None:
-        """The layers one loop of the solve runs. Under ``effort`` their ladders go up
-        for sale beside the loops."""
+    def furnish(
+        self, layers: Iterable[nn.Module], beside: Iterable[nn.Module] = ()
+    ) -> None:
+        """The layers one loop of the solve runs, and what the decoder runs beside them.
+        Under ``effort`` their ladders go up for sale with the loops."""
         if self._sells:
             signals = 2 + self.heads
-            self.effort = Effort(self.cache, self._max_loops, layers, signals)
+            self.effort = Effort(self.cache, self._max_loops, layers, signals, beside)
 
     def begin(
         self,

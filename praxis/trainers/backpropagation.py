@@ -20,6 +20,7 @@ from praxis.metrics.history_probe import history_swap_cost
 from praxis.metrics.operators_probe import operators_costs
 from praxis.metrics.source_probe import source_swap_cost
 from praxis.metrics.trunk_probe import trunk_swap_cost
+from praxis.metrics.winding_probe import winding_costs
 from praxis.trainers.compile import try_compile
 
 
@@ -701,6 +702,11 @@ class BackpropagationTrainer(torch.nn.Module):
             # See praxis/metrics/effort_probe.py.
             stats.update(
                 effort_costs(self.model, input_ids, aligned=self.outputs_are_aligned)
+            )
+            # And under --winding, does the route matter, and its order?
+            # See praxis/metrics/winding_probe.py.
+            stats.update(
+                winding_costs(self.model, input_ids, aligned=self.outputs_are_aligned)
             )
             # And under --operators, does the computation matter?
             # See praxis/metrics/operators_probe.py.

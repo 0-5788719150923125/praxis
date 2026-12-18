@@ -60,6 +60,9 @@ in both directions. The distance between the two conversations is part of the sa
 loss, so the function learns to settle soon and to settle alike whoever opens. This
 loss, like the spelling, stops at the cache's own maps.
 
+**Ghosts** (``ghosts``). What the exchange answers is passed on only as far as it can be
+told from itself in the wrong seats (praxis/fast_weights/ghosts.py).
+
 The cache is filled in training and only read outside it. Under data parallel
 training every rank uses rank 0's sets: the wrapper broadcasts buffers at each forward.
 """
@@ -72,6 +75,7 @@ import torch
 import torch.nn.functional as F
 from torch import Tensor, nn
 
+from praxis.fast_weights.ghosts import GhostJudge
 from praxis.fast_weights.witness import DECAY
 
 # Most members a set can hold, and the fewest that make one.
@@ -115,6 +119,7 @@ class SupportCache(nn.Module):
         sets: how many sets the cache holds.
         exchange: whether a position converses with the cache before it reads.
         byte_offset: the id of byte 0, for naming kinds of text; None = not bytes.
+        ghosts: whether the exchange's answer has to beat its own ghosts.
     """
 
     metric_descriptions = {
@@ -139,8 +144,11 @@ class SupportCache(nn.Module):
         sets: int,
         exchange: bool = False,
         byte_offset: Optional[int] = None,
+        ghosts: bool = False,
     ) -> None:
         super().__init__()
+        if ghosts and not exchange:
+            raise ValueError("ghosts are made of what the exchange answers")
         self.dim, self.vocab, self.sets = dim, vocab, sets
         self.exchange, self.byte_offset = exchange, byte_offset
         # A member's values: state, correction, verdict, surprise.
@@ -166,6 +174,9 @@ class SupportCache(nn.Module):
                 nn.Linear(dim, dim), nn.GELU(), nn.Linear(dim, dim, bias=False)
             )
             self.look = nn.Linear(dim, dim, bias=False)
+        self.judge = GhostJudge(dim) if ghosts else None
+        # The last admission a lesson has used, in this process.
+        self._taught_up_to: Optional[int] = None
         # Probes: ``off`` drops the read; ``shuffled`` returns another set's members
         # for the one a position chose; ``silent`` reads without the exchange.
         self.off = False
@@ -197,7 +208,8 @@ class SupportCache(nn.Module):
     def extra_repr(self) -> str:
         return (
             f"dim={self.dim}, sets={self.sets}, length={LENGTH}, span={SPAN}, "
-            f"surprise={SURPRISE}, exchange={self.exchange}"
+            f"surprise={SURPRISE}, exchange={self.exchange}, "
+            f"ghosts={self.judge is not None}"
         )
 
     # --- one forward -------------------------------------------------------------
@@ -301,9 +313,12 @@ class SupportCache(nn.Module):
         state = _unit_rms(hidden_states.to(meanings.dtype))
         answer = None
         if self.exchange and not self.silent:
-            state, answer, talk, _ = self.converse(state)
+            opening = state
+            state, answer, talk, _ = self.converse(opening)
             if record:
                 self._talk = talk
+            if self.judge is not None:
+                answer = self.judge(opening, answer, record)
         queries = F.normalize(self.query(state), dim=-1)
         keys = F.normalize(self.key(meanings), dim=-1)
         scale = math.sqrt(self.dim)
@@ -396,10 +411,11 @@ class SupportCache(nn.Module):
         if len(owner) < 2:
             return state.sum() * 0.0
         closed = F.one_hot(owner, self.sets).bool()
-        losses, gains, costs = [], [], []
+        losses, gains, costs, answers = [], [], [], []
         for opening, target in ((state, correction), (correction, state)):
             _, heard, _, apart = self.converse(opening, closed)
             costs.append(apart)
+            answers.append(heard.detach())
             right = F.cosine_similarity(heard.float(), target.float(), dim=-1)
             losses.append((1.0 - right).mean())
             with torch.no_grad():
@@ -409,7 +425,14 @@ class SupportCache(nn.Module):
                 )
                 gains.append((right - wrong).mean())
         self._rehearsed = torch.stack(gains)
-        return 0.5 * (sum(losses) + sum(costs))
+        loss = 0.5 * (sum(losses) + sum(costs))
+        if self.judge is not None:
+            newest = int(self.admitted)
+            seen = newest if self._taught_up_to is None else self._taught_up_to
+            fresh = self.born[owner] > seen
+            loss = loss + self.judge.lesson(state, correction, answers[0], fresh)
+            self._taught_up_to = newest
+        return loss
 
     # --- what stays ---------------------------------------------------------------
 
@@ -582,6 +605,8 @@ class SupportCache(nn.Module):
             ]
         if self._talk is not None:
             readings += list(self._talk.items())
+        if self.judge is not None:
+            readings += list(self.judge.readings().items())
         if self._rehearsed is not None:
             readings += [
                 ("exchange_hears_correction", self._rehearsed[0]),

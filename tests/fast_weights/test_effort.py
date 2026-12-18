@@ -177,13 +177,13 @@ def test_positions_that_stop_hold_their_state_and_all_run_the_closing_loop(train
     bids = []
     take = effort._take_bids
 
-    def set_price(current, previous, point):
+    def set_price(current, previous, correction, point):
         if point == 0:
             mark = effort._mark(current, current - previous)
             gains, _ = effort.depth.forecast(mark, 0)
             bids.append(best_rate(gains, effort.cost, 0))
             effort.price.fill_(bids[0].median())
-        take(current, previous, point)
+        take(current, previous, correction, point)
 
     effort.hold, effort._take_bids = spy, set_price
     try:

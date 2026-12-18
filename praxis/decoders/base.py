@@ -277,8 +277,19 @@ class BaseDecoder(nn.Module):
                 f"--fast-weights {config.fast_weights} needs the sequential decoder; "
                 f"{type(self).__name__} does not hand it the forward's input."
             )
+        # A route each document walks, read back by every position. The sequential
+        # decoder hands it the forward's input and applies it at every loop.
+        self.winding = registry.lookup(
+            "winding", getattr(config, "winding", None) or "none"
+        )(config)
+        if self.winding is not None and not self.clears_solve_state:
+            raise ValueError(
+                f"--winding {config.winding} needs the sequential decoder; "
+                f"{type(self).__name__} does not hand it the forward's input."
+            )
         if self.fast_weights is not None:
-            self.fast_weights.furnish(self.locals)
+            beside = [] if self.winding is None else [self.winding]
+            self.fast_weights.furnish(self.locals, beside)
         # Exact operators on the numbers in the text. The model hands them each
         # forward's tokens (PraxisModel.forward); the sequential decoder applies them.
         self.operators = registry.lookup(
@@ -427,6 +438,10 @@ class BaseDecoder(nn.Module):
         fast_weights = getattr(self, "fast_weights", None)
         if fast_weights is not None:
             extras.update(fast_weights.get_metrics())
+
+        winding = getattr(self, "winding", None)
+        if winding is not None:
+            extras.update(winding.get_metrics())
 
         operators = getattr(self, "operators", None)
         if operators is not None:

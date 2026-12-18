@@ -226,6 +226,12 @@ class PraxisModel(PreTrainedModel):
         if layout is not None:
             SelfAttention.set_layout(self.decoder, layout)
 
+        if layout is not None and getattr(self.decoder, "winding", None) is not None:
+            raise ValueError(
+                f"--winding {self.config.winding} walks the trunk's positions in order, "
+                f"and --encoder-type {self.config.encoder_type} publishes its own."
+            )
+
         # Exact operators read the numbers in the text itself, up to the last
         # token each trunk position has seen.
         # and a cache of support vectors keeps the text that made each one.
@@ -546,6 +552,11 @@ class PraxisForCausalLM(PraxisModel, CausalObjectiveMixin, GenerationMixin):
             return (
                 f"--operators {config.operators} reads numbers from the whole "
                 "prefix, which a one-token step does not hold"
+            )
+        if getattr(config, "winding", "none") != "none":
+            return (
+                f"--winding {config.winding} reads the route of the whole prefix, "
+                "which a one-token step does not hold"
             )
         if getattr(config, "memory_type", "none") != "none":
             return "the long-term memory's state is not carried between steps"

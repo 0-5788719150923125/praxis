@@ -133,6 +133,15 @@ class ArchitectureGroup:
         )
 
         group.add_argument(
+            "--winding",
+            type=str,
+            registry="winding",
+            default="none",
+            help="A memory of the order things came in: a route every document walks, "
+            "read back coarse to fine at every loop of the solve",
+        )
+
+        group.add_argument(
             "--vision-type",
             type=str,
             registry="vision",

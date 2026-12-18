@@ -9,8 +9,8 @@ Everything costs the same currency, loops, by the multiplications it takes.
 
 **Receipts.** Half of the trained solves run in full and buy everything. The model is
 then graded on one document at each sale and at the end, so it is known what every
-block of loops bought at every position, in bits. At one sale of the solve, taking
-turns, it also tries the next loop with 0, 1, 2, .. rungs of each ladder, which says
+block of loops bought at every position, in bits. It also tries the next loop with 0, 1,
+2, .. rungs of one ladder at one sale, taking turns over ladders and sales, which says
 what every rung buys. The support vectors that document leaves in the cache
 (praxis/fast_weights/cache.py) keep these numbers as receipts, one :class:`Ledger` per
 kind of work, with a mark: the state they were in, how far the last loop had moved it,
@@ -295,6 +295,8 @@ class Effort(nn.Module):
         cache: the support vectors that keep the receipts. Not owned here.
         max_loops: the solve's loop budget.
         layers: the layers one loop runs; their ladders are for sale.
+        beside: modules outside the layers whose ladders are for sale too. All their
+            work is in their own price list.
         signals: how many numbers the enclave says of each position.
     """
 
@@ -304,6 +306,7 @@ class Effort(nn.Module):
         max_loops: int,
         layers: Iterable[nn.Module] = (),
         signals: int = 0,
+        beside: Iterable[nn.Module] = (),
     ) -> None:
         super().__init__()
         self._cache = [cache]  # in a list, so it is not registered twice
@@ -320,7 +323,8 @@ class Effort(nn.Module):
         self.register_buffer("cost", cost, persistent=False)
         layers = list(layers)
         found = [ladder for layer in layers for ladder in ladders(layer)]
-        self._ladders = by_name(found)  # the layers own them
+        others = [ladder for module in beside for ladder in ladders(module)]
+        self._ladders = by_name([*found, *others])  # the decoder owns them
         # Multiplications one loop takes per position: every matrix it goes through.
         # The unit the ladders' costs are turned into loops with.
         weights = {id(p): p for layer in layers for p in layer.parameters()}.values()
@@ -389,7 +393,7 @@ class Effort(nn.Module):
         self._states: List[Tensor] = []
         # Per sale: ``(bids, cost)`` of every purchase, loops first, then rungs.
         self._offers: List[Tuple[Tensor, Tensor]] = []
-        # Per ladder: the sale it was tried at, whether something was on the shelf,
+        # For the ladder on trial: the sale it was tried at, whether something was held,
         # the mark there, and the states each number of rungs led to.
         self._tried: Dict[str, Tuple[int, bool, Tensor, List[Tensor]]] = {}
         self._costs: Dict[str, Tensor] = {}
@@ -441,10 +445,12 @@ class Effort(nn.Module):
         self.cache.admits = self.full
         self._measure = None
         if self.full and trained and self._ladders:
-            self._measure = self._turn % self._reached
-            # Tried on empty shelves and on full ones, taking turns: what a purchase
-            # is worth depends on what is held already.
-            self._bare = self._turn // self._reached % 2 == 0
+            # One ladder at one sale per solve, so the cost of trying does not grow with
+            # the number of things for sale. Tried on empty shelves and on full ones:
+            # what a purchase is worth depends on what is held already.
+            turn, self._on_trial = divmod(self._turn, len(self._ladders))
+            turn, self._measure = divmod(turn, self._reached)
+            self._bare = turn % 2 == 0
             self._turn += 1
         self._holds = torch.zeros(*shape, len(self._ladders), device=inputs.device)
         with torch.no_grad():
@@ -490,10 +496,16 @@ class Effort(nn.Module):
         previous, self._previous = self._previous, current
         if loop in self.points and previous is not None and not stop:
             point = self.points.index(loop)
+            # What a stored vector would hold if this position were one.
+            dtype = self.think.weight.dtype
+            _, correction, _, _ = self.cache.converse(current.to(dtype))
+            for _, group in self._ladders:
+                for module in group:
+                    module.advice = correction
             if point == self._measure and ahead is not None:
                 mark = self._mark(current, current - previous)
                 self._try_rungs(hidden_states.detach(), mark, point, ahead)
-            self._take_bids(current, previous, point)
+            self._take_bids(current, previous, correction, point)
         if self.full:
             return stop
         stopped = self._valid & ~self._thinking
@@ -511,23 +523,24 @@ class Effort(nn.Module):
         point: int,
         ahead: Callable[[Tensor], Tensor],
     ) -> None:
-        """Run the next loop once with every number of rungs, all else equal."""
+        """Run the next loop once with every number of rungs of the ladder on trial, all
+        else equal."""
         word = self._word
-        for i, (name, group) in enumerate(self._ladders):
-            if self._bare:
-                mark = mark.clone()
-                mark[..., i - len(self._ladders)] = 0.0
-            kept = [module.set_aside() for module in group]
-            states = []
-            for rungs in range(group[0].rungs + 1):
-                for module, before in zip(group, kept):
-                    module.put_back((None, None) if self._bare else before)
-                    module.order(torch.full_like(self._stopped_at, rungs))
-                states.append(ahead(state).detach().float())
+        name, group = self._ladders[self._on_trial]
+        if self._bare:
+            mark = mark.clone()
+            mark[..., self._on_trial - len(self._ladders)] = 0.0
+        kept = [module.set_aside() for module in group]
+        states = []
+        for rungs in range(group[0].rungs + 1):
             for module, before in zip(group, kept):
-                module.put_back(before)
-            held = not self._bare and group[0].shelf is not None
-            self._tried[name] = (point, held, mark, states)
+                module.put_back((None, None) if self._bare else before)
+                module.order(torch.full_like(self._stopped_at, rungs))
+            states.append(ahead(state).detach().float())
+        for module, before in zip(group, kept):
+            module.put_back(before)
+        held = not self._bare and group[0].shelf is not None
+        self._tried[name] = (point, held, mark, states)
         self._word = word
 
     def _mark(self, current: Tensor, move: Tensor) -> Tensor:
@@ -547,7 +560,9 @@ class Effort(nn.Module):
         what is held are worth different things. Nothing is held at the first sale."""
         return len(self.points) + point - 1 if held else point
 
-    def _take_bids(self, current: Tensor, previous: Tensor, point: int) -> None:
+    def _take_bids(
+        self, current: Tensor, previous: Tensor, correction: Tensor, point: int
+    ) -> None:
         move = current - previous
         mark = self._mark(current, move)
         gains, _ = self.depth.forecast(mark, point)
@@ -589,8 +604,6 @@ class Effort(nn.Module):
             self._held = torch.where(leaves.unsqueeze(-1), current, held)
             self._stopped_at = self._stopped_at.masked_fill(leaves, self._loops)
             self._thinking = buys
-        # The thought: what a stored vector would hold if this position were one.
-        _, correction, _, _ = self.cache.converse(current.to(self.think.weight.dtype))
         unit = self.depth.spread(point).mean().clamp_min(1e-6) / self.cost.mean()
         bids = torch.stack([bid, *(bids[..., 0] for bids in climbs.values())], -1)
         vector = torch.cat(

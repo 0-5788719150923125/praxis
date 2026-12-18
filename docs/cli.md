@@ -64,7 +64,7 @@ Every run is capped at 80% of physical RAM (plus a quarter of that in swap) - a 
 | `--encoder-type` | str | `None` | Encoder integration to use (choices: byte_latent, byte_latent_conv, byte_latent_conv_small, byte_latent_conv_coarse_to_fine, byte_latent_conv_coarse_to_fine_parallel, byte_latent_transformer, byte_latent_transformer_windowed, abstractinator_rvq, abstractinator_v0, abstractinator_v1, abstractinator_v1_calm, abstractinator_v2, abstractinator_v3, abstractinator_v2_additive, calm, calm_small, calm_byte, calm_byte_small, calm_byte_small_harmonic, calm_byte_ref, calm_byte_flow, calm_byte_harmonic, calm_byte_fixed, calm_byte_hybrid, calm_byte_harmonic_codec, calm_byte_harmonic_serpent, calm_tm_ref, calm_bpe) |
 | `--encoding-type` | str | `rope` | The positional encoding to use for sequence length extrapolation (choices: nope, alibi, rope, rope_learned_rates, hope, arc) |
 | `--evolve` | bool | `False` | Use a genomic bottleneck |
-| `--fast-weights` | str | `none` | State written during the forward pass and read later in it, at every loop of the solve; the profile names what writes and how (choices: none, hinge, hinge_tempered, hinge_witnessed, hinge_enclave, hinge_cached, hinge_exchange, hinge_effort, hinge_hashed) |
+| `--fast-weights` | str | `none` | State written during the forward pass and read later in it, at every loop of the solve; the profile names what writes and how (choices: none, hinge, hinge_tempered, hinge_witnessed, hinge_enclave, hinge_cached, hinge_exchange, hinge_effort, hinge_ghosted, hinge_hashed) |
 | `--ffn-type` | str | `glu` | The feedforward-network implementation to use within each block (choices: mlp, glu, arc, poly, scatter, kan, peer, peer_glu, peer_glu_single_head, eml_tree, spline, capsule_harmonic) |
 | `--gated` | bool | `False` | Add a gating network to attention outputs |
 | `--halting-type` | str | `None` | Halting strategy for recurrent depth loops (choices: none, kl, kl_log, equilibrium, kl_log_reinject) |
@@ -106,6 +106,7 @@ Every run is capped at 80% of physical RAM (plus a quarter of that in swap) - a 
 | `--vision-type` | str | `none` | Condition the model on images with a vision encoder trained alongside it; the profile names the encoder, how the sequence reads it, and the encoder's own loss (choices: none, vit, vit_text_only, conv) |
 | `--vocab-size` | int | `16384` | The absolute vocab size to use, though some architectures might scale it differently (choices: 1024, 2048, 4096, 8000, 8192, 16000, 16384, 24000, 32000, 32768, 40000, 50256, 65536, 100256) |
 | `--width-type` | str | `None` | Mixture-of-widths policy: deflate each recurrent step's inner rank to a helically-precessing slice. Presets tune the floor/peak of the arch (none = full width) (choices: none, helical, helical_late, helical_steady, helical_tight, helical_sparse, helical_sparse_tight) |
+| `--winding` | str | `none` | A memory of the order things came in: a route every document walks, read back coarse to fine at every loop of the solve (choices: none, figure_eight) |
 | `--window-size` | int | `None` | Sliding window size for attention (None = full attention). Only used with hex attention. |
 
 ### models

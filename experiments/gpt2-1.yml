@@ -103,7 +103,7 @@ ffn_type: mlp
 # Entries may be ``functools.partial`` profiles of one class; a profile is the
 # variant, not a flag.
 #
-# Options: 41 of them, described in docs/attention.md
+# Options: 42 of them, described in docs/attention.md
 # Default: modular
 #
 # vanilla: Standard multi-head attention implementation using PyTorch's
@@ -627,7 +627,7 @@ embeddings: positional
 # Needs the sequential decoder, which hands the module its input.
 #
 # Options: none, hinge, hinge_tempered, hinge_witnessed, hinge_enclave,
-#     hinge_cached, hinge_exchange, hinge_hashed
+#     hinge_cached, hinge_exchange, hinge_effort, hinge_ghosted, hinge_hashed
 
 # fast_weights: none
 
@@ -642,6 +642,17 @@ embeddings: positional
 # Options: none, arithmetic
 
 # operators: none
+
+
+# A memory of the order things came in: a route every document walks, read back
+# coarse to fine at every loop of the solve.
+#
+# A route every document walks, one dial per patch, read back at several
+# coarsenesses. It remembers order. Needs the sequential decoder.
+#
+# Options: none, figure_eight
+
+# winding: none
 
 
 # Condition the model on images with a vision encoder trained alongside it; the

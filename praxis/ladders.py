@@ -2,7 +2,7 @@
 
 A module that can do more or less for each position, at a cost, describes the extra
 work as a ladder of rungs. Every rung needs the ones below it. An effort market
-(praxis/fast_weights/effort.py) finds the ladders in a decoder's layers, learns from
+(praxis/fast_weights/effort.py) finds the ladders in a decoder, learns from
 its stored support vectors what each rung is worth to whom, and orders.
 
 To put something up for sale, inherit :class:`Ladder` beside ``nn.Module``, name it in
@@ -27,6 +27,9 @@ class Ladder:
     # ``[B, T]`` rungs ordered for the next call. 0 keeps what is on the shelf.
     pending: Optional[Tensor] = None
     shelf: Any = None
+    # ``[B, T, D]``: what the stored support vectors answered each position at the last
+    # sale. A module may let it steer what its purchases look for.
+    advice: Optional[Tensor] = None
     # Probe: the most rungs anyone may have.
     limit: Optional[int] = None
     # Multiplications per position that the free part takes in every loop, beyond the
@@ -40,9 +43,11 @@ class Ladder:
 
     def open_sale(self) -> None:
         self.on_sale, self.pending, self.shelf = True, None, None
+        self.advice = None
 
     def close_sale(self) -> None:
         self.on_sale, self.pending, self.shelf = False, None, None
+        self.advice = None
 
     def order(self, bought: Tensor) -> None:
         self.pending = bought

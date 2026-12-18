@@ -272,15 +272,17 @@ developer_prompt: Reply in one or two short sentences. Be casual and direct. Do 
 # ``GenerationConfig`` field works (``max_new_tokens``, ``temperature``,
 # ``top_p``, ``top_k``, ``min_p``, ``repetition_penalty``,
 # ``no_repeat_ngram_size``, ``do_sample``, ...), plus ``use_cache``,
-# ``timeout``, ``truncate_to`` and ``skip_special_tokens``. An unknown key is an
-# error, because transformers would accept and silently drop it. To shorten
-# replies without a hard cap, reach for
-# ``exponential_decay_length_penalty=[start, factor]`` (it boosts the EOS score
-# after ``start`` generated tokens) - NOT ``length_penalty``, which only ranks
-# finished beams and does nothing at all under sampling. These become the
-# defaults the web app's Settings form is seeded with; edits there override them
-# for that browser. The Terminal tab's rolling contexts are NOT affected - they
-# are a fixed probe with their own arguments.
+# ``timeout``, ``truncate_to``, ``skip_special_tokens`` and, under
+# ``--fast-weights hinge_effort``, ``effort`` (low, medium, high or max: how
+# much of the solve each position may buy). An unknown key is an error, because
+# transformers would accept and silently drop it. To shorten replies without a
+# hard cap, reach for ``exponential_decay_length_penalty=[start, factor]`` (it
+# boosts the EOS score after ``start`` generated tokens) - NOT
+# ``length_penalty``, which only ranks finished beams and does nothing at all
+# under sampling. These become the defaults the web app's Settings form is
+# seeded with; edits there override them for that browser. The Terminal tab's
+# rolling contexts are NOT affected - they are a fixed probe with their own
+# arguments.
 #
 # Default: unset
 #
@@ -569,7 +571,7 @@ seed: 42
 # Entries may be ``functools.partial`` profiles of one class; a profile is the
 # variant, not a flag.
 #
-# Options: 41 of them, described in docs/attention.md
+# Options: 42 of them, described in docs/attention.md
 
 # attention_type: modular
 
@@ -668,7 +670,7 @@ seed: 42
 # Needs the sequential decoder, which hands the module its input.
 #
 # Options: none, hinge, hinge_tempered, hinge_witnessed, hinge_enclave,
-#     hinge_cached, hinge_exchange, hinge_hashed
+#     hinge_cached, hinge_exchange, hinge_effort, hinge_ghosted, hinge_hashed
 
 # fast_weights: none
 
@@ -683,6 +685,17 @@ seed: 42
 # Options: none, arithmetic
 
 # operators: none
+
+
+# A memory of the order things came in: a route every document walks, read back
+# coarse to fine at every loop of the solve.
+#
+# A route every document walks, one dial per patch, read back at several
+# coarsenesses. It remembers order. Needs the sequential decoder.
+#
+# Options: none, figure_eight
+
+# winding: none
 
 
 # Condition the model on images with a vision encoder trained alongside it; the

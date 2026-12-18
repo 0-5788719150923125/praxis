@@ -22,13 +22,16 @@
 #     position converses with before reading. It is filled by an enclave the
 #     training loss cannot reach (next/chirp_windows.md). Exact operators on the
 #     numbers in the text run beside it (next/operators.md). The stored vectors
-#     also price the work: every position buys its own loops, and how far back
-#     it reads (next/priced_effort.md). fast_weights none -> hinge_effort,
-#     attention_type self_attention -> infini_reach, operators none ->
-#     arithmetic, and odtrta factored, which puts arithmetic in the data. Seed,
-#     optimizer and batch are beta's; device is cuda here and cpu there. At step
-#     0, full effort is beta: every added read starts at zero, and reading
-#     everything is beta's attention.
+#     also price the work: every position buys its own loops, how far back it
+#     reads, and how finely it looks at the route its document walked
+#     (next/priced_effort.md, next/folded_eight.md). What the cache answers has
+#     to beat its own ghosts to get through (next/ghosts_at_the_door.md).
+#     fast_weights none -> hinge_ghosted, attention_type self_attention ->
+#     infini_reach, winding none -> figure_eight, operators none -> arithmetic,
+#     and odtrta factored, which puts arithmetic in the data. Seed, optimizer
+#     and batch are beta's; device is cuda here and cpu there. At step 0, full
+#     effort is beta: every added read starts at zero, and reading everything is
+#     beta's attention.
 #
 #     THE CACHE (praxis/fast_weights/cache.py): after each trained forward, the
 #     positions that surprised the enclave most in one document are stored as a
@@ -48,6 +51,15 @@
 #     correction, and the reverse, with its own set closed, and the two
 #     conversations are pulled together.
 #
+#     GHOSTS (praxis/fast_weights/ghosts.py): the exchange's answer leaves the
+#     cache in five versions: as it is, as the model edits it, and as three
+#     ghosts, the same numbers moved and sign-flipped by the quaternion units. A
+#     Siamese judge scores each against the state and a hinge passes on the
+#     best. Versions stand at right angles, so an undecided judge lets little
+#     through. The judge is taught on the stored vectors alone, where the true
+#     correction is known: it has to beat its ghosts (the right seats) and
+#     corrections made elsewhere (the right state).
+#
 #     EFFORT (praxis/fast_weights/effort.py): two loops are free. After loops 2,
 #     4, 8 and 16 the next block is for sale. Half of the training steps run in
 #     full, and there each stored vector gets a receipt: the bits every block
@@ -66,6 +78,18 @@
 #     found. All of it is one softmax. What is bought is read once and held
 #     until the next purchase. Loops and rungs pay the same price per
 #     multiplication out of the same budget.
+#
+#     WINDING (praxis/winding/figure_eight.py): a memory of order. Two loops
+#     share a point, and the second stands up out of the first one's plane. Each
+#     patch sets one signed dial in each of 16 groups: above zero it goes round
+#     the first loop, below zero round the second. Turns about two axes do not
+#     commute, so where a document ends up depends on the order of its trips;
+#     drawn flat, it could only count them. At the same sales a position buys
+#     looks at that route, coarse to fine: the whole of it as one turn, then 8
+#     points 16, 4 and 1 patches apart. Each look goes through a constellation,
+#     8 signed weights picked by a hinge from a bank that starts as noise. The
+#     support vectors price how fine to look and help pick the constellation,
+#     and each look decides what the next one looks for.
 #
 #     OPERATORS (praxis/operators): at every loop of the solve, each position
 #     holds the last four whole numbers it has read. Three times over, the model
@@ -100,6 +124,13 @@
 #     Hops to Settle: both should fall. The Enclave's World, on the Dynamics
 #     tab, draws the cache as a planet seen from inside.
 #
+#     THEN GHOSTS: Does the Answer Belong to the State, its new line above 0.25,
+#     is the test the rest of this run leans on: a stored correction says
+#     something about its own state and not only what all corrections say. Is
+#     the Answer in the Right Seats is the easier half. Cost of a Ghost Answer:
+#     0 = the model uses only how big the answer is. How Close to the Truth: the
+#     judge's pick should lie above the plain answer.
+#
 #     THEN EFFORT: Do the Receipts Forecast, the cache against the state alone.
 #     If the state does as well, the support vectors are not what knows. What a
 #     Block of Loops Buys: 0 past the second block = nothing to sell. Cost of
@@ -112,6 +143,14 @@
 #     Buys, Does the Fuzzy Cache Find the Page (against chance), and Spent on
 #     Reading beside Loops Spent: which axis the model buys, and when. Reading
 #     is cheap next to a loop, so the price of a loop should rarely stop it.
+#
+#     THEN WINDING: Cost of Losing the Route, whether it is used at all. Cost of
+#     Flattening the Fold: positive = it is used for order. The Fold starts at
+#     90 degrees, and a fall toward 0 is the model saying that counting is
+#     enough. Coarseness Chosen, and Patterns Chosen by the Stored Vectors with
+#     Cost of Unadvised Patterns: whether the support vectors do the selecting.
+#     A look costs 2 to 7 hundredths of a loop, so it is mostly the receipts
+#     that decide and seldom the price.
 #
 #     THE OPERATORS: the model does not have to learn to use them for this run
 #     to be worth reading. Exam Answers Right, on against off; Exam Cost of Not
@@ -192,19 +231,18 @@ attention_type: infini_reach
 # Needs the sequential decoder, which hands the module its input.
 #
 # Options: none, hinge, hinge_tempered, hinge_witnessed, hinge_enclave,
-#     hinge_cached, hinge_exchange, hinge_effort, hinge_hashed
+#     hinge_cached, hinge_exchange, hinge_effort, hinge_ghosted, hinge_hashed
 # Default: none
 #
-# hinge_effort: hinge_exchange, and every position buys its own loops of the
-#     solve, plus any extra work its layers put up for sale (the longer reads of
-#     ``--attention-type infini_reach``). The cached vectors keep what that work
-#     once bought them, in bits; a position bids what its nearest vectors
-#     gained, and the price is the one at which the bids spend a set budget:
-#     low, medium, high or max, an eighth, a quarter, half or all of the loops.
-#     Each purchase writes one new support vector that the position's later
-#     loops read. Needs the equilibrium halting profile.
+# hinge_ghosted: hinge_effort, and what the cache answers leaves it in five
+#     versions: as it is, as the model edits it, and as three ghosts, the same
+#     numbers moved and sign-flipped by the quaternion units. A Siamese judge
+#     scores each against the state, and a hinge passes on the best. The judge
+#     is taught on the stored vectors alone, where the true correction is known,
+#     so an answer gets through only as far as it can be told from itself in the
+#     wrong seats.
 
-fast_weights: hinge_effort
+fast_weights: hinge_ghosted
 
 
 # Exact computation on the numbers in the text, at every loop of the solve: the
@@ -223,6 +261,27 @@ fast_weights: hinge_effort
 #     The final digits return through a map that starts at zero.
 
 operators: arithmetic
+
+
+# A memory of the order things came in: a route every document walks, read back
+# coarse to fine at every loop of the solve.
+#
+# A route every document walks, one dial per patch, read back at several
+# coarsenesses. It remembers order. Needs the sequential decoder.
+#
+# Options: none, figure_eight
+# Default: none
+#
+# figure_eight: Two loops that share a point, one standing up out of the other's
+#     plane. Each patch sets one signed number per group: above zero goes round
+#     the first loop, below zero round the second. Turns about two axes do not
+#     commute, so where a document ends up depends on the order of its trips. A
+#     position reads that route coarse to fine: the whole of it, then 8 points
+#     16, 4 and 1 patches apart, through a pattern it picks. Under
+#     ``--fast-weights hinge_effort`` the stored support vectors sell the finer
+#     looks and help pick the pattern.
+
+winding: figure_eight
 
 
 # --- training -----------------------------------------------------------------

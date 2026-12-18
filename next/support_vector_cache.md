@@ -18,7 +18,8 @@
 > Siblings: [chirp_windows.md](chirp_windows.md) (the enclave the vectors come from),
 > [hinge_fast_weights.md](hinge_fast_weights.md),
 > [operators.md](operators.md) (runs beside this one),
-> [priced_effort.md](priced_effort.md) (what else a stored vector can know).
+> [priced_effort.md](priced_effort.md) (what else a stored vector can know),
+> [ghosts_at_the_door.md](ghosts_at_the_door.md) (whether an answer fits who asked).
 
 ---
 

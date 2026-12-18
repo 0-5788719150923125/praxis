@@ -165,7 +165,7 @@ ffn_type: mlp
 # Entries may be ``functools.partial`` profiles of one class; a profile is the
 # variant, not a flag.
 #
-# Options: 41 of them, described in docs/attention.md
+# Options: 42 of them, described in docs/attention.md
 # Default: modular
 #
 # self_attention: Plain self-attention on FlexAttention, with an optional
@@ -818,7 +818,7 @@ embeddings: byte_multihash
 # Needs the sequential decoder, which hands the module its input.
 #
 # Options: none, hinge, hinge_tempered, hinge_witnessed, hinge_enclave,
-#     hinge_cached, hinge_exchange, hinge_hashed
+#     hinge_cached, hinge_exchange, hinge_effort, hinge_ghosted, hinge_hashed
 
 # fast_weights: none
 
@@ -833,6 +833,17 @@ embeddings: byte_multihash
 # Options: none, arithmetic
 
 # operators: none
+
+
+# A memory of the order things came in: a route every document walks, read back
+# coarse to fine at every loop of the solve.
+#
+# A route every document walks, one dial per patch, read back at several
+# coarsenesses. It remembers order. Needs the sequential decoder.
+#
+# Options: none, figure_eight
+
+# winding: none
 
 
 # Side of the square every image is letterboxed to before the vision encoder

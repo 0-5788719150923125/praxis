@@ -318,6 +318,43 @@ TRAINING_METRIC_REGISTRY: Dict[str, Dict[str, Any]] = {
             "is_validation": True,
         },
     },
+    # Ghosts (praxis/fast_weights/ghosts.py).
+    "val_fast_weights_ghosted": {
+        "description": (
+            "Bits lost when the cache's answer is swapped for its ghost, the same numbers in the wrong seats. 0 = only its size was used."
+        ),
+        "chart": {
+            "title": "Ghosts: Cost of a Ghost Answer",
+            "y_label": "bits per token lost",
+            "y_scale": "linear",
+            "order": 54.65,
+            "is_validation": True,
+        },
+    },
+    "val_fast_weights_unjudged": {
+        "description": (
+            "Bits lost when the plain answer always gets through (hinge_ghosted). Positive = the judge passes on something better."
+        ),
+        "chart": {
+            "title": "Ghosts: Cost of Skipping the Judge",
+            "y_label": "bits per token lost",
+            "y_scale": "linear",
+            "order": 54.66,
+            "is_validation": True,
+        },
+    },
+    "val_fast_weights_unedited": {
+        "description": (
+            "Bits lost when the model's edit of the answer is the plain answer (hinge_ghosted). Positive = the edit is used."
+        ),
+        "chart": {
+            "title": "Ghosts: Cost of Removing the Edit",
+            "y_label": "bits per token lost",
+            "y_scale": "linear",
+            "order": 54.67,
+            "is_validation": True,
+        },
+    },
     "val_effort_low": {
         "description": (
             "Bits lost at low effort, an eighth of the loops, against the full solve "
@@ -420,6 +457,55 @@ TRAINING_METRIC_REGISTRY: Dict[str, Dict[str, Any]] = {
             "y_label": "bits per token lost",
             "y_scale": "linear",
             "order": 54,
+            "is_validation": True,
+        },
+    },
+    # Winding (praxis/metrics/winding_probe.py).
+    "val_winding_off": {
+        "description": (
+            "Bits lost when no position may read the route its document walked (--winding). 0 = the model does not use it."
+        ),
+        "chart": {
+            "title": "Winding: Cost of Losing the Route",
+            "y_label": "bits per token lost",
+            "y_scale": "linear",
+            "order": 54.77,
+            "is_validation": True,
+        },
+    },
+    "val_winding_flat": {
+        "description": (
+            "Bits lost when both loops lie in one plane, so the route counts its trips and cannot order them. Positive = order is used."
+        ),
+        "chart": {
+            "title": "Winding: Cost of Flattening the Fold",
+            "y_label": "bits per token lost",
+            "y_scale": "linear",
+            "order": 54.78,
+            "is_validation": True,
+        },
+    },
+    "val_effort_winding_first": {
+        "description": (
+            "Bits lost when a position sees its route as one turn and no finer (hinge_effort). 0 = the finer looks add nothing."
+        ),
+        "chart": {
+            "title": "Winding: Cost of the Coarsest Look Alone",
+            "y_label": "bits per token lost",
+            "y_scale": "linear",
+            "order": 54.785,
+            "is_validation": True,
+        },
+    },
+    "val_winding_unadvised": {
+        "description": (
+            "Bits lost when patterns are picked without the stored support vectors. Positive = they know what to look for."
+        ),
+        "chart": {
+            "title": "Winding: Cost of Unadvised Patterns",
+            "y_label": "bits per token lost",
+            "y_scale": "linear",
+            "order": 54.79,
             "is_validation": True,
         },
     },
@@ -2419,6 +2505,77 @@ COMPOSITE_METRIC_REGISTRY: list = [
         "legend": True,
         "order": 297.94,
     },
+    # Ghosts (praxis/fast_weights/ghosts.py): the cache's answer against itself.
+    {
+        "key": "fast_weights_ghosts_state",
+        "type": "multi_expert_line",
+        "title": "Ghosts: Does the Answer Belong to the State",
+        "y_label": "share of stored vectors",
+        "description": (
+            "How often a true correction beats three made elsewhere. State new = before any lesson on it. Chance is 0.25; above it, a correction says something about its own state."
+        ),
+        "key_pattern": r"^fast_weights/ghosts_state(_new)?$",
+        "legend": True,
+        "order": 297.942,
+    },
+    {
+        "key": "fast_weights_ghosts_seats",
+        "type": "multi_expert_line",
+        "title": "Ghosts: Is the Answer in the Right Seats",
+        "y_label": "share of stored vectors",
+        "description": (
+            "How often a true correction beats its own three ghosts. Seats new = before any lesson on it. Chance is 0.25; what all corrections share is enough to win."
+        ),
+        "key_pattern": r"^fast_weights/ghosts_seats(_new)?$",
+        "legend": True,
+        "order": 297.943,
+    },
+    {
+        "key": "fast_weights_ghosts_truth",
+        "type": "multi_expert_line",
+        "title": "Ghosts: How Close to the Truth",
+        "y_label": "cosine",
+        "description": (
+            "What the other sets answer for a stored vector against the correction made there: plain, edited, the judge's pick, and the ghosts as the floor."
+        ),
+        "key_pattern": r"^fast_weights/ghosts_truth_(plain|edited|picked|ghost)$",
+        "legend": True,
+        "order": 297.944,
+    },
+    {
+        "key": "fast_weights_ghosts_wins",
+        "type": "multi_expert_line",
+        "title": "Ghosts: Who Wins at the Door",
+        "y_label": "share of positions",
+        "description": (
+            "Which version the judge scores highest on real text. Chance is 0.2 plain, 0.2 edited, 0.6 for the three ghosts together."
+        ),
+        "key_pattern": r"^fast_weights/ghosts_win_(plain|edited|ghost)$",
+        "legend": True,
+        "order": 297.945,
+    },
+    {
+        "key": "fast_weights_ghosts_passed",
+        "type": "multi_expert_line",
+        "title": "Ghosts: How Much Gets Through",
+        "y_label": "size, 1 = one version whole",
+        "description": (
+            "Versions stand at right angles, so an undecided judge averages them away. Near 0.5 = it cannot tell."
+        ),
+        "key_pattern": r"^fast_weights/ghosts_passed_size$",
+        "order": 297.946,
+    },
+    {
+        "key": "fast_weights_ghosts_edit",
+        "type": "multi_expert_line",
+        "title": "Ghosts: Size of the Edit",
+        "y_label": "size against the answer",
+        "description": (
+            "How far the model's edit moves the cache's answer. 0 at init, where the edit is no change."
+        ),
+        "key_pattern": r"^fast_weights/ghosts_edit_size$",
+        "order": 297.947,
+    },
     # Effort (praxis/fast_weights/effort.py): positions buy the solve's loops.
     {
         "key": "fast_weights_effort_skill",
@@ -2495,7 +2652,7 @@ COMPOSITE_METRIC_REGISTRY: list = [
         "description": (
             "How many stored vectors a bid leans on. Near the number stored = it is an average."
         ),
-        "key_pattern": r"^fast_weights/effort_(reach_)?consulted$",
+        "key_pattern": r"^fast_weights/effort_(reach_|winding_)?consulted$",
         "order": 297.955,
     },
     {
@@ -2576,6 +2733,135 @@ COMPOSITE_METRIC_REGISTRY: list = [
         "key_pattern": r"^fast_weights/effort_reach_bought_(bids|blindly|hindsight)$",
         "legend": True,
         "order": 297.9592,
+    },
+    # Winding (praxis/winding): a route read coarse to fine.
+    {
+        "key": "winding_effort_skill",
+        "type": "multi_expert_line",
+        "title": "Winding: Do the Receipts Forecast",
+        "y_label": "share of variance explained",
+        "description": (
+            "How well stored vectors forecast what a finer look will buy a new position, and the same from its state alone. 0 = no better than the running mean."
+        ),
+        "key_pattern": r"^fast_weights/effort_winding_skill_(cache|alone)$",
+        "legend": True,
+        "order": 297.96,
+    },
+    {
+        "key": "winding_effort_gain",
+        "type": "multi_expert_line",
+        "title": "Winding: What a Finer Look Buys",
+        "y_label": "bits per position",
+        "description": (
+            "Bits each look adds for a position holding none. 1 is the whole route as one turn; 2 to 4 add 8 points on it, 16, 4 and 1 patches apart."
+        ),
+        "key_pattern": r"^fast_weights/effort_winding_gain_rung_\d+$",
+        "series_noun": "Rung",
+        "legend": True,
+        "order": 297.961,
+    },
+    {
+        "key": "winding_effort_rungs",
+        "type": "multi_expert_line",
+        "title": "Winding: Coarseness Chosen",
+        "y_label": "rungs per position",
+        "description": (
+            "How fine a position looks at each level, of 4. 0 = it never looks at its route."
+        ),
+        "key_pattern": r"^fast_weights/effort_winding_rungs_(low|medium|high)$",
+        "legend": True,
+        "order": 297.962,
+    },
+    {
+        "key": "winding_effort_bought",
+        "type": "multi_expert_line",
+        "title": "Winding: Bits Bought at the Medium Price",
+        "y_label": "bits per position",
+        "description": (
+            "On full solves: what the bids would have bought, the same looks handed out blindly, and with the answers in hand. Bids should leave blindly behind."
+        ),
+        "key_pattern": r"^fast_weights/effort_winding_bought_(bids|blindly|hindsight)$",
+        "legend": True,
+        "order": 297.963,
+    },
+    {
+        "key": "winding_bend",
+        "type": "multi_expert_line",
+        "title": "Winding: The Fold",
+        "y_label": "degrees",
+        "description": (
+            "Angle of the second loop against the first, over the groups. 90 = a corner, where it starts. 0 or 180 = flat, and order is lost."
+        ),
+        "key_pattern": r"^winding/bend_(least|mean|most)$",
+        "legend": True,
+        "order": 297.964,
+    },
+    {
+        "key": "winding_dial",
+        "type": "multi_expert_line",
+        "title": "Winding: Size of a Trip",
+        "y_label": "degrees",
+        "description": (
+            "Mean turn one patch makes, either way round. 0 = the text does not move along its route."
+        ),
+        "key_pattern": r"^winding/dial$",
+        "order": 297.965,
+    },
+    {
+        "key": "winding_second_loop",
+        "type": "multi_expert_line",
+        "title": "Winding: Trips Round the Second Loop",
+        "y_label": "share of trips",
+        "description": (
+            "Near 0 or 1 = only one loop is used, and nothing is left to order."
+        ),
+        "key_pattern": r"^winding/second_loop$",
+        "order": 297.966,
+    },
+    {
+        "key": "winding_patterns",
+        "type": "multi_expert_line",
+        "title": "Winding: Patterns in Use",
+        "y_label": "effective count",
+        "description": (
+            "Patterns behind one look, and over all looks together, of 8. Together near 8 and each near 1 = every position picks its own."
+        ),
+        "key_pattern": r"^winding/patterns_(each|together)$",
+        "legend": True,
+        "order": 297.967,
+    },
+    {
+        "key": "winding_pattern_points",
+        "type": "multi_expert_line",
+        "title": "Winding: Points in a Constellation",
+        "y_label": "effective count",
+        "description": (
+            "How many of its 8 points carry a pattern. It starts as noise; a fall means training is choosing points."
+        ),
+        "key_pattern": r"^winding/pattern_points$",
+        "order": 297.968,
+    },
+    {
+        "key": "winding_pattern_moved",
+        "type": "multi_expert_line",
+        "title": "Winding: Patterns Chosen by the Stored Vectors",
+        "y_label": "share of positions",
+        "description": (
+            "Positions whose best pattern changes when the stored support vectors are heard."
+        ),
+        "key_pattern": r"^winding/pattern_moved$",
+        "order": 297.969,
+    },
+    {
+        "key": "winding_read",
+        "type": "multi_expert_line",
+        "title": "Winding: Size of the Read",
+        "y_label": "||W r|| / ||h||",
+        "description": (
+            "How far the route moves the block input. 0 at init, where its maps are zero."
+        ),
+        "key_pattern": r"^winding/read_size$",
+        "order": 297.9691,
     },
     # Operators (praxis/operators): exact computation the model picks.
     {

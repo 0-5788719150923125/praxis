@@ -18,7 +18,7 @@ The Praxis platform is an ever-evolving, local-first, peer-to-peer, burstable, f
 
 <!-- AUTODOC:FEATURES:BEGIN -->
 
-Praxis is organized as 59 registry namespaces. The feature categories below link to a docs page listing the concrete implementations and their source. See [docs/index.md](docs/index.md) for the full map.
+Praxis is organized as 60 registry namespaces. The feature categories below link to a docs page listing the concrete implementations and their source. See [docs/index.md](docs/index.md) for the full map.
 
 - [Activation combination types](docs/activation-types.md) (6)
 - [Activation functions](docs/activations.md) (35)
@@ -30,7 +30,7 @@ Praxis is organized as 59 registry namespaces. The feature categories below link
 - [Decoder block layouts](docs/blocks.md) (9)
 - [Diffusion objectives](docs/diffusion.md) (2)
 - [Expert mixing](docs/mixing.md) (6)
-- [Fast weights](docs/fast-weights.md) (9)
+- [Fast weights](docs/fast-weights.md) (10)
 - [Feedforward experts](docs/dense.md) (12)
 - [Foreign model adapters](docs/model-adapters.md) (1)
 - [Foreign model tasks](docs/model-tasks.md) (1)
@@ -71,6 +71,7 @@ Praxis is organized as 59 registry namespaces. The feature categories below link
 - [Training-loop governors](docs/governors.md) (1)
 - [Vision](docs/vision.md) (4)
 - [Web-spider profiles](docs/spider.md) (2)
+- [Winding](docs/winding.md) (2)
 
 <!-- AUTODOC:FEATURES:END -->
 

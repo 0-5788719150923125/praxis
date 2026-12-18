@@ -81,9 +81,15 @@ how sure the enclave was.
 
 **The interface is general** (`praxis/ladders.py`): a module names its ladder, says what
 each rung costs at each position, and does the work when it is ordered. The market finds
-it, keeps receipts for it and sells it at the common price. Candidates, none of them
-built: operator chains longer than three steps, more hops of the exchange with the cache,
-more experts per token, wider feedforward layers.
+it, keeps receipts for it and sells it at the common price. Ladders take turns being
+tried, one per full solve, so a step costs the same however many there are, and each kind
+of work gets its receipts less often. A module can also ask what the stored vectors
+answered each position at the sale (`advice`) and let that steer what it looks for.
+
+The second thing sold this way is a memory of order, read coarse to fine
+([folded_eight.md](folded_eight.md)). Candidates, none of them built: operator chains
+longer than three steps, more hops of the exchange with the cache, more experts per token,
+wider feedforward layers.
 
 ## 3. Why a price and not a threshold
 

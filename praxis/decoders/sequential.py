@@ -90,6 +90,8 @@ class SequentialDecoder(BaseDecoder):
             block_input = self.halting.inject(state, depth)
             if self.fast_weights is not None:
                 block_input = self.fast_weights(block_input)
+            if self.winding is not None:
+                block_input = self.winding(block_input)
             if self.operators is not None:
                 block_input = self.operators(block_input)
             with self.width.scope([expert], block_depth, max_depth=self.depth):
@@ -181,6 +183,8 @@ class SequentialDecoder(BaseDecoder):
         # position later, so they hold this input for the whole solve.
         if self.fast_weights is not None:
             self.fast_weights.begin(hidden_states, valid, block_ids)
+        if self.winding is not None:
+            self.winding.begin(hidden_states, valid, block_ids)
         # Under an effort profile each position buys its own loops. The solve's own
         # readings then cover the full solves only.
         effort = getattr(self.fast_weights, "effort", None)
@@ -249,6 +253,8 @@ class SequentialDecoder(BaseDecoder):
             block_input = self.halting.inject(hidden_states, current_depth)
             if self.fast_weights is not None:
                 block_input = self.fast_weights(block_input)
+            if self.winding is not None:
+                block_input = self.winding(block_input)
             if self.operators is not None:
                 block_input = self.operators(block_input)
             with self.width.scope([expert], block_depth, max_depth=self.depth):
@@ -368,6 +374,8 @@ class SequentialDecoder(BaseDecoder):
             if effort is not None:
                 effort.release(hidden_states)
                 self.halting.record_metrics = recorded
+        if self.winding is not None:
+            self.winding.release()
         if self.operators is not None and losses is not None:
             hindsight = self.operators.hindsight(hidden_states.shape[:2].numel())
             if hindsight is not None:

@@ -11,7 +11,9 @@ different selectivities. Under ``hinge_enclave`` it re-runs four more times: wit
 every write weighted the same, with the age windows flattened, with each row
 reading another row's enclave signals, and with the grader's line held straight.
 Under ``hinge_cached`` it re-runs with the cache closed, and with every position
-handed another set than the one it chose.
+handed another set than the one it chose. Under ``hinge_ghosted`` it re-runs with what
+the cache passed on swapped for its ghost, with the judge skipped, and with the edit
+taken out.
 """
 
 from contextlib import contextmanager
@@ -64,6 +66,9 @@ def fast_weights_costs(
     swapped for another, so it matters what the sets say (cached profiles only).
     ``val_fast_weights_exchange``: bits lost when positions read the cache without
     conversing with it first (hinge_exchange only).
+    ``val_fast_weights_ghosted``, ``_unjudged`` and ``_unedited``: bits lost when the
+    answer that got through is moved to the wrong seats, when the plain answer always
+    gets through, and when the model's edit is the plain answer (hinge_ghosted only).
 
     Runs the uncompiled module. Empty when the model has no fast weights or
     emits no per-token logits."""
@@ -97,4 +102,7 @@ def fast_weights_costs(
     cost("cache", caches, "off")
     cost("cache_shuffled", caches, "shuffled")
     cost("exchange", [c for c in caches if c.exchange], "silent")
+    judges = [c.judge for c in caches if c.judge is not None]
+    for flag in ("ghosted", "unjudged", "unedited"):
+        cost(flag, judges, flag)
     return costs
