@@ -11,18 +11,26 @@ the near ones drawn heavier and darker than the far. Past its light a branch has
 K points to spend, the size of a normal draw, and a point covers the same
 distance everywhere. It finishes its bough and grows on outward, and if it lasts
 until an edge of the room it crawls along that: two walls meeting in a corner, a
-counter, a door ajar on its hinge. Which edge it takes is free. The room itself is
-never drawn, so it shows only where a line got that far.
+counter, a door ajar on its hinge. Which edge it takes is free. High on the right
+only a few are shown past their lights, and those are cut short. Of the room itself
+only the door and the counter are drawn, each edge once and lightly in red, behind
+everything nearer; the rest shows only where a line got that far.
 
 The pole is a black core that ends at its foot and its tip, while red and blue run on.
-It splits the picture: left of it strands are few, right of it they are dense, and
-blue and red trade places. Every strand shows its blue line and one in three its red,
-so blue carries the tree, and on the left it is heavier too; a red line that found the
-room is always shown. A garland goes around the whole tree at an even pitch, from
-light to light, heavier the nearer it is and parted from what it passes in front of.
-On the left it hangs like wire over a town, in short whipping spans at the far side
-and long even ones behind; on the right it is lightning. The ink along it is one size
-but two distributions: normal about the wire, and heavy-tailed about the lightning.
+It splits the picture: left of it strands are few, right of it they are dense, and blue
+and red trade places. On the left only the blue ropes are drawn, and a few red lines
+climb the pole to pair with the many blue ones across it. On the right every strand
+shows its blue bough and one in three its red rope, and straight red arms hold the tree
+up, like the wire ones of an artificial tree: they leave the pole in levels, each tipped
+toward the eye so its round is seen as a fan. Blue carries the tree on both sides. A
+garland goes around the whole tree at an even pitch, from light to light, heavier the
+nearer it is and parted from what it passes in front of. On the left it hangs like wire
+over a town, in short whipping spans at the far side and long even ones behind, and a
+few of the widest drag, with up to twice the wire in them; on the right it is lightning.
+The ink along it is one size but two distributions: normal about the wire, and heavy-
+tailed about the lightning.
+
+A few red bulbs hang among the ink on the left, the other color on the blue side.
 
 The whole layout is drawn from one key, the hash of the run being written about, so
 a run has one tree and no two runs share it.
@@ -60,6 +68,12 @@ TURN = math.radians(20)  # how far the room is turned from square to the eye
 DOOR = (3.95, 5.05, 2.95)  # along the right wall from the corner, and its height
 AJAR = math.radians(62)
 COUNTER = (1.1, 3.3, 1.0, 0.62)  # along the left wall, its height and depth
+SKETCH = (  # the edges drawn for their own sake: the doorway, the door, the counter
+    ("hinge foot", "hinge head", "latch head", "latch foot"),
+    ("hinge head", "door head", "door foot", "hinge foot"),
+    ("counter foot", "counter edge", "counter end edge", "counter end foot"),
+    ("counter edge", "counter back", "counter end back", "counter end edge"),
+)
 POINT = 0.045  # distance a red line covers per point, everywhere in the room
 REACH = 46  # one standard deviation of K, the points a line has past its light
 WOBBLE = 0.03  # how far lines along one edge disagree
@@ -71,13 +85,24 @@ CORE = 1.8  # width of the line down the pole, in points
 POLE = (-1.58, 1.86)  # its foot and its tip, short of where red and blue run on to
 INK = 1000  # drops of ink
 PLANET = 1.35  # width of one at the pole's distance, in points
+BULBS = (23, 3.5)  # red ones among the ink on the left, and their width, in points
 BAND = (0.06, 0.055)  # spread of the ink on the left: away from the pole, and up
 THROWN = (0.06, 0.05, 2.0, 5.0)  # on the right: the same, degrees of freedom, limit
 SPANS = (math.radians(19), math.radians(52))  # of the wire: at the far left, behind
 SLACK = (0.3, 0.2)  # how far it hangs per unit of span, at the far left and behind
 WHIP = 0.4  # how uneven the spans and slack are at the far left; none behind
-SAG = 0.26  # the most it ever hangs
+SAG = 0.26  # the most it hangs, but for the spans that drag
+DRAG = (0.2, 1.5, 2.0)  # the share that do, and how many times as long their wire is
+ARMS = 7  # straight arms at each level
+SPREAD = (-55, 80)  # degrees they fan over on the page, from below level to above it
+LIFT = 0.35  # how much an arm beside the pole rises per unit outward
+FAN = 0.55  # how far a level is tipped toward the eye; at 0 it is seen edge-on
+ROOTS = 4  # red lines that climb the pole on its left
+HUG = 0.016  # how far apart they are beside it
 SPARSE = 3  # one strand in this many shows its red line
+PRUNED = (3, 1.0)  # long ropes cut on each side, of those ending above this, in cm
+THINNED = (3, 0.65, 1.0)  # past the lights on the right above this last height, in cm:
+# one line in this many runs on, for this share of its points
 BLUER = 1.5  # how much heavier the blue ropes are on the left
 TRIES = 200  # layouts to try for one key
 
@@ -496,6 +521,32 @@ def wire(a: Spot, b: Spot, draw: random.Random) -> List[List[Spot]]:
     return spans
 
 
+def length(path: List[Spot]) -> float:
+    return sum(math.dist(a, b) for a, b in zip(path, path[1:]))
+
+
+def drag(span: List[Spot], times: float) -> List[Spot]:
+    """A span between the same two places with this many times as much wire in it,
+    hanging as far as that lets it and lying on the floor if it gets there."""
+    start, end = span[0][1], span[-1][1]
+
+    def hung(deep: float) -> List[Spot]:
+        wire = []
+        for i, (x, up, off) in enumerate(span):
+            taut = start + (end - start) * i / (len(span) - 1)
+            wire.append((x, taut + (up - taut) * deep, off))
+        return wire
+
+    low, high = 1.0, 20.0
+    for _ in range(30):
+        deep = (low + high) / 2
+        if length(hung(deep)) < times * length(span):
+            low = deep
+        else:
+            high = deep
+    return [(x, max(up, FLOOR + 0.02), off) for x, up, off in hung(deep)]
+
+
 def strung(chain: List[Spot], draw: random.Random) -> Tuple[List[Spot], List[Spot]]:
     """The line the garland is drawn along, and the places it hangs from on the left.
 
@@ -511,9 +562,20 @@ def strung(chain: List[Spot], draw: random.Random) -> Tuple[List[Spot], List[Spo
             out = (far + wide * t) * math.cos(half)
             stops.append((0.0, a[1] + (b[1] - a[1]) * t, AWAY - out))
         stops.append(b)
+    wires = {
+        a: wire(a, b, draw) for a, b in zip(stops, stops[1:]) if min(a[0], b[0]) < 0
+    }
+    # Some of it is let down further: every other span, from the widest on the page.
+    share, least, most = DRAG
+    spans = [(a, i) for a, some in wires.items() for i in range(len(some))]
+    spans.sort(
+        key=lambda at: -math.dist(*(see(wires[at[0]][at[1]][e]) for e in (0, -1)))
+    )
+    for a, i in spans[: 2 * round(share * len(spans)) : 2]:
+        wires[a][i] = drag(wires[a][i], draw.uniform(least, most))
     for a, b in zip(stops, stops[1:]):
-        if min(a[0], b[0]) < 0:
-            spans = wire(a, b, draw)
+        if a in wires:
+            spans = wires[a]
             hooks += [span[0] for span in spans] + [b]
             path += [spot for span in spans for spot in span[1:]][:-1]
         else:
@@ -643,14 +705,130 @@ def layout(key: str) -> Layout:
     return Layout(grown, lines, chain, path, hooks, ink(path, draw))
 
 
+def bulbs(grown: Layout) -> List[Tuple[Spot, float]]:
+    """The red bulbs left of the pole, as (spot, size). Each takes the place of a drop of
+    ink, so they lie as the ink does: one in each of an even split of it by height, and
+    of a few places there, the one furthest from the bulbs above."""
+    draw = random.Random(repr(grown.drops[0]))
+    count, wide = BULBS
+    ink = [
+        spot for spot, _ in grown.drops if see(spot)[0] < -0.035 * wide and spot[2] > 1
+    ]
+    ink.sort(key=lambda spot: -see(spot)[1])
+    hung: List[Spot] = []
+    for n in range(count):
+        band = ink[n * len(ink) // count : (n + 1) * len(ink) // count]
+        hung.append(
+            max(
+                draw.sample(band, min(12, len(band))),
+                key=lambda spot: min(
+                    (math.dist(see(spot), see(other)) for other in hung), default=0.0
+                ),
+            )
+        )
+    return [(spot, wide * AWAY / spot[2]) for spot in hung]
+
+
+def arms(grown: Layout) -> List[Tuple[int, Spot, Spot]]:
+    """The straight arms right of the pole, as (tier, fork, tip).
+
+    A level leaves the pole at one height and goes around its right half, at even
+    angles as they are seen. Most levels are near the height of the eye, where a flat
+    round would be seen edge-on with every arm on one line, so each is tipped toward
+    the eye until it opens into the same fan."""
+    draw = random.Random(repr(grown.strands[0]))
+    held: List[Tuple[int, Spot, Spot]] = []
+    for tier in range(TIERS):
+        sizes = [strand.size for strand in grown.strands if strand.tier == tier]
+        size = sum(sizes) / len(sizes)
+        level = ABOVE - size * STEEPNESS * (TOP - 0.5)  # where a branch leaves it
+        fork = (0.0, level, AWAY)
+
+        def tip(turn: float, out: float) -> Spot:
+            rise = LIFT - (FAN + level / AWAY) * math.cos(turn)
+            return out * math.sin(turn), level + rise * out, AWAY - out * math.cos(turn)
+
+        def seen(turn: float) -> float:
+            """The angle on the page an arm leaves the pole at, in degrees."""
+            (x, foot), (far, head) = see(fork), see(tip(turn, 1.0))
+            return math.degrees(math.atan2(head - foot, far - x))
+
+        step = (SPREAD[1] - SPREAD[0]) / ARMS
+        for n in range(ARMS):
+            want = SPREAD[0] + step * (n + 0.5 + draw.uniform(-0.15, 0.15))
+            front, back = 0.0, math.pi
+            for _ in range(30):
+                turn = (front + back) / 2
+                if seen(turn) < want:
+                    front = turn
+                else:
+                    back = turn
+            held.append((tier, fork, tip(turn, size * draw.uniform(1.25, 1.6))))
+    return held
+
+
+def roots(grown: Layout) -> List[List[Spot]]:
+    """The red lines that climb the pole on its left, the whole way from the floor to
+    its tip: a small fan at the foot, then close beside the core, side by side, closing on it at the top.
+    """
+    draw = random.Random(repr(grown.strands[-1]))
+    lines = []
+    for n in range(ROOTS):
+        foot = CLIMB * (n + 0.6 + draw.uniform(-0.2, 0.2)) / ROOTS
+        beside = HUG * (n + 1.5)
+        path = []
+        for i in range(25):
+            t = i / 24
+            out = beside * (1 - t**6) + max(foot - beside, 0.0) * (1 - t) ** 4
+            path.append((-out, FLOOR + t * (POLE[1] - FLOOR), AWAY))
+        lines.append(path)
+    return lines
+
+
 def reddened(grown: Layout) -> List[bool]:
-    """Which strands show their red line: an even share of every tier, and those
-    that found an edge of the room on the left, where that line is red."""
+    """Which strands show their red rope: an even share of every tier."""
     return [
         i % ROPES % SPARSE == strand.tier % SPARSE
-        or (strand.light()[0] < 0 and touched(spots) > 35)
-        for i, (strand, spots) in enumerate(zip(grown.strands, grown.spent))
+        for i, strand in enumerate(grown.strands)
     ]
+
+
+def pruned(grown: Layout) -> List[int]:
+    """The strands whose rope is cut: on each side, of the ropes that show and end near
+    the top, the ones that reach furthest from the pole."""
+    count, height = PRUNED
+    shown = reddened(grown)
+    ends = [strand.rope_path()[-1] for strand in grown.strands]
+    cut: List[int] = []
+    for is_right in (False, True):
+        reach = [
+            (abs(see(end)[0]), i)
+            for i, end in enumerate(ends)
+            if (end[0] > 0) == is_right
+            and (shown[i] or not is_right)
+            and end[2] > NEAR
+            and see(end)[1] > height
+        ]
+        cut += [i for _, i in sorted(reach)[-count:]]
+    return cut
+
+
+def thinned(grown: Layout) -> List[List[Spot]]:
+    """The points each strand shows past its light. Near the top on the right they
+    would crowd together, so only one in a few runs on, and it stops early. They are
+    ranked by how far they reach on the page, so long and short ones thin alike."""
+    every, share, height = THINNED
+    shown = list(grown.spent)
+    reach = []
+    for i, (strand, spots) in enumerate(zip(grown.strands, grown.spent)):
+        light = strand.light()
+        if light[0] > 0 and light[2] > NEAR and see(light)[1] > height:
+            far = max((see(spot)[0] for spot in spots if spot[2] > NEAR), default=0.0)
+            reach.append((far, i))
+    for n, (_, i) in enumerate(sorted(reach, reverse=True)):
+        kept = n % every == every - 1
+        shown[i] = shown[i][: round(share * len(shown[i]))] if kept else []
+    return shown
 
 
 def drawing(key: str) -> str:
@@ -676,14 +854,12 @@ def drawing(key: str) -> str:
                 )
             )
 
-    def dots(spots: List[Spot], size: float, red: bool) -> None:
+    def dots(spots: List[Spot], size: float, colors) -> None:
         # Runs of points together, each run in front of what is behind it.
         for i in range(0, len(spots), 10):
             near = [spot for spot in spots[i : i + 10] if spot[2] > NEAR]
-            for color, run in (
-                ("red", [spot for spot in near if red and spot[0] <= 0]),
-                ("blue", [spot for spot in near if spot[0] > 0]),
-            ):
+            for is_right, color in enumerate(colors):
+                run = [spot for spot in near if color and (spot[0] > 0) == is_right]
                 if not run:
                     continue
                 # A line of no length under a round cap is a dot.
@@ -753,13 +929,27 @@ def drawing(key: str) -> str:
             f" ({x:.2f},{foot:.2f}) -- ({x:.2f},{head:.2f});",
         )
     )
+    lit = bulbs(grown)
+    for spot, size in lit:
+        x, y = see(spot)
+        marks.append(
+            (
+                min(spot[2], AWAY - CLIMB) - 0.1,
+                f"\\filldraw[fill=red!85, draw=white, line width=0.6pt]"
+                f" ({x:.2f},{y:.2f}) circle ({size / 2:.2f}pt);",
+            )
+        )
     for spot, size in grown.drops:
         x, y = see(spot)
+        if any(math.dist((x, y), see(at)) < 0.0175 * (size + w) for at, w in lit):
+            continue  # behind a bulb
         marks.append(
             (spot[2], f"\\fill[black] ({x:.2f},{y:.2f}) circle ({size / 2:.2f}pt);")
         )
 
-    for strand, spots, red in zip(grown.strands, grown.spent, reddened(grown)):
+    cut = pruned(grown)
+    lines = zip(grown.strands, thinned(grown), reddened(grown))
+    for i, (strand, spots, red) in enumerate(lines):
         width = 0.25 + 0.06 * strand.tier
         # Nearer is heavier and darker, so a branch shows which way it points.
         near = AWAY / max(strand.light()[2], NEAR)
@@ -769,20 +959,21 @@ def drawing(key: str) -> str:
             path[:5],
             "densely dotted",
             1.5 * width,
-            ("red!75" if red else None, "blue!75"),
+            (None, "blue!75"),
         )
         line(
             path[4:],
             "densely dotted",
             1.5 * width * near,
-            (f"red!{shade}" if red else None, f"blue!{shade}"),
+            (None, f"blue!{shade}"),
         )
-        dots(spots, 0.85, red)
-        piecewise(
-            strand.rope_path(),
-            (BLUER * width, width),
-            ("blue!75", "red!75" if red else None),
-        )
+        dots(spots, 0.85, (None, "blue"))
+        if i not in cut:
+            piecewise(
+                strand.rope_path(),
+                (BLUER * width, width),
+                ("blue!75", "red!75" if red else None),
+            )
         light = strand.light()
         if light[2] > NEAR:
             x, y = see(light)
@@ -792,6 +983,29 @@ def drawing(key: str) -> str:
                     f"\\fill[black] ({x:.2f},{y:.2f}) circle ({0.3 + 0.17 * strand.tier:.2f}pt);",
                 )
             )
+    for path in roots(grown):
+        line(path, "densely dotted", 0.7, ("red!75", None))
+    for tier, fork, tip in arms(grown):
+        # In pieces, each at its own depth, heavier and darker the nearer it is.
+        for i in range(6):
+            ends = [
+                tuple(a + (b - a) * t / 6 for a, b in zip(fork, tip))
+                for t in (i, i + 1)
+            ]
+            off = (ends[0][2] + ends[1][2]) / 2
+            if ends[1][2] < NEAR:
+                break
+            near = AWAY / off
+            shade = min(max(round(65 * near), 35), 80)
+            line(
+                ends,
+                "densely dotted",
+                1.25 * (0.25 + 0.06 * tier) * near,
+                (None, f"red!{shade}"),
+            )
+    corners, _ = room()
+    for names in SKETCH:
+        dots(spend([corners[name] for name in names], 10_000), 1.1, ("red", "red"))
     # The far side first, so nearer lines are drawn over it.
     body = [mark for _, mark in sorted(marks, key=lambda m: -m[0])]
     return "\n".join(

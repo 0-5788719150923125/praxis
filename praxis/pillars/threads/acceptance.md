@@ -205,13 +205,12 @@ pull.
 \begin{figure}[H]
 \centering
 \paperTree
-\caption{The center panel of Figure~\ref{fig:margins}, hung on a pole (schematic):
-height is error, distance from it is complexity. Blue ropes are bias
-removed, red boughs variance added (a third shown), with a light at each
-crossing. A
-garland hangs like wire on the left; right of the pole the colors trade
-places, it turns to lightning, and the ink scatters. Boughs outgrow their lights by a normal
-draw; outliers draw the room.\paperTreeRun}
+\caption{\textbf{One tradeoff, seen from both sides} (schematic; most of the red is
+left out). Height is error, distance from the pole is complexity. Blue is the eye that
+receives, and bias comes off; red is the eye that projects, and variance goes on. A
+light hangs where they balance. Across the pole the colors trade places and the
+tradeoff stays the same. Every line is a support vector; the black ones live in the
+enclave.\paperTreeRun}
 \label{fig:tree}
 \end{figure}
 

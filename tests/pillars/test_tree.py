@@ -136,6 +136,30 @@ def test_spans_of_wire_are_short_at_the_far_left_and_long_and_even_behind():
     assert uneven([sag for _, sag in side]) > 1.5 * uneven([sag for _, sag in behind])
 
 
+def test_some_of_the_wire_drags():
+    span = tree.hanging((-0.2, 0.5, 3.0), (-1.0, 0.4, 4.0), tree.SLACK[0])
+    long = tree.drag(span, 2.0)
+    assert tree.length(long) == pytest.approx(2 * tree.length(span), rel=1e-3)
+    assert (long[0], long[-1]) == (span[0], span[-1])  # held at the same places
+    assert all(low[1] < up[1] for low, up in zip(long[1:-1], span[1:-1]))
+    low = tree.hanging((-0.2, -1.6, 3.0), (-1.0, -1.6, 4.0), tree.SLACK[0])
+    assert min(up for _, up, _ in tree.drag(low, 2.0)) > tree.FLOOR  # on the floor
+
+    def deep(key):
+        path, held = layout(key).path, set(layout(key).hooks)
+        at = [i for i, spot in enumerate(path) if spot in held]
+        return [
+            min(path[i][1], path[j][1]) - min(up for _, up, _ in path[i : j + 1])
+            for i, j in zip(at, at[1:])
+            if max(x for x, _, _ in path[i : j + 1]) < 1e-9
+        ]
+
+    for key in (KEY, "39ce905a0", "c0259d078"):
+        hung = deep(key)
+        dragging = sum(sag > 1.2 * tree.SAG for sag in hung)
+        assert 1 <= dragging < len(hung) / 3
+
+
 def test_the_garland_comes_down_at_an_even_pitch():
     chain = layout(KEY).chain
     turned = [0.0]
@@ -207,9 +231,22 @@ def test_the_colors_trade_places_at_the_pole():
     (left, a), (right, b) = tree.sides(path)
     assert (left, right) == (False, True)
     assert a[-1] == b[0] == pytest.approx((0.0, 0.5, 4.0))
+    arms = {
+        "({:.2f},{:.2f}) -- ({:.2f},{:.2f});".format(*tree.see(a), *tree.see(b))
+        for _, fork, tip in tree.arms(layout(KEY))
+        for a, b in [
+            [tuple(v + (w - v) * t / 6 for v, w in zip(fork, tip)) for t in (i, i + 1)]
+            for i in range(6)
+        ]
+    }
+    boughs = [
+        mark
+        for mark in tree.drawing(KEY).split("\n")
+        if mark.split("] ")[-1] not in arms
+    ]
     marks = re.findall(
         r"\\draw\[(red|blue)!\d+, (densely \w+).*?\] \((-?[\d.]+),.*\((-?[\d.]+),",
-        tree.drawing(KEY),
+        "\n".join(boughs),
     )
     worn = {"dashed": ("blue", "red"), "dotted": ("red", "blue")}  # left, right
     assert len(marks) > 100
@@ -219,6 +256,28 @@ def test_the_colors_trade_places_at_the_pole():
             assert color == worn[style.split()[1]][across > 0]
 
 
+def inked(key, wanted, is_right):
+    """How much of the page one color covers on one side, in square cm."""
+    half, bottom, top = tree.FRAME
+    covered = 0.0
+    for mark in tree.drawing(key).split("\n"):
+        drawn = re.match(r"\\draw\[(red|blue)!\d+,(.*?)line width=([\d.]+)pt\]", mark)
+        if not drawn or drawn[1] != wanted:
+            continue
+        points = float(drawn[3])
+        share = {"dash": 3 / 5, "dens": points / (points + 1)}.get(drawn[2][1:5], 1)
+        for run in re.findall(r"\([^)]*\)(?: -- \([^)]*\))+", mark):
+            at = [tuple(map(float, p[1:-1].split(","))) for p in run.split(" -- ")]
+            for a, b in zip(at, at[1:]):
+                x, y = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
+                if abs(x) < half and bottom < y < top and (x > 0) == is_right:
+                    # A dot has no length, only its width.
+                    covered += (
+                        points / 28.45 * (share * math.dist(a, b) or points / 28.45)
+                    )
+    return covered
+
+
 def test_blue_carries_the_tree_and_red_is_sparse():
     for key in (KEY, "39ce905a0", "c0259d078"):
         grown = layout(key)
@@ -226,19 +285,108 @@ def test_blue_carries_the_tree_and_red_is_sparse():
         assert 0.25 < sum(shown) / len(shown) < 0.45
         for tier in range(tree.TIERS):  # spread over the whole height
             assert any(s.tier == tier and r for s, r in zip(grown.strands, shown))
-        for strand, spots, red in zip(grown.strands, grown.spent, shown):
-            if strand.light()[0] < 0 and tree.touched(spots) > 35:
-                assert red  # the outliers that draw the room stay
-        marks = re.findall(
-            r"\\draw\[(red|blue)!\d+, .*?line width=([\d.]+)pt\] \((-?[\d.]+),",
-            tree.drawing(key),
-        )
-        for side in (False, True):
-            inked = {"red": 0.0, "blue": 0.0}
-            for color, width, across in marks:
-                if (float(across) > 0) == side:
-                    inked[color] += float(width)
-            assert inked["blue"] > (1.5, 1.0)[side] * inked["red"]
+        assert inked(key, "blue", False) > 2 * inked(key, "red", False)
+        assert inked(key, "blue", True) > 1.2 * inked(key, "red", True)
+
+
+@pytest.mark.parametrize("key", [KEY, "39ce905a0", "c0259d078"])
+def test_straight_red_arms_fan_around_the_right_half_at_every_level(key):
+    held = tree.arms(layout(key))
+    for tier in range(tree.TIERS):
+        level = [(fork, tip) for at, fork, tip in held if at == tier]
+        assert len(level) == tree.ARMS
+        turns = [math.atan2(x, tree.AWAY - off) for _, (x, _, off) in level]
+        assert 0 < min(turns) < 1 and 2 < max(turns) < math.pi  # in front and behind
+        # On the page they fan out from the pole at even angles, some up, some down.
+        fan = []
+        for fork, tip in level:
+            assert fork[::2] == (0.0, tree.AWAY) and tip[1] > tree.FLOOR
+            (x, up), (far, high) = tree.see(fork), tree.see(tip)
+            fan.append(math.degrees(math.atan2(high - up, far - x)))
+        fan.sort()
+        assert fan[0] < -35 and fan[-1] > 60
+        step = (tree.SPREAD[1] - tree.SPREAD[0]) / tree.ARMS
+        assert max(b - a for a, b in zip(fan, fan[1:])) < 1.4 * step
+    longest = [max(math.dist(f, t) for at, f, t in held if at == n) for n in (0, 3, 7)]
+    assert longest == sorted(longest)
+
+
+def test_the_only_red_lines_on_the_left_are_the_counter_and_the_climbs():
+    corners, _ = tree.room()
+    seen = []
+    for names in tree.SKETCH:
+        for a, b in zip(names, names[1:]):
+            ends = list(zip(corners[a], corners[b]))
+            fine = (tuple(v + (w - v) * i / 300 for v, w in ends) for i in range(301))
+            seen += [tree.see(spot) for spot in fine if spot[2] > tree.NEAR]
+    climbs = tree.roots(layout(KEY))
+    assert 3 <= len(climbs) <= 5  # far fewer than the blue ones on the right
+    for path in climbs:
+        assert path[0][1] == tree.FLOOR and path[-1][1] == pytest.approx(tree.POLE[1])
+        assert all(-tree.CLIMB < x <= 0 and off == tree.AWAY for x, _, off in path)
+        assert all(a[0] <= b[0] for a, b in zip(path, path[1:]))  # never leaves it
+        seen += [tree.see(spot) for spot in path]
+    for mark in tree.drawing(KEY).split("\n"):
+        if mark.startswith("\\draw[red"):
+            for at in re.findall(r"\((-?[\d.]+),(-?[\d.]+)\)", mark):
+                at = tuple(map(float, at))
+                if at[0] < -0.02:
+                    assert min(math.dist(at, spot) for spot in seen) < 0.06
+
+
+def test_the_longest_ropes_near_the_top_are_cut_on_both_sides():
+    count, height = tree.PRUNED
+    for key in (KEY, "39ce905a0", "c0259d078"):
+        grown = layout(key)
+        cut, shown = tree.pruned(grown), tree.reddened(grown)
+        ends = [strand.rope_path()[-1] for strand in grown.strands]
+        for is_right in (False, True):
+            high = {
+                i: abs(tree.see(end)[0])
+                for i, end in enumerate(ends)
+                if (end[0] > 0) == is_right
+                and end[2] > tree.NEAR
+                and tree.see(end)[1] > height
+                and (shown[i] or not is_right)
+            }
+            gone = [high.pop(i) for i in cut if i in high]
+            assert len(gone) == count and len(high) >= count  # some are left
+            assert min(gone) >= max(high.values())
+
+
+def test_a_few_red_bulbs_hang_among_the_ink_on_the_left():
+    for key in (KEY, "39ce905a0", "c0259d078"):
+        grown = layout(key)
+        hung, ink = tree.bulbs(grown), dict(grown.drops)
+        assert len(hung) == tree.BULBS[0]
+        for spot, size in hung:
+            assert spot in ink and spot[0] < 0
+            assert size > 2.5 * ink[spot]
+        at = [(tree.see(spot), size) for spot, size in hung]
+        for i, (a, wide) in enumerate(at):
+            for b, other in at[:i]:
+                assert math.dist(a, b) > 0.0175 * (wide + other)  # none touch
+        assert at[0][0][1] - at[-1][0][1] > 2.5  # spread down the tree
+        assert tree.drawing(key).count("fill=red") == len(hung)
+
+
+def test_few_blue_lines_run_on_high_on_the_right_and_those_stop_early():
+    every, share, height = tree.THINNED
+    for key in (KEY, "39ce905a0", "c0259d078"):
+        grown = layout(key)
+        before, after = [], []
+        for strand, full, shown in zip(grown.strands, grown.spent, tree.thinned(grown)):
+            light = strand.light()
+            high = light[0] > 0 and light[2] > tree.NEAR
+            if high and tree.see(light)[1] > height:
+                assert shown == full[: len(shown)]  # still grows from its light
+                assert len(shown) <= math.ceil(share * len(full))
+                before.append(len(full))
+                after.append(len(shown))
+            else:
+                assert shown == full
+        assert 0 < sum(map(bool, after)) < sum(map(bool, before)) / 2
+        assert sum(after) < sum(before) / 3
 
 
 def test_most_lights_are_on_the_taut_side():
@@ -258,6 +406,30 @@ def test_the_room_stands_square_and_the_door_fits_its_frame():
         math.dist(hinge, corners["latch foot"])
     )
     assert all(a in joined[b] for a in joined for b in joined[a])
+
+
+def test_the_door_and_the_counter_are_sketched_in_red_and_nothing_else_is():
+    corners, joined = tree.room()
+    edges = [frozenset(pair) for names in tree.SKETCH for pair in zip(names, names[1:])]
+    assert len(edges) == len(set(edges)) == 12  # each edge once
+    assert all(b in joined[a] for a, b in map(tuple, edges))
+    assert {name.split()[0] for edge in edges for name in edge} == {
+        "hinge",
+        "latch",
+        "door",
+        "counter",
+    }
+    for key in (KEY, "39ce905a0"):
+        marks = tree.drawing(key).split("\n")
+        red = [mark for mark in marks if mark.startswith("\\draw[red!75, line cap")]
+        for a, b in map(tuple, edges):
+            x, y = tree.see(tuple((v + w) / 2 for v, w in zip(corners[a], corners[b])))
+            spots = [
+                (float(across), float(up))
+                for mark in red
+                for across, up in re.findall(r"\((-?[\d.]+),(-?[\d.]+)\) --", mark)
+            ]
+            assert min(math.dist((x, y), spot) for spot in spots) < 0.2
 
 
 def test_the_step_writes_the_same_tree_every_time(tmp_path, monkeypatch):
