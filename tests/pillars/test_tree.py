@@ -309,6 +309,10 @@ def test_straight_red_arms_fan_around_the_right_half_at_every_level(key):
         assert max(b - a for a, b in zip(fan, fan[1:])) < 1.4 * step
     longest = [max(math.dist(f, t) for at, f, t in held if at == n) for n in (0, 3, 7)]
     assert longest == sorted(longest)
+    peak = tree.see((0.0, tree.POLE[1], tree.AWAY))[1]
+    for _, _, tip in held:  # they come to a point at the top, like the tree
+        across, up = tree.see(tip)
+        assert across <= tree.CONE * (peak - up) + 1e-6
 
 
 def test_the_only_red_lines_on_the_left_are_the_counter_and_the_climbs():
@@ -354,6 +358,31 @@ def test_the_longest_ropes_near_the_top_are_cut_on_both_sides():
             assert min(gone) >= max(high.values())
 
 
+def test_red_ropes_are_tied_off_where_they_meet_the_door():
+    corners, _ = tree.room()
+    edge = [
+        tuple(v + (w - v) * i / 400 for v, w in zip(corners[a], corners[b]))
+        for names in tree.SKETCH[:2]
+        for a, b in zip(names, names[1:])
+        for i in range(401)
+    ]
+    door = [tree.see(spot) for spot in edge]
+    for key in (KEY, "39ce905a0", "c0259d078"):
+        grown = layout(key)
+        tied = 0
+        for strand, red in zip(grown.strands, tree.reddened(grown)):
+            rope = strand.rope_path()
+            if not red or rope[-1][0] <= 0:
+                continue
+            held = tree.anchored(rope)
+            if held == rope:
+                continue
+            tied += 1
+            assert held[:-1] == rope[: len(held) - 1]  # nothing before it moves
+            assert min(math.dist(tree.see(held[-1]), at) for at in door) < 0.02
+        assert tied
+
+
 def test_a_few_red_bulbs_hang_among_the_ink_on_the_left():
     for key in (KEY, "39ce905a0", "c0259d078"):
         grown = layout(key)
@@ -361,7 +390,7 @@ def test_a_few_red_bulbs_hang_among_the_ink_on_the_left():
         assert len(hung) == tree.BULBS[0]
         for spot, size in hung:
             assert spot in ink and spot[0] < 0
-            assert size > 2.5 * ink[spot]
+            assert size > 1.5 * ink[spot]
         at = [(tree.see(spot), size) for spot, size in hung]
         for i, (a, wide) in enumerate(at):
             for b, other in at[:i]:

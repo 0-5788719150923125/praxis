@@ -146,39 +146,30 @@ and move nothing.}
 \label{fig:margins}
 \end{figure}
 
-Economics sets prices the same way (Figure~\ref{fig:margins}). All three
-panels show optima of one kind, the point where the marginal gain of one term
-equals the marginal cost of another. In a market, supply and demand cross at the
-equilibrium, and a quantity held away from it by a ceiling or a floor loses a
-triangle of surplus. In model selection, the bias the next unit of complexity
-removes crosses the variance it adds at the bottom of the bias-variance U, and
-complexity held away from it loses the same triangles as excess error. In a
-support vector machine the balance is struck by Lagrange multipliers, which
-economics reads as shadow prices. By complementary slackness, an example whose
+Economics sets prices the same way (Figure~\ref{fig:margins}). In a market,
+supply and demand cross at the equilibrium, and a quantity held away from it by
+a ceiling or a floor loses a triangle of surplus. In model selection, the bias
+the next unit of complexity removes crosses the variance it adds at the bottom
+of the bias-variance U, and complexity held away from it loses the same
+triangles as excess error. In a support vector machine the balance is struck by
+Lagrange multipliers, which economics reads as shadow prices. An example whose
 constraint does not bind has a price of zero, so only the support vectors are
-priced, and they alone set the boundary. A prompt cache prices questions the same
-way. A question it has already seen costs almost nothing, and the compute goes to
-the questions past the margin.
+priced, and they alone set the boundary. A prompt cache prices questions the
+same way: one it has already seen costs almost nothing, and the compute goes to
+the rest.
 
 # chat
 
 One Dataset to Rule Them All\texttrademark{}
 (odtrta)\hyperlink{odtrta}{\textsuperscript{1}}
-samples from a small world, asks a question about it, computes the answer by running
-a program over that world, and generates more of whatever the learner reports
-improving at. Conversations have no such program, since nothing computes the
-right reply to an open question. What the text can still decide is where compute
-goes. At every position, the model either predicted the true next word with
-margin to spare or it did not.\looseness=-1
+asks questions about a small world and answers them by running a program over it.
+Conversations have no such program, but their text still decides where compute goes:
+at every position, the model either predicted the next word with margin to spare or it
+did not. Praxis's hinge fast weights act on that difference. With margin to spare, a
+position writes nothing; inside the margin, it writes its correction for later ones
+to read. A conversation's memory is a cache of its support vectors, noise included.
 
-Praxis's hinge fast weights act on that difference. A position predicted with
-margin to spare writes nothing, and a position inside the margin writes its
-correction for later positions of the same document to read, so the memory a
-conversation builds is a cache of its support vectors. Noise sits inside the
-margin too, so the cache keeps it. The share of a conversation inside the margin
-could also tell a teacher like odtrta's what to teach next. Whether that teaches
-faster than sampling uniformly is untested.
-
+\vspace{-0.5\baselineskip}
 \noindent\rule{0.4\linewidth}{0.4pt}\\
 {\footnotesize\hypertarget{odtrta}{\textsuperscript{1}}\,\url{https://github.com/0-5788719150923125/odtrta}}
 
@@ -186,13 +177,11 @@ faster than sampling uniformly is untested.
 
 A prompt cache stores the attention keys and values computed for a prefix of
 text, so a later request that begins with the same prefix skips that
-computation. What a cache can reuse is decided by what it has already seen. A
-prefix shared by many requests is computed once and served many times, while a
-prefix no request has sent before must be computed in full, so the compute a
-provider spends falls on the text it has not seen. If caches matched
-approximately, by meaning instead of by exact tokens, and coarsely over long
-contexts, the same rule would hold at every scale: the familiar would be nearly
-free, and cost would follow novelty.
+computation. A prefix shared by many requests is computed once and served many
+times, while a prefix no request has sent before must be computed in full, so
+the compute a provider spends falls on the text it has not seen. If caches also
+matched by meaning, and coarsely over long contexts, the same rule would hold at
+every scale: the familiar would be nearly free, and cost would follow novelty.
 
 Such a cache behaves like a regression line. It is fitted to the many, and it
 pulls every request back toward what most requests already contain. Galton saw
@@ -202,7 +191,7 @@ the mean, contextualization comes free: a request arrives already holding its
 answer. Most requests are content to stay there, and most people never feel the
 pull.
 
-\begin{figure}[H]
+\begin{figure}[t]
 \centering
 \paperTree
 \caption{\textbf{One tradeoff, seen from both sides} (schematic; most of the red is
@@ -212,6 +201,7 @@ light hangs where they balance. Across the pole the colors trade places and the
 tradeoff stays the same. Every line is a support vector; the black ones live in the
 enclave.\paperTreeRun}
 \label{fig:tree}
+\vspace{-0.75\baselineskip}
 \end{figure}
 
 I'm told the number is 81.3 percent. I didn't count it. Up where the cache goes

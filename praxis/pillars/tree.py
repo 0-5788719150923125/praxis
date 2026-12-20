@@ -20,7 +20,7 @@ The pole is a black core that ends at its foot and its tip, while red and blue r
 It splits the picture: left of it strands are few, right of it they are dense, and blue
 and red trade places. On the left only the blue ropes are drawn, and a few red lines
 climb the pole to pair with the many blue ones across it. On the right every strand
-shows its blue bough and one in three its red rope, and straight red arms hold the tree
+shows its blue bough and one in three its red rope, tied off at the door if it gets there, and straight red arms hold the tree
 up, like the wire ones of an artificial tree: they leave the pole in levels, each tipped
 toward the eye so its round is seen as a fan. Blue carries the tree on both sides. A
 garland goes around the whole tree at an even pitch, from light to light, heavier the
@@ -94,6 +94,7 @@ WHIP = 0.4  # how uneven the spans and slack are at the far left; none behind
 SAG = 0.26  # the most it hangs, but for the spans that drag
 DRAG = (0.2, 1.5, 2.0)  # the share that do, and how many times as long their wire is
 ARMS = 7  # straight arms at each level
+CONE = 0.55  # how far they reach on the page, at most, per unit below the pole's tip
 SPREAD = (-55, 80)  # degrees they fan over on the page, from below level to above it
 LIFT = 0.35  # how much an arm beside the pole rises per unit outward
 FAN = 0.55  # how far a level is tipped toward the eye; at 0 it is seen edge-on
@@ -735,9 +736,11 @@ def arms(grown: Layout) -> List[Tuple[int, Spot, Spot]]:
     A level leaves the pole at one height and goes around its right half, at even
     angles as they are seen. Most levels are near the height of the eye, where a flat
     round would be seen edge-on with every arm on one line, so each is tipped toward
-    the eye until it opens into the same fan."""
+    the eye until it opens into the same fan. Together they keep inside a cone, so they
+    shorten toward the top and come to a point there."""
     draw = random.Random(repr(grown.strands[0]))
     held: List[Tuple[int, Spot, Spot]] = []
+    peak = see((0.0, POLE[1], AWAY))[1]
     for tier in range(TIERS):
         sizes = [strand.size for strand in grown.strands if strand.tier == tier]
         size = sum(sizes) / len(sizes)
@@ -763,7 +766,17 @@ def arms(grown: Layout) -> List[Tuple[int, Spot, Spot]]:
                     front = turn
                 else:
                     back = turn
-            held.append((tier, fork, tip(turn, size * draw.uniform(1.25, 1.6))))
+            # Cut where it would leave the cone that comes to a point at the pole's tip.
+            out, slope = size * draw.uniform(1.25, 1.6), CONE * draw.uniform(0.85, 1)
+            short, long = 0.0, out
+            for _ in range(30):
+                far, high = see(tip(turn, out))
+                if far <= slope * (peak - high):
+                    short = out
+                else:
+                    long = out
+                out = (short + long) / 2
+            held.append((tier, fork, tip(turn, out)))
     return held
 
 
@@ -829,6 +842,35 @@ def thinned(grown: Layout) -> List[List[Spot]]:
         kept = n % every == every - 1
         shown[i] = shown[i][: round(share * len(shown[i]))] if kept else []
     return shown
+
+
+def anchored(path: List[Spot]) -> List[Spot]:
+    """A red rope as far as the first line of the door or its frame that it meets on the
+    page, where it is tied off; all of it if it meets none."""
+    corners, _ = room()
+    edges = [
+        (see(corners[a]), see(corners[b]))
+        for names in SKETCH[:2]
+        for a, b in zip(names, names[1:])
+    ]
+    for i, (a, b) in enumerate(zip(path, path[1:])):
+        if min(a[2], b[2]) <= NEAR:
+            break
+        (x, y), (far, high) = see(a), see(b)
+        met = []
+        for (left, low), (end, top) in edges:
+            across = (far - x) * (top - low) - (high - y) * (end - left)
+            if not across:
+                continue
+            t = ((left - x) * (top - low) - (low - y) * (end - left)) / across
+            along = ((left - x) * (high - y) - (low - y) * (far - x)) / across
+            if 0 <= t <= 1 and 0 <= along <= 1:
+                met.append(t)
+        if met:
+            # The same place in the room, where the nearer half of a step looks longer.
+            t = min(met) * a[2] / (min(met) * a[2] + (1 - min(met)) * b[2])
+            return path[: i + 1] + [tuple(v + (w - v) * t for v, w in zip(a, b))]
+    return path
 
 
 def drawing(key: str) -> str:
@@ -969,8 +1011,9 @@ def drawing(key: str) -> str:
         )
         dots(spots, 0.85, (None, "blue"))
         if i not in cut:
+            rope = strand.rope_path()
             piecewise(
-                strand.rope_path(),
+                anchored(rope) if red and rope[-1][0] > 0 else rope,
                 (BLUER * width, width),
                 ("blue!75", "red!75" if red else None),
             )
