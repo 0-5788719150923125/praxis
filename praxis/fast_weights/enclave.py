@@ -65,7 +65,7 @@ import torch
 import torch.nn.functional as F
 from torch import Tensor, nn
 
-from praxis.fast_weights.witness import DECAY
+from praxis.fast_weights.base import DECAY
 
 # The ridge, as a fraction of the mean eigenvalue of the state covariance.
 RIDGE = 0.01
@@ -91,6 +91,17 @@ class Grades(NamedTuple):
     forecast: Tensor  # [B, T], the verdict expected at each position
 
 
+class Lesson(NamedTuple):
+    """What the trained solve's exit loop leaves to be learned from, all detached."""
+
+    state: Tensor  # [B, T-1, D], where the prediction was made
+    answer: Tensor  # [B, T-1, D], the true next input, unit length
+    correction: Tensor  # [B, T-1, D], that minus the prediction
+    verdict: Tensor  # [B, T-1]
+    forecast: Tensor  # [B, T-1], the verdict expected
+    graded: Tensor  # [B, T-1], bool: which of them have a next input
+
+
 class Enclave(nn.Module):
     """A next-input predictor held as running statistics, and what it lets out.
 
@@ -114,6 +125,8 @@ class Enclave(nn.Module):
         self.register_buffer("weight", torch.zeros(dim, dim + 1))
         if bend:
             self.register_buffer("precision", torch.zeros(dim, dim))
+        # W with W C_hh W^T = I: the inverse of the covariance's Cholesky factor.
+        self.register_buffer("whitener", torch.zeros(dim, dim))
         self.read = nn.Linear(2 + heads, dim, bias=False)
         nn.init.zeros_(self.read.weight)
         # Probes: ``shuffled`` gives each row another row's signals; ``straight``
@@ -123,7 +136,7 @@ class Enclave(nn.Module):
         # What the last loop said of every position, ``[B, T, 2 + heads]``: the grade
         # expected, how the position before it surprised, and the heads' agreement.
         self.signals: Optional[Tensor] = None
-        self._pending: Optional[Tuple[Tensor, Tensor, Tensor, Tensor]] = None
+        self.lesson: Optional[Lesson] = None
         self._read: Optional[Tuple[Tensor, Tensor, Tensor]] = None
         self._readings: Dict[str, float] = {}
 
@@ -133,6 +146,19 @@ class Enclave(nn.Module):
     @property
     def mean_verdict(self) -> Tensor:
         return self.mean_answer[-1]
+
+    @property
+    def verdict_spread(self) -> Tensor:
+        """The verdict's running standard deviation."""
+        return _spread(self.mean_verdict.float(), self.verdict_square.float())
+
+    @torch.no_grad()
+    def whiten(self, state: Tensor) -> Tensor:
+        """``state`` as unit vectors in which every direction the states vary in
+        counts alike. Zeros before the first update."""
+        with torch.autocast(state.device.type, enabled=False):
+            offset = state.detach().float() - self.mean_state.float()
+            return F.normalize(offset @ self.whitener.float().t(), dim=-1)
 
     @torch.no_grad()
     def grade(
@@ -168,12 +194,17 @@ class Enclave(nn.Module):
             best = similarity.masked_fill(~seen, float("-inf")).amax(-1)
             gap = torch.where(graded, truth - best, torch.zeros_like(truth))
             hit = graded & (verdict == 0) & fitted
+            correction = centered[:, 1:] - guess
             if record:
-                targets = torch.cat([answer[:, 1:], verdict.unsqueeze(-1)], dim=-1)
-                self._pending = (state[:, :-1], targets, forecast[:, :-1], graded_f)
-            return Grades(
-                verdict, hit, straight, gap, centered[:, 1:] - guess, forecast
-            )
+                self.lesson = Lesson(
+                    state[:, :-1],
+                    answer[:, 1:],
+                    correction,
+                    verdict,
+                    forecast[:, :-1],
+                    graded,
+                )
+            return Grades(verdict, hit, straight, gap, correction, forecast)
 
     @staticmethod
     def _compare(
@@ -263,7 +294,10 @@ class Enclave(nn.Module):
         out = self.read(signals.detach().to(self.read.weight.dtype))
         if record:
             with torch.no_grad():
-                size = out.detach().float().norm() / hidden_states.detach().float().norm().clamp_min(1e-12)
+                size = (
+                    out.detach().float().norm()
+                    / hidden_states.detach().float().norm().clamp_min(1e-12)
+                )
                 held = agreement * valid.unsqueeze(-1)
                 count = valid.sum().clamp_min(1)
                 self._read = (
@@ -275,27 +309,24 @@ class Enclave(nn.Module):
 
     def release(self) -> None:
         """Update the statistics from the trained solve's exit loop, and read it out."""
-        if self._pending is not None:
+        if self.lesson is not None:
             size, agreement, square = self._read
-            readings = self._update(*self._pending, agreement, square)
+            readings = self._update(self.lesson, agreement, square)
             readings["enclave_read_size"] = float(size)
             for h, value in enumerate(agreement.tolist()):
                 readings[f"agreement_h{h}"] = value
             self._readings = readings
-        self._pending = self._read = self.signals = None
+        self.lesson = self._read = self.signals = None
 
     @torch.no_grad()
     def _update(
-        self,
-        state: Tensor,
-        targets: Tensor,
-        forecast: Tensor,
-        graded: Tensor,
-        agreement: Tensor,
-        agreement_square: Tensor,
+        self, lesson: Lesson, agreement: Tensor, agreement_square: Tensor
     ) -> Dict[str, float]:
-        keep = graded > 0
-        state, targets, forecast = state[keep], targets[keep], forecast[keep]
+        keep = lesson.graded
+        targets = torch.cat([lesson.answer, lesson.verdict.unsqueeze(-1)], dim=-1)
+        state, targets, forecast = (
+            x[keep] for x in (lesson.state, targets, lesson.forecast)
+        )
         count = state.shape[0]
         if count == 0:
             return {}
@@ -328,18 +359,24 @@ class Enclave(nn.Module):
             covariance.diagonal().add_(ridge)
             factor, failed = torch.linalg.cholesky_ex(covariance)
             weight = torch.cholesky_solve(cross, factor)
+            whitener = torch.linalg.solve_triangular(
+                factor, torch.eye(self.dim, device=factor.device), upper=False
+            )
             usable = failed == 0
-            for value in (weight, *moved.values()):
+            for value in (weight, whitener, *moved.values()):
                 usable = usable & value.isfinite().all()
             readings["enclave_dropped"] = 0.0 if bool(usable) else 1.0
             if not bool(usable):
                 return readings
-            change = (weight - self.weight.float()).norm() / weight.norm().clamp_min(1e-12)
+            change = (weight - self.weight.float()).norm() / weight.norm().clamp_min(
+                1e-12
+            )
             for name, value in moved.items():
                 getattr(self, name).copy_(value)
             if self.bend:
                 self.precision.copy_(torch.cholesky_inverse(factor))
             self.weight.copy_(weight)
+            self.whitener.copy_(whitener)
             self.updates.add_(1)
             readings["enclave_movement"] = float(change)
         return readings

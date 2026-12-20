@@ -42,8 +42,7 @@ import torch
 import torch.nn.functional as F
 from torch import Tensor, nn
 
-# Running-average decay of the constellation (VQ-VAE's EMA codebooks use 0.99).
-DECAY = 0.99
+from praxis.fast_weights.base import DECAY
 
 
 class Witness(nn.Module):
@@ -134,7 +133,10 @@ class Witness(nn.Module):
             self._first = code
         self._previous = code
         self._pending = (testimony, graded)
-        self._read_size = out.detach().float().norm() / hidden_states.detach().float().norm().clamp_min(1e-12)
+        self._read_size = (
+            out.detach().float().norm()
+            / hidden_states.detach().float().norm().clamp_min(1e-12)
+        )
 
     def release(self) -> None:
         """Update the constellation from the trained solve's exit loop, and read it out."""
@@ -147,7 +149,9 @@ class Witness(nn.Module):
             readings["witness_drift_exit"] = float(
                 (change * g).sum() / g.sum().clamp_min(1.0)
             )
-            for k, value in enumerate(torch.stack(self._drift).tolist() if self._drift else []):
+            for k, value in enumerate(
+                torch.stack(self._drift).tolist() if self._drift else []
+            ):
                 readings[f"witness_drift_l{k + 1}"] = value
             readings["witness_read_size"] = float(self._read_size)
             self._readings = readings
@@ -173,7 +177,9 @@ class Witness(nn.Module):
         dead = self.counts < total / (10 * self.points)
         restarts = int(dead.sum())
         if restarts:
-            pick = torch.randint(0, testimony.shape[0], (restarts,), device=testimony.device)
+            pick = torch.randint(
+                0, testimony.shape[0], (restarts,), device=testimony.device
+            )
             self.centers[dead] = testimony[pick]
             self.counts[dead] = total / self.points
             self.sums[dead] = self.centers[dead] * self.counts[dead].unsqueeze(-1)
@@ -186,7 +192,9 @@ class Witness(nn.Module):
             self.spread.mul_(DECAY).add_(measured, alpha=1 - DECAY)
         share = self.counts / self.counts.sum().clamp_min(1e-12)
         usage = torch.exp(-(share * share.clamp_min(1e-12).log()).sum()) / self.points
-        movement = (self.centers - old).norm(dim=-1).mean() / old.norm(dim=-1).mean().clamp_min(1e-12)
+        movement = (self.centers - old).norm(dim=-1).mean() / old.norm(
+            dim=-1
+        ).mean().clamp_min(1e-12)
         return {
             "witness_usage": float(usage),
             "witness_spread": float(self.spread),

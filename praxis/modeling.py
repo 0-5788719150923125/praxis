@@ -814,7 +814,8 @@ class PraxisForCausalLM(PraxisModel, CausalObjectiveMixin, GenerationMixin):
 
     def _settle_effort(self, outputs: "PraxisModelOutput", input_ids: torch.Tensor):
         """Grade one row of a full solve at every point its loops were for sale, so
-        the cache learns what they bought (praxis/fast_weights/effort.py)."""
+        the cache learns what they bought (praxis/fast_weights/hinge_weights/effort.py).
+        """
         fast_weights = getattr(self.decoder, "fast_weights", None)
         effort = getattr(fast_weights, "effort", None)
         if effort is None or not (self.training and torch.is_grad_enabled()):

@@ -228,7 +228,7 @@ def _recipe_classifier_snapshots(model):
         from praxis.metrics.specialization import collect_attention_snapshots
 
         snapshots.update(collect_attention_snapshots(model) or {})
-    # The cache of support vectors, as a world (praxis/fast_weights/cache.py).
+    # The cache of support vectors, as a world (praxis/fast_weights/hinge_weights/cache.py).
     cache = getattr(
         getattr(getattr(model, "decoder", None), "fast_weights", None), "cache", None
     )

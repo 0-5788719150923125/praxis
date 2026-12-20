@@ -279,6 +279,43 @@ TRAINING_METRIC_REGISTRY: Dict[str, Dict[str, Any]] = {
             "is_validation": True,
         },
     },
+    "val_fast_weights_blunt": {
+        "description": (
+            "Bits lost when each position takes a little of every correction in its document in place of picking (hinge_sharpened). Positive = picking helps."
+        ),
+        "chart": {
+            "title": "Fast Weights: Cost of a Blunt Read",
+            "y_label": "bits per token lost",
+            "y_scale": "linear",
+            "order": 54.1,
+            "is_validation": True,
+        },
+    },
+    # Cluster weights (praxis/fast_weights/cluster_weights/cluster.py).
+    "val_fast_weights_clusters": {
+        "description": (
+            "Bits lost with the groups closed (hinge_clustered). Positive = what similar positions got wrong in other text helps this one."
+        ),
+        "chart": {
+            "title": "Clusters: Cost of Closing Them",
+            "y_label": "bits per token lost",
+            "y_scale": "linear",
+            "order": 54.12,
+            "is_validation": True,
+        },
+    },
+    "val_fast_weights_clusters_shuffled": {
+        "description": (
+            "Bits lost when a position is told what another group says. Near 0 while closing the groups costs something = any group will do."
+        ),
+        "chart": {
+            "title": "Clusters: Cost of the Wrong Group",
+            "y_label": "bits per token lost",
+            "y_scale": "linear",
+            "order": 54.14,
+            "is_validation": True,
+        },
+    },
     "val_fast_weights_cache": {
         "description": (
             "Bits lost with the cache of earlier documents' support vectors closed "
@@ -318,7 +355,7 @@ TRAINING_METRIC_REGISTRY: Dict[str, Dict[str, Any]] = {
             "is_validation": True,
         },
     },
-    # Ghosts (praxis/fast_weights/ghosts.py).
+    # Ghosts (praxis/fast_weights/hinge_weights/ghosts.py).
     "val_fast_weights_ghosted": {
         "description": (
             "Bits lost when the cache's answer is swapped for its ghost, the same numbers in the wrong seats. 0 = only its size was used."
@@ -2157,7 +2194,7 @@ COMPOSITE_METRIC_REGISTRY: list = [
         "key_pattern": r"^fast_weights/head_load$",
         "order": 284,
     },
-    # The witness (praxis/fast_weights/witness.py): a constellation over the
+    # The witness (praxis/fast_weights/hinge_weights/witness.py): a constellation over the
     # write decisions that only running averages move.
     {
         "key": "fast_weights_witness_usage",
@@ -2323,7 +2360,151 @@ COMPOSITE_METRIC_REGISTRY: list = [
         "key_pattern": r"^fast_weights/enclave_dropped$",
         "order": 297,
     },
-    # The cache of support vectors (praxis/fast_weights/cache.py).
+    # Cluster weights (praxis/fast_weights/cluster_weights/cluster.py), each scored on text
+    # no memory has seen.
+    {
+        "key": "cluster_weights_memories",
+        "type": "multi_expert_line",
+        "title": "Clusters: Which Memory Knows More",
+        "y_label": "share of the correction explained",
+        "description": (
+            "groups = 2,048 averages; average = one for all; stored = as many single positions; recent = 64 times that; network = same size, trained. Above average = it tells positions apart."
+        ),
+        "key_pattern": r"^cluster_weights/explained_(groups|average|stored|recent|network)$",
+        "legend": True,
+        "order": 297.001,
+    },
+    {
+        "key": "cluster_weights_document",
+        "type": "multi_expert_line",
+        "title": "Clusters: What the Document Itself Knows",
+        "y_label": "share of the correction explained",
+        "description": (
+            "The document's earlier corrections: picked by fit, picked and weighed by verdict, and summed. by_verdict below the plain line = choosing the misses hurts."
+        ),
+        "key_pattern": r"^cluster_weights/explained_document(_by_verdict|_summed)?$",
+        "legend": True,
+        "order": 297.002,
+    },
+    {
+        "key": "cluster_weights_growth",
+        "type": "multi_expert_line",
+        "title": "Clusters: Do Bigger Groups Know More",
+        "y_label": "share of the correction explained",
+        "description": (
+            "The half of the positions whose groups rest on the most others, against the half whose groups rest on the fewest. A lasting gap = more text will still help."
+        ),
+        "key_pattern": r"^cluster_weights/explained_by_(small|large)$",
+        "legend": True,
+        "order": 297.003,
+    },
+    {
+        "key": "cluster_weights_refit",
+        "type": "multi_expert_line",
+        "title": "Clusters: What S-Means is Worth",
+        "y_label": "share of the correction explained",
+        "description": (
+            "Streamed groups against the ones s-means remade, over the same 8 forwards of new text. The better set stays. Lines together = s-means adds nothing."
+        ),
+        "key_pattern": r"^cluster_weights/explained_(before|after)_refit$",
+        "legend": True,
+        "order": 297.004,
+    },
+    {
+        "key": "cluster_weights_kept",
+        "type": "multi_expert_line",
+        "title": "Clusters: Refits Kept",
+        "y_label": "share of the last 16",
+        "description": (
+            "How often the groups s-means remade beat the streamed ones on new text and replaced them."
+        ),
+        "key_pattern": r"^cluster_weights/refits_kept$",
+        "order": 297.005,
+    },
+    {
+        "key": "cluster_weights_forecast",
+        "type": "multi_expert_line",
+        "title": "Clusters: Can the Model See a Miss Coming",
+        "y_label": "share of the verdict explained",
+        "description": (
+            "Forecast of how badly a position will be predicted, from its state alone and with its group's record. The gap is what the groups add."
+        ),
+        "key_pattern": r"^cluster_weights/forecast_(state|groups)$",
+        "legend": True,
+        "order": 297.006,
+    },
+    {
+        "key": "cluster_weights_enclave",
+        "type": "multi_expert_line",
+        "title": "Enclave: How Much of the Next Input It Explains",
+        "y_label": "share of variance",
+        "description": (
+            "What the predictor gets right before any memory helps. The memories are scored on the rest, so if this moves, their lines move with it."
+        ),
+        "key_pattern": r"^cluster_weights/explained_enclave$",
+        "order": 297.007,
+    },
+    {
+        "key": "cluster_weights_balance",
+        "type": "multi_expert_line",
+        "title": "Clusters: Balance",
+        "y_label": "share",
+        "description": (
+            "in_use = groups with a position or more behind them. largest = what the biggest 1% hold; near 1 = everything fell into a few."
+        ),
+        "key_pattern": r"^cluster_weights/(in_use|largest)$",
+        "legend": True,
+        "order": 297.008,
+    },
+    {
+        "key": "cluster_weights_size",
+        "type": "multi_expert_line",
+        "title": "Clusters: Positions Behind a Typical Group",
+        "y_label": "positions",
+        "description": (
+            "The median group's faded count. Below about 4 its average is mostly doubt."
+        ),
+        "key_pattern": r"^cluster_weights/typical_size$",
+        "order": 297.009,
+    },
+    {
+        "key": "cluster_weights_read",
+        "type": "multi_expert_line",
+        "title": "Clusters: Size of the Read",
+        "y_label": "||read|| / ||h||",
+        "description": (
+            "How far the groups move the block input at exit. 0 at init, where their maps are zero."
+        ),
+        "key_pattern": r"^cluster_weights/read_size$",
+        "order": 297.0091,
+    },
+    {
+        "key": "fast_weights_bar",
+        "type": "multi_expert_line",
+        "title": "Fast Weights: How Close a Correction Has to Be",
+        "y_label": "cosine",
+        "description": (
+            "hinge_sharpened: the fit at which a correction counts as much as taking nothing, by head. Starts at 0.5."
+        ),
+        "key_pattern": r"^fast_weights/bar_h\d+$",
+        "series_noun": "Head",
+        "legend": True,
+        "order": 297.0092,
+    },
+    {
+        "key": "fast_weights_sharpness",
+        "type": "multi_expert_line",
+        "title": "Fast Weights: Sharpness of the Pick",
+        "y_label": "softmax scale",
+        "description": (
+            "hinge_sharpened: high = a head reads its best match alone, low = many at once."
+        ),
+        "key_pattern": r"^fast_weights/sharpness_h\d+$",
+        "series_noun": "Head",
+        "legend": True,
+        "order": 297.0093,
+    },
+    # The cache of support vectors (praxis/fast_weights/hinge_weights/cache.py).
     {
         "key": "fast_weights_cache_spelled",
         "type": "multi_expert_line",
@@ -2505,7 +2686,7 @@ COMPOSITE_METRIC_REGISTRY: list = [
         "legend": True,
         "order": 297.94,
     },
-    # Ghosts (praxis/fast_weights/ghosts.py): the cache's answer against itself.
+    # Ghosts (praxis/fast_weights/hinge_weights/ghosts.py): the cache's answer against itself.
     {
         "key": "fast_weights_ghosts_state",
         "type": "multi_expert_line",
@@ -2576,7 +2757,7 @@ COMPOSITE_METRIC_REGISTRY: list = [
         "key_pattern": r"^fast_weights/ghosts_edit_size$",
         "order": 297.947,
     },
-    # Effort (praxis/fast_weights/effort.py): positions buy the solve's loops.
+    # Effort (praxis/fast_weights/hinge_weights/effort.py): positions buy the solve's loops.
     {
         "key": "fast_weights_effort_skill",
         "type": "multi_expert_line",

@@ -1,10 +1,15 @@
-"""Tests for praxis/fast_weights/cache.py: support vectors that outlive their
+"""Tests for praxis/fast_weights/hinge_weights/cache.py: support vectors that outlive their
 document, kept with the text that made them and priced by what they do."""
 
 import torch
 
 from praxis import PraxisConfig, PraxisForCausalLM
-from praxis.fast_weights.cache import LENGTH, SPAN, SupportCache, effective_count
+from praxis.fast_weights.hinge_weights.cache import (
+    LENGTH,
+    SPAN,
+    SupportCache,
+    effective_count,
+)
 from praxis.metrics.fast_weights_probe import fast_weights_costs
 
 DIM = 32
@@ -269,7 +274,7 @@ def _talker(sets=4, filled=4):
 def test_one_hop_of_both_sides_is_two_conversations_interleaved(monkeypatch):
     """The outer vector after two hops depends on who opened only through its own
     chain: change the cache's opening and the backbone's chain does not move."""
-    import praxis.fast_weights.cache as module
+    import praxis.fast_weights.hinge_weights.cache as module
 
     cache = _talker()
     monkeypatch.setattr(module, "TOLERANCE", 0.0)
@@ -280,7 +285,9 @@ def test_one_hop_of_both_sides_is_two_conversations_interleaved(monkeypatch):
     # The backbone's chain by hand: it opens, the cache hears, the backbone answers.
     first = module._unit_rms(opening)
     keys = torch.nn.functional.normalize(cache.look(cache._wholes), dim=-1)
-    near = DIM**0.5 * torch.nn.functional.normalize(cache.look(first), dim=-1) @ keys.t()
+    near = (
+        DIM**0.5 * torch.nn.functional.normalize(cache.look(first), dim=-1) @ keys.t()
+    )
     near = torch.cat([near, torch.zeros(3, 1)], -1).softmax(-1)[:, :-1]
     heard = module._unit_rms(cache.turn(first) + near @ cache._wholes)
     assert torch.allclose(outer, module._unit_rms(cache.turn(heard) + first), atol=1e-5)
@@ -399,7 +406,15 @@ def test_the_world_says_nothing_about_the_text_but_its_kind():
     world = cache.dashboard_snapshots()["support_constellation"]
     json.dumps(world)
     assert len(world["sets"]) == 5 and len(world["ejected"]) == 2
-    assert set(world["sets"][0]) == {"id", "at", "price", "use", "age", "kinds", "members"}
+    assert set(world["sets"][0]) == {
+        "id",
+        "at",
+        "price",
+        "use",
+        "age",
+        "kinds",
+        "members",
+    }
     letters, digits, space, rest = world["sets"][0]["kinds"]
     assert letters > digits > 0 and abs(letters + digits + space + rest - 1) < 0.01
     for place in world["sets"]:

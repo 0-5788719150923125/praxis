@@ -1,4 +1,4 @@
-"""Tests for praxis/fast_weights/ghosts.py: what the cache answers has to beat itself
+"""Tests for praxis/fast_weights/hinge_weights/ghosts.py: what the cache answers has to beat itself
 in the wrong seats."""
 
 import re
@@ -7,8 +7,8 @@ import pytest
 import torch
 
 from praxis import PraxisConfig, PraxisForCausalLM
-from praxis.fast_weights.cache import SupportCache
-from praxis.fast_weights.ghosts import (
+from praxis.fast_weights.hinge_weights.cache import SupportCache
+from praxis.fast_weights.hinge_weights.ghosts import (
     EDITED,
     PLAIN,
     VERSIONS,

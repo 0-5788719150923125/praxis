@@ -1,6 +1,6 @@
 """A small cache of support vectors that outlive their document.
 
-The corrections in praxis/fast_weights/hinge.py are gone when their document ends.
+The corrections in praxis/fast_weights/hinge_weights/hinge.py are gone when their document ends.
 Here the hardest of them stay. After each trained forward one document is drawn,
 and the positions it surprised the enclave at (verdict above forecast by more than
 ``SURPRISE`` standard deviations) are stored together as one set. Each member holds
@@ -61,7 +61,7 @@ loss, so the function learns to settle soon and to settle alike whoever opens. T
 loss, like the spelling, stops at the cache's own maps.
 
 **Ghosts** (``ghosts``). What the exchange answers is passed on only as far as it can be
-told from itself in the wrong seats (praxis/fast_weights/ghosts.py).
+told from itself in the wrong seats (praxis/fast_weights/hinge_weights/ghosts.py).
 
 The cache is filled in training and only read outside it. Under data parallel
 training every rank uses rank 0's sets: the wrapper broadcasts buffers at each forward.
@@ -75,8 +75,8 @@ import torch
 import torch.nn.functional as F
 from torch import Tensor, nn
 
-from praxis.fast_weights.ghosts import GhostJudge
-from praxis.fast_weights.witness import DECAY
+from praxis.fast_weights.base import DECAY
+from praxis.fast_weights.hinge_weights.ghosts import GhostJudge
 
 # Most members a set can hold, and the fewest that make one.
 LENGTH = 32
@@ -103,9 +103,10 @@ def effective_count(x: Tensor) -> Tensor:
     """How many distinct directions the rows of ``x`` hold: the exponential of the
     entropy of their Gram matrix's spectrum (the Vendi score). ``n`` copies of one
     vector count 1; ``n`` orthogonal vectors count ``n``."""
-    x = F.normalize(x.float(), dim=-1)
-    gram = x.t() @ x if x.shape[0] > x.shape[1] else x @ x.t()
-    share = torch.linalg.eigvalsh(gram / max(x.shape[0], 1)).clamp_min(0)
+    with torch.autocast(x.device.type, enabled=False):
+        x = F.normalize(x.float(), dim=-1)
+        gram = x.t() @ x if x.shape[0] > x.shape[1] else x @ x.t()
+        share = torch.linalg.eigvalsh(gram / max(x.shape[0], 1)).clamp_min(0)
     share = share / share.sum().clamp_min(1e-12)
     return torch.special.entr(share).sum().exp()
 
@@ -189,7 +190,7 @@ class SupportCache(nn.Module):
         self._counted = -COUNT_EVERY
         self._axes: Optional[Tensor] = None
         # Whether this forward may admit a set, and what it admitted: the slot, the
-        # row it came from and the places in it (praxis/fast_weights/effort.py).
+        # row it came from and the places in it (praxis/fast_weights/hinge_weights/effort.py).
         self.admits = True
         self.newcomer: Optional[Tuple[int, int, Tensor]] = None
         self._talk: Optional[Dict[str, Tensor]] = None

@@ -1,6 +1,6 @@
 """Ghosts at the cache's door: what it answers has to beat itself in the wrong seats.
 
-A position's exchange with the cache (praxis/fast_weights/cache.py) ends in one answer.
+A position's exchange with the cache (praxis/fast_weights/hinge_weights/cache.py) ends in one answer.
 It leaves the cache in five versions: as it is, as the model edits it, and as three
 *ghosts*, the same numbers moved and sign-flipped by the quaternion units
 (praxis/transforms/algebra.py). A ghost has the answer's size and content exactly, and

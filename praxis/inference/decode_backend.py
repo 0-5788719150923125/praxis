@@ -231,8 +231,8 @@ class ModelBackend(DecodeBackend):
     @contextlib.contextmanager
     def effort_context(self, level: str):
         """Every forward of the generation is run at ``level``
-        (praxis/fast_weights/effort.py)."""
-        from praxis.fast_weights.effort import EFFORT, Effort
+        (praxis/fast_weights/hinge_weights/effort.py)."""
+        from praxis.fast_weights.hinge_weights.effort import EFFORT, Effort
 
         efforts = [m for m in self.model.modules() if isinstance(m, Effort)]
         if not efforts:

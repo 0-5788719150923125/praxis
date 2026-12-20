@@ -12,7 +12,7 @@ then graded on one document at each sale and at the end, so it is known what eve
 block of loops bought at every position, in bits. It also tries the next loop with 0, 1,
 2, .. rungs of one ladder at one sale, taking turns over ladders and sales, which says
 what every rung buys. The support vectors that document leaves in the cache
-(praxis/fast_weights/cache.py) keep these numbers as receipts, one :class:`Ledger` per
+(praxis/fast_weights/hinge_weights/cache.py) keep these numbers as receipts, one :class:`Ledger` per
 kind of work, with a mark: the state they were in, how far the last loop had moved it,
 and what the enclave said of it.
 
@@ -60,8 +60,8 @@ import torch
 import torch.nn.functional as F
 from torch import Tensor, nn
 
-from praxis.fast_weights.cache import LENGTH, SupportCache, _unit_rms
-from praxis.fast_weights.witness import DECAY
+from praxis.fast_weights.base import DECAY
+from praxis.fast_weights.hinge_weights.cache import LENGTH, SupportCache, _unit_rms
 from praxis.ladders import by_name, ladders
 
 # Share of the loop budget a position may use on average, per level.

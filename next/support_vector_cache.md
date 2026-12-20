@@ -161,6 +161,7 @@ and no text.
 - **Training on the cache.** The text of a dear set is an example worth seeing again.
   That turns the cache into a teacher.
 - **One set made from many.** Documents that surprise the enclave in the same way could
-  share a set.
+  share a set. Measured in [cluster_weights.md](cluster_weights.md): at the same storage,
+  groups across documents say far more about the next correction than stored examples.
 - **Shipping it.** The cache is saved with the model, text included. A published model
   would publish that text, so private data must not be trained on with this profile.

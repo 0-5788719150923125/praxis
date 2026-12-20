@@ -50,6 +50,16 @@ memory. The read is a function of the current state alone, so a solved loop
 keeps a true fixed point. Every temperature starts at ``sqrt(hidden_size)``,
 the scale attention puts on a dot product, so heads that end apart moved there.
 
+Sharp (``sharp``): the sum above takes a little of every correction, and the many that
+do not fit drown the few that do. Here a reader picks. Keys and queries are read from
+the state as the enclave whitens it and start as the same map, and the read is a
+softmax against taking nothing::
+
+    r_t = sum_{s < t} a_ts e_s,   a_t = softmax(tau_h (q_t . k_s - b_h) + log w_s; 0)
+
+A reader with no write closer than ``b_h`` reads next to nothing. ``tau_h`` and ``b_h``
+are learned per head and start at ``sqrt(hidden_size)`` and 1/2.
+
 Window (``window``): how much a write counts falls with its age, one learned
 width per head::
 
@@ -70,17 +80,17 @@ Routing (``routing``):
 
 Witness (``witness``, a number of points; 0 = none): the write decisions are
 also recorded in a constellation the optimizer cannot touch, and the model
-reads that record (praxis/fast_weights/witness.py). Each position's testimony
+reads that record (praxis/fast_weights/hinge_weights/witness.py). Each position's testimony
 is its per-head write weights before routing (one weight under ``ranked``, where
 the heads share it) and its cosine gap.
 
 Cache (``cache``, a number of sets; 0 = none): the positions that surprised the
 enclave most in a document stay behind as one set when it ends, and every later
-document can read them (praxis/fast_weights/cache.py).
+document can read them (praxis/fast_weights/hinge_weights/cache.py).
 
 Effort (``effort``): the cache's vectors keep what more loops of the solve once
 bought, and price the loops for every position that resembles them
-(praxis/fast_weights/effort.py).
+(praxis/fast_weights/hinge_weights/effort.py).
 
 Writes and the corrections read back stay inside one packed document (``block_ids``) and skip
 padding (``valid``).
@@ -93,17 +103,18 @@ import torch
 import torch.nn.functional as F
 from torch import Tensor, nn
 
-from praxis.fast_weights.cache import SupportCache
-from praxis.fast_weights.effort import Effort
+from praxis.fast_weights.base import FastWeights
+from praxis.fast_weights.hinge_weights.cache import SupportCache
+from praxis.fast_weights.hinge_weights.effort import Effort
 from praxis.fast_weights.enclave import Enclave
-from praxis.fast_weights.witness import Witness
+from praxis.fast_weights.hinge_weights.witness import Witness
 
 _ROUTINGS = ("all", "hashed")
 _GRADES = ("hinge", "tempered", "ranked")
 _QUARTERS = 4
 
 
-class HingeFastWeights(nn.Module):
+class HingeWeights(FastWeights):
     """Corrections written by the positions the model got wrong, read by later ones.
 
     Args:
@@ -118,7 +129,9 @@ class HingeFastWeights(nn.Module):
         cache: sets of support vectors kept across documents; 0 builds none.
         exchange: whether positions converse with the cache before they read it.
         ghosts: whether what the exchange answers has to beat its own ghosts
-            (praxis/fast_weights/ghosts.py); needs ``exchange``.
+            (praxis/fast_weights/hinge_weights/ghosts.py); needs ``exchange``.
+        sharp: whether a reader picks the writes that fit it (see the module docstring);
+            needs the ``ranked`` grade, whose enclave whitens the state.
         effort: whether positions buy the solve's loops; needs ``exchange`` and the
             equilibrium solve.
     """
@@ -135,6 +148,7 @@ class HingeFastWeights(nn.Module):
         exchange: bool = False,
         effort: bool = False,
         ghosts: bool = False,
+        sharp: bool = False,
     ) -> None:
         super().__init__()
         if routing not in _ROUTINGS:
@@ -145,6 +159,8 @@ class HingeFastWeights(nn.Module):
             raise ValueError("bend needs the ranked grade, whose grader it bends")
         if cache and grade != "ranked":
             raise ValueError("cache needs the ranked grade, whose surprise fills it")
+        if sharp and grade != "ranked":
+            raise ValueError("sharp needs the ranked grade, whose enclave whitens")
         if ghosts and not (cache and exchange):
             raise ValueError("ghosts need the cache and its exchange")
         if effort and not (cache and exchange):
@@ -176,6 +192,11 @@ class HingeFastWeights(nn.Module):
         self.key = nn.Linear(dim, dim, bias=False)
         self.output = nn.Linear(dim, dim, bias=False)
         nn.init.zeros_(self.output.weight)
+        self.sharp = sharp
+        if sharp:
+            self.key.load_state_dict(self.query.state_dict())
+            self.log_sharpness = nn.Parameter(torch.full((heads,), 0.5 * math.log(dim)))
+            self.bar = nn.Parameter(torch.full((heads,), 0.5))
         # W = exp(log_width), in positions.
         self.log_width = (
             nn.Parameter(torch.arange(heads, dtype=torch.float32) * math.log(2.0))
@@ -202,15 +223,13 @@ class HingeFastWeights(nn.Module):
         # Probes: ``off`` drops the read; ``unhashed`` routes every write to
         # every head; ``pooled`` gives every head the heads' mean temperature;
         # ``ungraded`` gives every write the running mean verdict; ``unwindowed``
-        # spreads each reader's total over its writes with no regard to age.
-        self.off = False
+        # spreads each reader's total over its writes with no regard to age;
+        # ``blunt`` reads by the sum where ``sharp`` would pick.
         self.unhashed = False
         self.pooled = False
         self.ungraded = False
         self.unwindowed = False
-        self._input: Optional[Tensor] = None
-        self._valid: Optional[Tensor] = None
-        self._block_ids: Optional[Tensor] = None
+        self.blunt = False
         self._loops: List[Tensor] = []
         self._readings: Dict[str, float] = {}
 
@@ -218,6 +237,7 @@ class HingeFastWeights(nn.Module):
         return (
             f"dim={self.dim}, heads={self.heads}, routing={self.routing}, "
             f"grade={self.grade}, window={self.log_width is not None}, "
+            f"sharp={self.sharp}, "
             f"cache={self.cache.sets if self.cache is not None else 0}, "
             f"effort={self._sells}"
         )
@@ -237,13 +257,7 @@ class HingeFastWeights(nn.Module):
         valid: Optional[Tensor] = None,
         block_ids: Optional[Tensor] = None,
     ) -> None:
-        """Hold this forward's decoder input (the targets), padding and documents."""
-        self._input = inputs.detach()
-        shape = inputs.shape[:2]
-        self._valid = valid if valid is not None and valid.shape == shape else None
-        self._block_ids = (
-            block_ids if block_ids is not None and block_ids.shape == shape else None
-        )
+        super().begin(inputs, valid, block_ids)
         self._loops = []
         if self.cache is not None:
             self.cache.begin()
@@ -271,7 +285,7 @@ class HingeFastWeights(nn.Module):
             self.enclave.release()
         if self.cache is not None:
             self.cache.release()
-        self._input = self._valid = self._block_ids = None
+        super().release()
         self._loops = []
 
     def _window(self, position: Tensor) -> Tensor:
@@ -286,50 +300,20 @@ class HingeFastWeights(nn.Module):
             scale = scale.mean().expand_as(scale)
         return scale.exp()
 
-    def forward(self, hidden_states: Tensor) -> Tensor:
-        targets = self._input
-        if targets is None or self.off:
-            return hidden_states
-        if targets.shape != hidden_states.shape:
-            raise ValueError(
-                "fast_weights grades each position against the decoder input one "
-                "position later, so the sequence cannot change length inside the "
-                f"loop (got state {tuple(hidden_states.shape)} against input "
-                f"{tuple(targets.shape)})."
-            )
+    def read(self, hidden_states: Tensor) -> Optional[Tensor]:
+        position, valid, same_doc, seen, graded = self.sight(hidden_states)
         batch, length, dim = hidden_states.shape
         if length < 2:
-            return hidden_states
-        device = hidden_states.device
+            return None
         heads, head_dim = self.heads, dim // self.heads
-
-        valid = self._valid
-        if valid is None:
-            valid = torch.ones(batch, length, dtype=torch.bool, device=device)
-        valid = valid.to(device=device, dtype=torch.bool)
         docs = self._block_ids
-        same_doc = (
-            torch.ones(batch, length, length, dtype=torch.bool, device=device)
-            if docs is None
-            else docs.unsqueeze(2) == docs.unsqueeze(1)
-        )  # [B, T, T]
-        position = torch.arange(length, device=device)
 
         # The trained solve only; every loop there has a graph, so the calls
         # are the solve's loops in order.
         record = self.training and torch.is_grad_enabled()
 
         # Grade: position s against the true next input and every input it has seen.
-        answer = F.normalize(targets.to(self.output.weight.dtype), dim=-1)  # x_j
-        seen = (position[:-1].view(1, -1, 1) >= position.view(1, 1, -1)) & same_doc[
-            :, :-1
-        ]
-        seen = seen & valid.unsqueeze(1)  # [B, s, j]
-        graded = (
-            valid[:, :-1]
-            & valid[:, 1:]
-            & torch.diagonal(same_doc, offset=1, dim1=1, dim2=2)
-        )  # s has a next input in its own document
+        answer = F.normalize(self._input.to(self.output.weight.dtype), dim=-1)  # x_j
         grades = None
         if self.enclave is not None:
             grades = self.enclave.grade(hidden_states, answer, seen, graded, record)
@@ -350,13 +334,16 @@ class HingeFastWeights(nn.Module):
         weight = weight.permute(0, 2, 1)  # [B, H, T-1]
 
         # Write: the correction, keyed by the state.
+        place = hidden_states
+        if self.sharp:
+            place = self.enclave.whiten(hidden_states).to(answer.dtype)
         error = correction.reshape(batch, length - 1, heads, head_dim)
         keys = F.normalize(
-            self.key(hidden_states[:, :-1]).view(batch, length - 1, heads, head_dim),
+            self.key(place[:, :-1]).view(batch, length - 1, heads, head_dim),
             dim=-1,
         )
         queries = F.normalize(
-            self.query(hidden_states).view(batch, length, heads, head_dim), dim=-1
+            self.query(place).view(batch, length, heads, head_dim), dim=-1
         )
 
         # Read: position t sees the writes of s < t in its own document.
@@ -386,7 +373,10 @@ class HingeFastWeights(nn.Module):
                 votes.expand(batch, heads, length, length - 1), correction
             )
         affinity = torch.einsum("bthd,bshd->bhts", queries, keys)
-        mix = affinity * mass / (1.0 + mass.sum(-1, keepdim=True))
+        if self.sharp and not self.blunt:
+            mix = self._pick(affinity, mass)
+        else:
+            mix = affinity * mass / (1.0 + mass.sum(-1, keepdim=True))
         read = torch.einsum("bhts,bshd->bthd", mix, error).reshape(batch, length, dim)
         shift = self.output(read).to(hidden_states.dtype)
 
@@ -418,7 +408,18 @@ class HingeFastWeights(nn.Module):
         if record:
             straight = hit if grades is None else grades.straight
             self._record(weight, hit, straight, graded, seen, shift, hidden_states)
-        return hidden_states + shift
+        return shift
+
+    def _pick(self, affinity: Tensor, mass: Tensor) -> Tensor:
+        """The share of each write in each read, ``[B, H, t, s]``; what is missing from
+        one is the share of taking nothing."""
+        scale = self.log_sharpness.exp().view(-1, 1, 1)
+        scores = (scale * (affinity - self.bar.view(-1, 1, 1))).float()
+        # A write that counts for nothing is closed, with no log of 0 for the gradient.
+        scores = scores + mass.float().clamp_min(1e-12).log()
+        scores = scores.masked_fill(mass <= 0, float("-inf"))
+        nothing = torch.zeros_like(scores[..., :1])
+        return torch.cat([scores, nothing], -1).softmax(-1)[..., :-1].to(mass.dtype)
 
     def _grade_by_gradient(
         self,
@@ -559,6 +560,33 @@ class HingeFastWeights(nn.Module):
             readings["head_load"] = exit_["head_load"]
         return readings
 
+    def probes(self) -> List[Tuple[str, Any, str]]:
+        runs = super().probes()
+        if self.routing == "hashed":
+            runs.append(("unhashed", self, "unhashed"))
+        if self.witness is not None:
+            runs.append(("witness", self.witness, "shuffled"))
+        if self.grade == "tempered":
+            runs.append(("pooled", self, "pooled"))
+        if self.enclave is not None:
+            runs.append(("ungraded", self, "ungraded"))
+            runs.append(("enclave", self.enclave, "shuffled"))
+            if self.enclave.bend:
+                runs.append(("straight", self.enclave, "straight"))
+        if self.log_width is not None:
+            runs.append(("unwindowed", self, "unwindowed"))
+        if self.sharp:
+            runs.append(("blunt", self, "blunt"))
+        if self.cache is not None:
+            runs.append(("cache", self.cache, "off"))
+            runs.append(("cache_shuffled", self.cache, "shuffled"))
+            if self.cache.exchange:
+                runs.append(("exchange", self.cache, "silent"))
+            if self.cache.judge is not None:
+                for flag in ("ghosted", "unjudged", "unedited"):
+                    runs.append((flag, self.cache.judge, flag))
+        return runs
+
     def get_metrics(self) -> Dict[str, float]:
         if not self._readings:
             return {}
@@ -575,6 +603,12 @@ class HingeFastWeights(nn.Module):
         if self.log_width is not None:
             for h, value in enumerate(self.log_width.detach().float().exp().tolist()):
                 metrics[f"fast_weights/window_h{h}"] = value
+        if self.sharp:
+            for h, value in enumerate(self.bar.detach().float().tolist()):
+                metrics[f"fast_weights/bar_h{h}"] = value
+            sharpness = self.log_sharpness.detach().float().exp().tolist()
+            for h, value in enumerate(sharpness):
+                metrics[f"fast_weights/sharpness_h{h}"] = value
         for part in (self.witness, self.enclave, self.cache, self.effort):
             if part is not None:
                 for key, value in part.get_metrics().items():

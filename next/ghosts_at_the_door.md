@@ -1,7 +1,7 @@
 # Ghosts at the cache's door: an answer has to beat itself in the wrong seats
 
 > Status: **built, on `--omega`, not run** (2026-12-18). `--fast-weights
-> hinge_ghosted` (`praxis/fast_weights/ghosts.py`). Opened from the ghost features
+> hinge_ghosted` (`praxis/fast_weights/hinge_weights/ghosts.py`). Opened from the ghost features
 > ([ghost_features.md](ghost_features.md)): a non-degenerate algebra moves and
 > sign-flips a block of weights without losing anything, so it offers a third way in
 > or out of the enclave, and a Siamese module could learn to tell those ghosts from

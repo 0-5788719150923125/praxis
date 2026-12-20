@@ -867,7 +867,7 @@ def test_the_world_is_drawn_on_the_dynamics_tab(window, app_url):
     """Through the tab's own path: payloads in, a lit planet and its caption out."""
     page, errors = window, []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    from praxis.fast_weights.cache import SupportCache
+    from praxis.fast_weights.hinge_weights.cache import SupportCache
 
     dynamics = {
         "status": "ok",

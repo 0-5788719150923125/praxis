@@ -1,12 +1,12 @@
-"""Tests for praxis/fast_weights/effort.py: positions buy the loops of the solve at a
+"""Tests for praxis/fast_weights/hinge_weights/effort.py: positions buy the loops of the solve at a
 price, on the forecasts of support vectors that kept what more loops once bought."""
 
 import pytest
 import torch
 
 from praxis import PraxisConfig, PraxisForCausalLM
-from praxis.fast_weights.cache import LENGTH, SupportCache
-from praxis.fast_weights.effort import (
+from praxis.fast_weights.hinge_weights.cache import LENGTH, SupportCache
+from praxis.fast_weights.hinge_weights.effort import (
     CYCLE,
     EFFORT,
     PRICED,

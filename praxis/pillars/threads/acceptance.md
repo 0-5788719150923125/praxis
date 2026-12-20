@@ -165,7 +165,7 @@ One Dataset to Rule Them All\texttrademark{}
 asks questions about a small world and answers them by running a program over it.
 Conversations have no such program, but their text still decides where compute goes:
 at every position, the model either predicted the next word with margin to spare or it
-did not. Praxis's hinge fast weights act on that difference. With margin to spare, a
+did not. Hinge weights act on that difference. With margin to spare, a
 position writes nothing; inside the margin, it writes its correction for later ones
 to read. A conversation's memory is a cache of its support vectors, noise included.
 

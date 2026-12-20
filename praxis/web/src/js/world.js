@@ -1,5 +1,5 @@
 /**
- * The enclave's world: the cache of support vectors (praxis/fast_weights/cache.py)
+ * The enclave's world: the cache of support vectors (praxis/fast_weights/hinge_weights/cache.py)
  * as a planet seen from inside. The ground curves up and over on every side, and
  * the enclave burns at the center.
  *

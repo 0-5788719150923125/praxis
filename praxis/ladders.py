@@ -2,7 +2,7 @@
 
 A module that can do more or less for each position, at a cost, describes the extra
 work as a ladder of rungs. Every rung needs the ones below it. An effort market
-(praxis/fast_weights/effort.py) finds the ladders in a decoder, learns from
+(praxis/fast_weights/hinge_weights/effort.py) finds the ladders in a decoder, learns from
 its stored support vectors what each rung is worth to whom, and orders.
 
 To put something up for sale, inherit :class:`Ladder` beside ``nn.Module``, name it in

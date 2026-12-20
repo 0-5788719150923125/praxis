@@ -171,7 +171,7 @@ What it maps to:
 - A record the optimizer cannot touch stays an honest measurement: a model that
   could train its witness would learn to make it say whatever lowers the loss.
 
-As built (praxis/fast_weights/witness.py): testimony = a position's 8 per-head
+As built (praxis/fast_weights/hinge_weights/witness.py): testimony = a position's 8 per-head
 write weights and its cosine gap; 16 points from fixed noise; running-average
 updates (decay 0.99) once per trained forward, from the exit loop, so the solve
 stays one function; points winning under a tenth of an even share restart on

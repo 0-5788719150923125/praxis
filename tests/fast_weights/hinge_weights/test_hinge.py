@@ -1,12 +1,14 @@
-"""Tests for praxis/fast_weights/hinge.py: corrections written by the prefix's
+"""Tests for praxis/fast_weights/hinge_weights/hinge.py: corrections written by the prefix's
 support vectors, read by later positions, inside an equilibrium solve."""
 
+import pytest
 import torch
+import torch.nn.functional as F
 from torch import nn
 
 from praxis import PraxisConfig, PraxisForCausalLM, registry
 from praxis.containers import LossContainer
-from praxis.fast_weights.hinge import HingeFastWeights
+from praxis.fast_weights.hinge_weights.hinge import HingeWeights
 from praxis.metrics.fast_weights_probe import fast_weights_costs
 
 
@@ -34,7 +36,7 @@ def _decoder(**overrides):
 
 def _module(routing="all", seed=0, grade="hinge"):
     torch.manual_seed(seed)
-    module = HingeFastWeights(_config(), routing=routing, grade=grade)
+    module = HingeWeights(_config(), routing=routing, grade=grade)
     with torch.no_grad():
         module.output.weight.normal_(0.0, 0.3)
     return module
@@ -140,10 +142,22 @@ def test_the_trained_solve_reports_its_readings():
     decoder = _decoder().train()
     decoder(torch.randn(2, 6, 32), losses=LossContainer())
     metrics = decoder.get_metrics()
-    for key in ("support_share", "hit_rate", "hit_chance", "write_first",
-                "write_exit", "writers_first", "writers_exit", "read_size",
-                "scale", "writers_h0", "write_h3", "write_q1", "write_q4",
-                "writers_l0"):
+    for key in (
+        "support_share",
+        "hit_rate",
+        "hit_chance",
+        "write_first",
+        "write_exit",
+        "writers_first",
+        "writers_exit",
+        "read_size",
+        "scale",
+        "writers_h0",
+        "write_h3",
+        "write_q1",
+        "write_q4",
+        "writers_l0",
+    ):
         assert f"fast_weights/{key}" in metrics, key
     assert "fast_weights/head_load" not in metrics
     assert "fast_weights/temperature_h0" not in metrics
@@ -158,7 +172,7 @@ def test_the_tempered_solve_reports_a_temperature_per_head():
     decoder(torch.randn(2, 6, 32), losses=LossContainer())
     metrics = decoder.get_metrics()
     temps = [metrics[f"fast_weights/temperature_h{h}"] for h in range(4)]
-    assert all(abs(t - 32 ** 0.5) < 1e-4 for t in temps)
+    assert all(abs(t - 32**0.5) < 1e-4 for t in temps)
     assert "fast_weights/support_share" not in metrics
     assert "fast_weights/scale" not in metrics
 
@@ -241,7 +255,7 @@ def test_the_probe_reports_bits_lost():
     )
     model = PraxisForCausalLM(config).eval()
     for module in model.modules():
-        if isinstance(module, HingeFastWeights):
+        if isinstance(module, HingeWeights):
             with torch.no_grad():
                 module.output.weight.normal_(0.0, 0.3)
     ids = torch.randint(0, 64, (2, 12))
@@ -262,8 +276,9 @@ def test_the_probe_reports_bits_lost():
     costs = fast_weights_costs(model, ids)
     assert set(costs) == {"val_fast_weights_swap", "val_fast_weights_pooled"}
     assert all(torch.isfinite(v) for v in costs.values())
-    assert not any(m.off or m.unhashed for m in model.modules()
-                   if isinstance(m, HingeFastWeights))
+    assert not any(
+        m.off or m.unhashed for m in model.modules() if isinstance(m, HingeWeights)
+    )
 
 
 def test_a_decoder_that_cannot_hand_over_its_input_refuses():
@@ -314,7 +329,7 @@ def test_the_constellation_moves_only_in_a_trained_forward():
 
 
 def test_the_witness_read_is_causal():
-    module = HingeFastWeights(_config(), grade="tempered", witness=8).eval()
+    module = HingeWeights(_config(), grade="tempered", witness=8).eval()
     torch.manual_seed(0)
     with torch.no_grad():
         module.witness.read.weight.normal_(0.0, 0.5)
@@ -351,7 +366,7 @@ def test_the_probe_reads_another_rows_record():
         )
     ).eval()
     for module in model.modules():
-        if isinstance(module, HingeFastWeights):
+        if isinstance(module, HingeWeights):
             with torch.no_grad():
                 module.witness.read.weight.normal_(0.0, 0.5)
     ids = torch.randint(0, 64, (2, 12))
@@ -368,7 +383,7 @@ def _enclave_module(seed=0, noise=0.3):
     """A module whose reads are open and whose grader was fitted on a world where
     the next input is a fixed linear map of the state, plus noise."""
     torch.manual_seed(seed)
-    module = HingeFastWeights(_config(), grade="ranked", window=True, witness=8)
+    module = HingeWeights(_config(), grade="ranked", window=True, witness=8)
     with torch.no_grad():
         module.output.weight.normal_(0.0, 0.3)
         module.enclave.read.weight.normal_(0.0, 0.3)
@@ -431,7 +446,7 @@ def test_the_enclave_learns_to_grade_from_statistics_alone():
 
 
 def test_the_enclave_solves_the_ridge_regression():
-    module = HingeFastWeights(_config(), grade="ranked")
+    module = HingeWeights(_config(), grade="ranked")
     module.train()
     x, h = torch.randn(4, 40, 32), torch.randn(4, 40, 32) + 2.0
     _read(module, x, h)
@@ -505,7 +520,7 @@ def test_the_enclave_read_is_causal_and_stays_in_its_document():
 
 
 def test_a_window_passes_the_newest_write_whole_and_fades_the_rest():
-    module = HingeFastWeights(_config(), window=True)
+    module = HingeWeights(_config(), window=True)
     window = module._window(torch.arange(12))  # [H, t, s]
     assert torch.allclose(module.log_width.exp(), torch.tensor([1.0, 2.0, 4.0, 8.0]))
     assert torch.allclose(window[:, 9, 8], torch.ones(4))
@@ -547,10 +562,20 @@ def test_the_enclave_solve_reports_its_readings():
     for _ in range(2):
         decoder(torch.randn(2, 8, 32), losses=LossContainer())
     metrics = decoder.get_metrics()
-    for key in ("hit_rate", "hit_chance", "write_exit", "writers_exit", "window_h0",
-                "window_h3", "agreement_h0", "forecast_correlation",
-                "enclave_movement", "enclave_read_size", "enclave_dropped",
-                "witness_usage"):
+    for key in (
+        "hit_rate",
+        "hit_chance",
+        "write_exit",
+        "writers_exit",
+        "window_h0",
+        "window_h3",
+        "agreement_h0",
+        "forecast_correlation",
+        "enclave_movement",
+        "enclave_read_size",
+        "enclave_dropped",
+        "witness_usage",
+    ):
         assert f"fast_weights/{key}" in metrics, key
     for key in ("scale", "temperature_h0", "writers_h0"):
         assert f"fast_weights/{key}" not in metrics, key
@@ -571,7 +596,7 @@ def test_the_probe_costs_every_part_of_the_enclave():
     for _ in range(3):
         model(input_ids=ids, labels=ids[:, 1:].contiguous())
     model.eval()
-    fast = [m for m in model.modules() if isinstance(m, HingeFastWeights)]
+    fast = [m for m in model.modules() if isinstance(m, HingeWeights)]
     with torch.no_grad():
         for module in fast:
             module.output.weight.normal_(0.0, 0.5)
@@ -605,7 +630,7 @@ def test_the_enclave_signals_arrive_standardized():
 def test_misses_bend_the_line_within_their_document():
     """A document whose next input follows a map the statistics never saw."""
     torch.manual_seed(0)
-    module = HingeFastWeights(_config(), grade="ranked", bend=True)
+    module = HingeWeights(_config(), grade="ranked", bend=True)
     module.world = torch.randn(32, 32)
     module.train()
     for _ in range(30):
@@ -625,7 +650,7 @@ def test_misses_bend_the_line_within_their_document():
 
 def test_the_bend_is_causal_and_stays_in_its_document():
     torch.manual_seed(0)
-    module = HingeFastWeights(_config(), grade="ranked", bend=True)
+    module = HingeWeights(_config(), grade="ranked", bend=True)
     module.world = torch.randn(32, 32)
     module.train()
     for _ in range(10):
@@ -646,3 +671,43 @@ def test_the_bend_is_causal_and_stays_in_its_document():
         before = _read(module, x, h, block_ids=docs)
         after = _read(module, x3, h3, block_ids=docs)
         assert torch.allclose(before[:, 6:], after[:, 6:], atol=1e-5)
+
+
+# --- the sharp read ----------------------------------------------------------------
+
+
+def test_sharp_needs_the_enclave_that_whitens():
+    with pytest.raises(ValueError, match="sharp needs the ranked grade"):
+        HingeWeights(PraxisConfig(hidden_size=32, num_heads=4), sharp=True)
+
+
+def test_a_sharp_reader_picks_what_fits_or_nothing():
+    module = HingeWeights(
+        PraxisConfig(hidden_size=32, num_heads=4), grade="ranked", sharp=True
+    )
+    assert torch.equal(module.key.weight, module.query.weight)
+    affinity = torch.full((1, 4, 1, 3), -0.2)
+    mass = torch.ones(1, 4, 1, 3)
+    assert module._pick(affinity, mass).sum(-1).max() < 0.1  # nothing fits
+    affinity[..., 1] = 1.0
+    picked = module._pick(affinity, mass)
+    assert (picked[..., 1] > 0.9).all()
+    mass[..., 1] = 0.0  # what writes nothing cannot be picked
+    assert module._pick(affinity, mass)[..., 1].max() == 0
+    (module._pick(affinity.requires_grad_(), mass)).sum().backward()
+    assert affinity.grad.isfinite().all() and module.bar.grad.isfinite().all()
+
+
+def test_the_whitener_undoes_the_states_covariance():
+    from praxis.fast_weights.enclave import Enclave, Lesson
+
+    enclave = Enclave(8, heads=0)
+    mix = torch.diag(torch.linspace(0.5, 2.0, 8)) + torch.full((8, 8), 0.2).triu(1)
+    state = torch.randn(4, 500, 8) @ mix + 2.0
+    answer = F.normalize(torch.randn(4, 500, 8), dim=-1)
+    ones = torch.ones(4, 500)
+    none = torch.zeros(0)
+    enclave._update(Lesson(state, answer, answer, ones, ones, ones > 0), none, none)
+    white = (state.flatten(0, 1) - enclave.mean_state) @ enclave.whitener.t()
+    assert torch.allclose(white.t() @ white / len(white), torch.eye(8), atol=0.1)
+    assert torch.allclose(enclave.whiten(state).norm(dim=-1), ones, atol=1e-4)

@@ -1,6 +1,6 @@
 """What do the loops a position buys get it?
 
-Under an effort profile (praxis/fast_weights/effort.py) each position buys its own
+Under an effort profile (praxis/fast_weights/hinge_weights/effort.py) each position buys its own
 share of the solve. This probe re-runs the batch at every level and reports the bits
 lost against the full solve. At the tightest budget it also hands every position
 another's bid, so the same loops go to the wrong places: what that costs is what the
@@ -13,7 +13,7 @@ from typing import Dict
 import torch
 from torch import Tensor, nn
 
-from praxis.fast_weights.effort import EFFORT, Effort
+from praxis.fast_weights.hinge_weights.effort import EFFORT, Effort
 from praxis.ladders import by_name, ladders
 from praxis.metrics.source_probe import _nll_bits
 

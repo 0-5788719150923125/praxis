@@ -98,7 +98,7 @@ def parse_generation_kwargs(value: Any) -> Dict[str, Any]:
             f"{', '.join(sorted(PRAXIS_GENERATION_KEYS))}."
         )
     if "effort" in kwargs:
-        from praxis.fast_weights.effort import EFFORT
+        from praxis.fast_weights.hinge_weights.effort import EFFORT
 
         if kwargs["effort"] not in EFFORT:
             raise ValueError(
