@@ -18,7 +18,9 @@ from torch import Tensor, nn
 
 class Ladder:
     """Work for sale. An order is carried out once, by the next call. What it found is
-    kept (``shelf``) and used by every later call of the solve, until the next order."""
+    kept (``shelf``) and used by every later call of the solve, until the next order.
+    The gradient reaches only the latest purchase: an older one stays on the shelf
+    detached, or the solve would hold the graph of every loop that bought."""
 
     ladder: str = ""
     rungs: int = 0

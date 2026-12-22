@@ -89,6 +89,23 @@ def test_a_purchase_is_read_once_and_held(inputs):
     assert same[buyers == 0].all() and not same[0, 40:50].any()
 
 
+def test_only_the_latest_purchase_keeps_its_graph(inputs):
+    x, docs = inputs
+    reach = _attention()
+    first, later = x.clone().requires_grad_(), x.clone().requires_grad_()
+    reach.open_sale()
+    reach.order(torch.full((2, LENGTH), reach.rungs))
+    reach(first, block_ids=docs)
+    buyers = torch.zeros(2, LENGTH, dtype=torch.long)
+    buyers[:, 40:50] = 3
+    reach.order(buyers)
+    reach(later, block_ids=docs)
+    total = sum(part.sum() for part in reach.shelf)
+    reach.close_sale()
+    old, new = torch.autograd.grad(total, (first, later), allow_unused=True)
+    assert old is None and new is not None
+
+
 def test_documents_and_the_future_stay_unread(inputs):
     x, docs = inputs
     reach = _attention()

@@ -229,7 +229,7 @@ class ReachAttention(Ladder, SelfAttention):
                     torch.where(
                         take if new.dim() == 3 else take.unsqueeze(-1), new, was
                     )
-                    for new, was in zip(found, old)
+                    for new, was in zip(found, (x.detach() for x in old))
                 )
             )
         self.shelf = found

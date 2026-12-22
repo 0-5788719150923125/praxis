@@ -239,7 +239,7 @@ class FigureEight(Ladder, nn.Module):
         if not self.on_sale:
             return told
         if self.shelf is not None:
-            told = torch.where((bought > 0).unsqueeze(-1), told, self.shelf)
+            told = torch.where((bought > 0).unsqueeze(-1), told, self.shelf.detach())
         self.shelf = told
         return told
 

@@ -25,23 +25,22 @@
 #     also price the work: every position buys its own loops, how far back it
 #     reads, and how finely it looks at the route its document walked
 #     (next/priced_effort.md, next/folded_eight.md). What the cache answers has
-#     to beat its own ghosts to get through (next/ghosts_at_the_door.md).
-#     Beside it, every correction joins one of 2,048 groups of similar positions
-#     shared by all text (next/cluster_weights.md).
-#     fast_weights none -> hinge_clustered, attention_type self_attention ->
-#     infini_reach, winding none -> figure_eight, operators none -> arithmetic,
-#     and odtrta factored, which puts arithmetic in the data. Seed, optimizer
-#     and batch are beta's; device is cuda here and cpu there. At step 0, full
-#     effort is beta: every added read starts at zero, and reading everything is
-#     beta's attention.
+#     to beat its own ghosts to get through (next/ghosts_at_the_door.md). Beside
+#     it, every correction joins one of 2,048 groups of similar positions shared
+#     by all text (next/cluster_weights.md). fast_weights none ->
+#     hinge_clustered, attention_type self_attention -> infini_reach, winding
+#     none -> figure_eight, operators none -> arithmetic, and odtrta factored,
+#     which puts arithmetic in the data. Seed, optimizer and batch are beta's;
+#     device is cuda here and cpu there. At step 0, full effort is beta: every
+#     added read starts at zero, and reading everything is beta's attention.
 #
-#     THE CACHE (praxis/fast_weights/hinge_weights/cache.py): after each trained forward, the
-#     positions that surprised the enclave most in one document are stored as a
-#     variable-length set, 64 sets in all. Each vector keeps the 16 tokens that
-#     end with what was missed, and a learned map has to spell them from the
-#     vector. What the map makes of a set is what every later document can read.
-#     A set is priced by the loss that losing it would cost, and the cheapest
-#     leaves.
+#     THE CACHE (praxis/fast_weights/hinge_weights/cache.py): after each trained
+#     forward, the positions that surprised the enclave most in one document are
+#     stored as a variable-length set, 64 sets in all. Each vector keeps the 16
+#     tokens that end with what was missed, and a learned map has to spell them
+#     from the vector. What the map makes of a set is what every later document
+#     can read. A set is priced by the loss that losing it would cost, and the
+#     cheapest leaves.
 #
 #     THE EXCHANGE (same file): the backbone and the cache apply one shared
 #     function from a vector to a vector, at the same moments, up to 8 hops,
@@ -53,14 +52,14 @@
 #     correction, and the reverse, with its own set closed, and the two
 #     conversations are pulled together.
 #
-#     GHOSTS (praxis/fast_weights/hinge_weights/ghosts.py): the exchange's answer leaves the
-#     cache in five versions: as it is, as the model edits it, and as three
-#     ghosts, the same numbers moved and sign-flipped by the quaternion units. A
-#     Siamese judge scores each against the state and a hinge passes on the
-#     best. Versions stand at right angles, so an undecided judge lets little
-#     through. The judge is taught on the stored vectors alone, where the true
-#     correction is known: it has to beat its ghosts (the right seats) and
-#     corrections made elsewhere (the right state).
+#     GHOSTS (praxis/fast_weights/hinge_weights/ghosts.py): the exchange's
+#     answer leaves the cache in five versions: as it is, as the model edits it,
+#     and as three ghosts, the same numbers moved and sign-flipped by the
+#     quaternion units. A Siamese judge scores each against the state and a
+#     hinge passes on the best. Versions stand at right angles, so an undecided
+#     judge lets little through. The judge is taught on the stored vectors
+#     alone, where the true correction is known: it has to beat its ghosts (the
+#     right seats) and corrections made elsewhere (the right state).
 #
 #     CLUSTERS (praxis/fast_weights/cluster_weights): the cache keeps the few
 #     hardest positions. This keeps all of them, as averages over groups of
@@ -72,15 +71,15 @@
 #     SHARPER READ (hinge.py): a position now picks which of its document's
 #     corrections to read, or none, where it used to take a little of each.
 #
-#     EFFORT (praxis/fast_weights/hinge_weights/effort.py): two loops are free. After loops 2,
-#     4, 8 and 16 the next block is for sale. Half of the training steps run in
-#     full, and there each stored vector gets a receipt: the bits every block
-#     bought it. A position bids what its nearest vectors gained, and pays the
-#     price at which the bids spend the budget: an eighth, a quarter or half of
-#     the loops. Positions that stop hold their state, and one last loop is run
-#     by all. Each purchase writes one new support vector, which that position's
-#     later loops read. Served text runs at high; effort=low in the generation
-#     settings turns it down.
+#     EFFORT (praxis/fast_weights/hinge_weights/effort.py): two loops are free.
+#     After loops 2, 4, 8 and 16 the next block is for sale. Half of the
+#     training steps run in full, and there each stored vector gets a receipt:
+#     the bits every block bought it. A position bids what its nearest vectors
+#     gained, and pays the price at which the bids spend the budget: an eighth,
+#     a quarter or half of the loops. Positions that stop hold their state, and
+#     one last loop is run by all. Each purchase writes one new support vector,
+#     which that position's later loops read. Served text runs at high;
+#     effort=low in the generation settings turns it down.
 #
 #     REACH (praxis/attention/reach.py): the other depth for sale. For free, a
 #     position attends to its own 32-patch segment and the one before it. At the
@@ -129,19 +128,18 @@
 #     positions 0.1% and a network of the same size 1.9%, and the groups were
 #     still gaining when the text ran out. Read them by their height above the
 #     average line: early on the predictor trails the model, and any memory
-#     picks up that shared error. This card says whether the gap holds
-#     while the model moves. Do Bigger Groups Know More: a gap that closes is
-#     where the gain ends. What S-Means is Worth: lines together = streaming is
-#     enough. Then Cost of Closing Them, on validation text, which decides: the
-#     groups can know more and the trunk still have no use for it. Cost of the
-#     Wrong Group: 0 = any group will do. Cost of a Blunt Read: the sharper read.
+#     picks up that shared error. This card says whether the gap holds while the
+#     model moves. Do Bigger Groups Know More: a gap that closes is where the
+#     gain ends. What S-Means is Worth: lines together = streaming is enough.
+#     Then Cost of Closing Them, on validation text, which decides: the groups
+#     can know more and the trunk still have no use for it. Cost of the Wrong
+#     Group: 0 = any group will do. Cost of a Blunt Read: the sharper read.
 #
-#     THEN THE CACHE: Support Vector Cache: Cost of Closing It, on
-#     validation text. Positive = other documents' hard cases help this one.
-#     Cost of the Wrong Set: near 0 = any set will do. Patterns Held (K): the
-#     first try at this (8fa845a5e, hinge_cached, stopped at step 152) priced
-#     its sets at 0, and the same map in a short check told 64 sets apart as
-#     about 2.
+#     THEN THE CACHE: Support Vector Cache: Cost of Closing It, on validation
+#     text. Positive = other documents' hard cases help this one. Cost of the
+#     Wrong Set: near 0 = any set will do. Patterns Held (K): the first try at
+#     this (8fa845a5e, hinge_cached, stopped at step 152) priced its sets at 0,
+#     and the same map in a short check told 64 sets apart as about 2.
 #
 #     THEN THE EXCHANGE: Cost of Silence, whether it is used. Stored Vectors
 #     Answered by the Others: 0 = chance. Does It Matter Who Spoke First, and
@@ -254,17 +252,12 @@ attention_type: infini_reach
 # Each profile names what writes, what is written and how writes are routed.
 # Needs the sequential decoder, which hands the module its input.
 #
-# Options: none, hinge, hinge_tempered, hinge_witnessed, hinge_enclave,
-#     hinge_cached, hinge_exchange, hinge_effort, hinge_ghosted, hinge_hashed
+# Options: 13 of them, described in docs/fast-weights.md
 # Default: none
 #
-# hinge_ghosted: hinge_effort, and what the cache answers leaves it in five
-#     versions: as it is, as the model edits it, and as three ghosts, the same
-#     numbers moved and sign-flipped by the quaternion units. A Siamese judge
-#     scores each against the state, and a hinge passes on the best. The judge
-#     is taught on the stored vectors alone, where the true correction is known,
-#     so an answer gets through only as far as it can be told from itself in the
-#     wrong seats.
+# hinge_clustered: hinge_sharpened and cluster_smeans in one solve, sharing one
+#     enclave: what this document got wrong, and what positions like this one
+#     get wrong in all text.
 
 fast_weights: hinge_clustered
 
@@ -671,7 +664,7 @@ odtrta: factored
 # one of the learned mixtures), ``values`` lists activation names and may nest
 # further specs, and ``linear`` fills the linear half of a GLU or PEER gate.
 #
-# Options: 33 of them, described in docs/activations.md
+# Options: 35 of them, described in docs/activations.md
 
 # activation_type: mish
 

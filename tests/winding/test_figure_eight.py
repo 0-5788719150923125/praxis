@@ -166,6 +166,21 @@ def test_a_purchase_is_read_once_and_held():
     module.close_sale()
 
 
+def test_only_the_latest_purchase_keeps_its_graph():
+    module, x = _loud(_module()), torch.randn(1, 40, DIM)
+    first, later = x.clone().requires_grad_(), x.clone().requires_grad_()
+    module.begin(x)
+    module.open_sale()
+    module.order(torch.full((1, 40), module.rungs))
+    module(first)
+    module.order((torch.arange(40) % 2).unsqueeze(0) * module.rungs)
+    module(later)
+    total = module.shelf.sum()
+    module.close_sale()
+    old, new = torch.autograd.grad(total, (first, later), allow_unused=True)
+    assert old is None and new is not None
+
+
 def test_each_rung_adds_a_finer_look():
     module, x = _loud(_module()), torch.randn(1, 200, DIM)
     changed = x.clone()

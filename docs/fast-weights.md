@@ -3,15 +3,29 @@
 
 Each profile names what writes, what is written and how writes are routed. Needs the sequential decoder, which hands the module its input.
 
-Namespace: ``registry.namespace("fast_weights")``, declared in ``praxis.fast_weights`` (10 entries)
+Namespace: ``registry.namespace("fast_weights")``, declared in ``praxis.fast_weights`` (13 entries)
 
 Selected with ``--fast-weights`` (default: ``none``).
 
-## `hinge`, `hinge_cached`, `hinge_effort`, `hinge_enclave`, `hinge_exchange`, `hinge_ghosted`, `hinge_hashed`, `hinge_tempered`, `hinge_witnessed` - HingeFastWeights
+## `cluster_smeans` - ClusterWeights
+
+Each position's next input is predicted from its state by running statistics, and what
+that got wrong joins one of 2,048 groups of similar states. Later positions, in any
+document, read the usual correction of the groups near them, how badly such positions
+miss and how many there were, through maps that start at zero. The groups follow the
+stream, and s-means remakes them from recent positions whenever that predicts new text
+better. No gradient reaches a group.
+
+Source: [praxis/fast_weights/cluster_weights/cluster.py:85](../praxis/fast_weights/cluster_weights/cluster.py#L85)
+
+Presets:
+- `cluster_smeans` - `groups=2048`
+
+## `hinge`, `hinge_cached`, `hinge_effort`, `hinge_enclave`, `hinge_exchange`, `hinge_ghosted`, `hinge_hashed`, `hinge_sharpened`, `hinge_tempered`, `hinge_witnessed` - HingeWeights
 
 Corrections written by the positions the model got wrong, read by later ones.
 
-Source: [praxis/fast_weights/hinge.py:106](../praxis/fast_weights/hinge.py#L106)
+Source: [praxis/fast_weights/hinge_weights/hinge.py:117](../praxis/fast_weights/hinge_weights/hinge.py#L117)
 
 Presets:
 - `hinge` (`routing='all'`) - Each position predicts the next position's input and is graded by a multi-class hinge against every input it has seen. Only the positions inside the margin write their correction; later positions read the corrections back. The hinge is never a training loss, and the read starts at zero.
@@ -21,8 +35,19 @@ Presets:
 - `hinge_exchange` (`bend=True, cache=64, exchange=True, grade='ranked', routing='all', window=True, witness=16`) - hinge_cached, and each position converses with the cache before it reads. Both sides apply one shared function from a vector to a vector, at the same moments, for up to 8 hops or until it no longer matters which side spoke first. Every stored vector also rehearses the exchange with its own set closed, opening with its state and with its correction, so the other sets have to answer for it.
 - `hinge_ghosted` (`bend=True, cache=64, effort=True, exchange=True, ghosts=True, grade='ranked', routing='all', window=True, witness=16`) - hinge_effort, and what the cache answers leaves it in five versions: as it is, as the model edits it, and as three ghosts, the same numbers moved and sign-flipped by the quaternion units. A Siamese judge scores each against the state, and a hinge passes on the best. The judge is taught on the stored vectors alone, where the true correction is known, so an answer gets through only as far as it can be told from itself in the wrong seats.
 - `hinge_hashed` (`routing='hashed'`) - hinge with each write stored in one head, chosen by a fixed random hash of its target, so the heads carry uneven loads.
+- `hinge_sharpened` (`bend=True, cache=64, effort=True, exchange=True, ghosts=True, grade='ranked', routing='all', sharp=True, window=True, witness=16`) - hinge_ghosted, and a position picks which of its document's corrections to read. The read is a softmax over how well each fits, against taking nothing, where the profiles before it take a little of every one.
 - `hinge_tempered` (`grade='tempered', routing='all'`) - hinge with the write weight taken from cross-entropy over the same candidates, one learned temperature per head: hot heads write only their misses (the hinge at margin zero), cool heads let every position write. Each head decides how selective its memory is.
 - `hinge_witnessed` (`grade='tempered', routing='all', witness=16`) - hinge_tempered, with every position's write decision also recorded in a 16-point constellation that moves only by running averages in the forward pass, never by gradient. Later positions read the record through a learned map that starts at zero.
+
+## `hinge_clustered` - Together
+
+hinge_sharpened and cluster_smeans in one solve, sharing one enclave: what this document
+got wrong, and what positions like this one get wrong in all text.
+
+Source: [praxis/fast_weights/base.py:140](../praxis/fast_weights/base.py#L140)
+
+Presets:
+- `hinge_clustered` - `kinds=('hinge_sharpened', 'cluster_smeans')`
 
 ## `none`
 
