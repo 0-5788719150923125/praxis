@@ -89,6 +89,7 @@ class Grades(NamedTuple):
     gap: Tensor  # [B, T-1], cosine of the true next input minus the best seen
     correction: Tensor  # [B, T-1, D], the next input minus its prediction
     forecast: Tensor  # [B, T], the verdict expected at each position
+    unbent: Tensor  # [B, T-1], the verdict before the document bent the line
 
 
 class Lesson(NamedTuple):
@@ -184,6 +185,8 @@ class Enclave(nn.Module):
             fitted = self.updates > 0
             similarity, truth, rivals = self._compare(guess, unit, seen)
             straight = graded & ~rivals.any(-1) & fitted
+            unbent = rivals.sum(-1).float() / seen.sum(-1).clamp_min(1).float()
+            unbent = unbent * graded.float()
             if self.bend and not self.straight:
                 offset = state[:, :-1] - self.mean_state.float()
                 guess = guess + self._bend(guess, offset, unit, rivals, seen, graded)
@@ -204,7 +207,7 @@ class Enclave(nn.Module):
                     forecast[:, :-1],
                     graded,
                 )
-            return Grades(verdict, hit, straight, gap, correction, forecast)
+            return Grades(verdict, hit, straight, gap, correction, forecast, unbent)
 
     @staticmethod
     def _compare(
@@ -254,10 +257,32 @@ class Enclave(nn.Module):
         cosine = (total - alone) / torch.where(several, pairs, torch.ones_like(pairs))
         return (cosine * several).clamp(-1.0, 1.0).transpose(1, 2)
 
-    def surprise(self, grades: Grades, graded: Tensor) -> Tensor:
-        """Verdict minus forecast in standard deviations of the verdict, ``[B, T-1]``."""
+    @torch.no_grad()
+    def regrade(self, state: Tensor, truth: Tensor, rivals: Tensor) -> Tensor:
+        """How much stored positions surprise the predictor as it is now, in standard
+        deviations of the verdict, ``[N]``. ``state`` [N, D] is where each prediction
+        was made, ``truth`` [N, D] the unit input that came next, ``rivals`` [N, R, D]
+        a sample of the unit inputs it had seen. The verdict is read on the sample and
+        on the straight line: the document that bent it is gone."""
+        with torch.autocast(state.device.type, enabled=False):
+            predicted = (state.float() - self.mean_state.float()) @ self.weight.float()
+            guess = F.normalize(predicted[:, :-1], dim=-1)
+            forecast = (predicted[:, -1] + self.mean_verdict.float()).clamp(0.0, 1.0)
+            mean_input = self.mean_answer[:-1].float()
+            truth = F.normalize(truth.float() - mean_input, dim=-1)
+            rivals = F.normalize(rivals.float() - mean_input, dim=-1)
+            against = (guess * truth).sum(-1, keepdim=True)
+            beaten = torch.einsum("nd,nrd->nr", guess, rivals) > against
+            verdict = beaten.float().mean(-1)
+            return (verdict - forecast) / self.verdict_spread
+
+    def surprise(self, grades: Grades, graded: Tensor, unbent: bool = False) -> Tensor:
+        """Verdict minus forecast in standard deviations of the verdict, ``[B, T-1]``.
+        ``unbent`` reads the verdict of the line before the document bent it, which is
+        what outlives the document."""
         spread = _spread(self.mean_verdict.float(), self.verdict_square.float())
-        return (grades.verdict - grades.forecast[:, :-1]) * graded.float() / spread
+        verdict = grades.unbent if unbent else grades.verdict
+        return (verdict - grades.forecast[:, :-1]) * graded.float() / spread
 
     def forward(
         self,

@@ -2,7 +2,7 @@ from functools import partial
 
 from praxis import registry
 from praxis.halting.base import BaseHalting
-from praxis.halting.equilibrium import EquilibriumHalting
+from praxis.halting.equilibrium import FINEST, EquilibriumHalting
 from praxis.halting.kl import KLDivergenceHalting
 from praxis.halting.reinject import ReinjectedKLHalting
 from praxis.registry import Entry
@@ -50,6 +50,16 @@ registry.declare(
                 "Jacobian-free gradient through the last loop only."
             ),
         ),
+        "equilibrium_sloped": Entry(
+            partial(EquilibriumHalting, finest=FINEST, patience=2),
+            (
+                "``equilibrium`` with a tolerance that tightens at every loop, eased "
+                "in log space from 1e-2 at the first refinement to 1e-4 at the last, "
+                "so every level between is some loop's stopping point and a solve "
+                "that keeps going is held to a finer standard. The solve stops only "
+                "after two loops in a row under their tolerances."
+            ),
+        ),
         "kl_log_reinject": Entry(
             partial(ReinjectedKLHalting, prior="log"),
             (
@@ -61,6 +71,16 @@ registry.declare(
         ),
     },
 )
+
+
+def solves(config) -> bool:
+    """Whether the config's halting profile solves its loop to a fixed point."""
+    key = getattr(config, "halting_type", None)
+    if not key or key not in registry.namespace("halting"):
+        return False
+    factory = registry.lookup("halting", key)
+    target = getattr(factory, "func", factory)
+    return isinstance(target, type) and issubclass(target, EquilibriumHalting)
 
 
 def folds_depth(config) -> bool:

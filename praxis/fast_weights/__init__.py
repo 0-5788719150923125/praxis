@@ -50,3 +50,23 @@ registry.register(
         "document got wrong, and what positions like this one get wrong in all text."
     ),
 )
+
+registry.register(
+    "fast_weights",
+    "hinge_regraded_clustered",
+    partial(Together, kinds=("hinge_regraded", "cluster_smeans")),
+    (
+        "hinge_clustered with hinge_regraded in place of hinge_sharpened: the cache "
+        "keeps what still surprises the enclave."
+    ),
+)
+
+registry.register(
+    "fast_weights",
+    "hinge_novel_clustered",
+    partial(Together, kinds=("hinge_novel", "cluster_smeans")),
+    (
+        "hinge_clustered with hinge_novel in place of hinge_sharpened: the cache keeps "
+        "only what the rest of it cannot stand in for."
+    ),
+)

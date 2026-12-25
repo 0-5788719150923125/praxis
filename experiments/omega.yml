@@ -17,30 +17,52 @@
 #     read against each other at equal steps. Tracked in git so the current
 #     trial is always visible.
 #
-#     CURRENTLY (2026-12-20): beta with a small cache of support vectors that
+#     CURRENTLY (2026-12-24): beta with a small cache of support vectors that
 #     outlive their document (next/support_vector_cache.md) and that every
 #     position converses with before reading. It is filled by an enclave the
 #     training loss cannot reach (next/chirp_windows.md). Exact operators on the
-#     numbers in the text run beside it (next/operators.md). The stored vectors
-#     also price the work: every position buys its own loops, how far back it
-#     reads, and how finely it looks at the route its document walked
-#     (next/priced_effort.md, next/folded_eight.md). What the cache answers has
-#     to beat its own ghosts to get through (next/ghosts_at_the_door.md). Beside
-#     it, every correction joins one of 2,048 groups of similar positions shared
-#     by all text (next/cluster_weights.md). fast_weights none ->
-#     hinge_clustered, attention_type self_attention -> infini_reach, winding
-#     none -> figure_eight, operators none -> arithmetic, and odtrta factored,
+#     numbers in the text run beside it, every result shown at once
+#     (next/operators.md). The stored vectors also price the work: every
+#     position buys its own loops, how far back it reads, and how finely it
+#     looks at the route its document walked (next/priced_effort.md,
+#     next/folded_eight.md). What the cache answers has to beat its own ghosts
+#     to get through (next/ghosts_at_the_door.md). Beside it, every correction
+#     joins one of 2,048 groups of similar positions shared by all text
+#     (next/cluster_weights.md). fast_weights none -> hinge_novel_clustered,
+#     attention_type self_attention -> infini_reach, winding none ->
+#     figure_eight, operators none -> arithmetic_shown, halting_type
+#     equilibrium -> equilibrium_sloped, and odtrta factored,
 #     which puts arithmetic in the data. Seed, optimizer and batch are beta's;
 #     device is cuda here and cpu there. At step 0, full effort is beta: every
 #     added read starts at zero, and reading everything is beta's attention.
+#
+#     THE SOLVE (praxis/halting/equilibrium.py): the loop still runs until the
+#     state stops moving, but what counts as stopped tightens at every loop,
+#     eased in log space from a 1% move at the first refinement to 0.01% at the
+#     32nd (0.1% at loop 17), so every level between is some loop's stopping
+#     point. A solve that settles fast stops coarse; one that keeps going is
+#     held to a finer standard. It stops only after two loops in a row under
+#     their tolerances, so a dip that the next loop undoes (a relapse, say once
+#     the effort market's sales after loops 2, 4, 8 and 16 move the state
+#     again) does not end it. In ae0d86385, at a flat 1%, the gain after
+#     loops 8 and 16 was about zero, but nothing was ever trained finer than
+#     1%, so that number cannot say whether finer moves would carry anything.
 #
 #     THE CACHE (praxis/fast_weights/hinge_weights/cache.py): after each trained
 #     forward, the positions that surprised the enclave most in one document are
 #     stored as a variable-length set, 64 sets in all. Each vector keeps the 16
 #     tokens that end with what was missed, and a learned map has to spell them
 #     from the vector. What the map makes of a set is what every later document
-#     can read. A set is priced by the loss that losing it would cost, and the
-#     cheapest leaves.
+#     can read. A member stays only while the rest of the cache cannot stand in
+#     for it: fit its correction from all the others, and if less than half of
+#     the fit comes from itself (leverage under 0.5), it leaves, the least novel
+#     first. A newcomer enters with the members that pass, a set under 2 members
+#     leaves, and when no slot is free the set with the least mean novelty makes
+#     room only for a more novel newcomer. Stored vectors are compared only with
+#     each other, so age plays no part. In 819ba49f8 the cache regraded old
+#     states with today's enclave: held surprise rose with age (rank correlation
+#     0.50), and 97% of ejections were newcomers. Sets are still priced by the
+#     loss that losing them would cost, for comparison only.
 #
 #     THE EXCHANGE (same file): the backbone and the cache apply one shared
 #     function from a vector to a vector, at the same moments, up to 8 hops,
@@ -102,16 +124,15 @@
 #     support vectors price how fine to look and help pick the constellation,
 #     and each look decides what the next one looks for.
 #
-#     OPERATORS (praxis/operators): at every loop of the solve, each position
-#     holds the last four whole numbers it has read. Three times over, the model
-#     picks one of keep, drop, add, subtract, multiply, divide, remainder,
-#     power, root, larger, smaller; the last two numbers are replaced by the
-#     exact result; the model sees the digits and picks again. The final digits
-#     return through a map that starts at zero. The picks have two teachers:
-#     every chain that differs in one pick is credited with what its digits
-#     would have changed in the loss, and where the text goes on to spell a
-#     number, the picks are pulled toward the operators whose chain ends there
-#     (a loss of its own, `operators`, whose answer is used in training only).
+#     OPERATORS (praxis/operators/shown.py): at every loop of the solve, each
+#     position applies all of keep, drop, add, subtract, multiply, divide,
+#     remainder, power, root, larger and smaller to the last two whole numbers
+#     it has read, exactly, and reads every result at once the way attention
+#     reads keys (4 heads). Nothing is picked, so the read trains by its
+#     ordinary gradient, and whenever one operator gives the answer it is in
+#     front of the model. It returns through a map that starts at zero. The run
+#     before picked chains of three (arithmetic): the picks were 78% root, a
+#     guess at the small numbers text spells most, and 0 exam answers right.
 #
 #     THE ENCLAVE (praxis/fast_weights/enclave.py): a ridge regression from a
 #     position's state to the next position's input, solved from running
@@ -174,11 +195,19 @@
 #     A look costs 2 to 7 hundredths of a loop, so it is mostly the receipts
 #     that decide and seldom the price.
 #
-#     THE OPERATORS: the model does not have to learn to use them for this run
-#     to be worth reading. Exam Answers Right, on against off; Exam Cost of Not
-#     Computing; Results Against the Text. The run before this one
-#     (hinge_witnessed, 8c37b9485) ended with 0 correct on every arithmetic task
-#     in odtrta's own report.
+#     THE OPERATORS: Exam Answers Right, on against off, now that the answer is
+#     always shown. Exam Cost of a Random Operator, each position held to one
+#     operator drawn at init: the floor the read has to clear. Picks are each
+#     result's share of the read; Results Against the Text, right against
+#     reachable, is how often the read leans on the answer it was shown.
+#
+#     THE CACHE'S RULE: What Only It Holds, age near 0 = the rule is blind to
+#     age, as it should be; held well above 0.5 = the cache holds few
+#     near-copies. Members Kept and Let Go: members settling well under 2,048 =
+#     the geometry sets the size, refused near 1 = the cache stopped taking
+#     anything new. Ejected Early near 1 again = an old guard formed anyway. The
+#     Rule Against Price: price_rank near 0 would mean the two rules choose
+#     alike.
 #
 #     THEN THE ENCLAVE: Next-Input Hits against chance, and against the unbent
 #     line (hit_straight). Cost of Equal Grades (val), the number to beat:
@@ -186,6 +215,15 @@
 #     Age, Enclave Swap Cost, Swap Cost (val): 0 = that piece is unused.
 #     Equilibrium Convergence: picks and ranks move in steps, and Operators:
 #     Picks Still Changing says whether the solve sits on those edges.
+#
+#     THE SOLVE: Effort's gain after 8 and after 16 rising above 0 = finer
+#     moves now carry something. Equilibrium Residual, beside the tolerance each
+#     solve stopped at: where on the slope solves land. Settled Positions, e3
+#     and e4: how much of the state reaches the fine levels. Solved Tighter:
+#     how far the answer still moves past where it stopped. Relapses: near 0 =
+#     the first dip was always real and the second loop buys only refinement;
+#     the relapse lines on the Halting Distribution show where dips are undone,
+#     and a peak at 9 or 17 is the sales. Mass at loop 32 is the price.
 #
 #     THE BAR TO BEAT: attention already reads the prefix. self_edit found
 #     prefix-fitting redundant with it (next/self_edit.md). A swap cost near 0
@@ -246,38 +284,50 @@ device: cuda
 attention_type: infini_reach
 
 
+# Halting strategy for recurrent depth loops.
+#
+# equilibrium_sloped: ``equilibrium`` with a tolerance that tightens at every
+#     loop, eased in log space from 1e-2 at the first refinement to 1e-4 at the
+#     last, so every level between is some loop's stopping point and a solve
+#     that keeps going is held to a finer standard. The solve stops only after
+#     two loops in a row under their tolerances.
+
+halting_type: equilibrium_sloped
+
+
 # State written during the forward pass and read later in it, at every loop of
 # the solve; the profile names what writes and how.
 #
 # Each profile names what writes, what is written and how writes are routed.
 # Needs the sequential decoder, which hands the module its input.
 #
-# Options: 13 of them, described in docs/fast-weights.md
+# Options: 17 of them, described in docs/fast-weights.md
 # Default: none
 #
-# hinge_clustered: hinge_sharpened and cluster_smeans in one solve, sharing one
-#     enclave: what this document got wrong, and what positions like this one
-#     get wrong in all text.
+# hinge_novel_clustered: hinge_clustered with hinge_novel in place of
+#     hinge_sharpened: the cache keeps only what the rest of it cannot stand in
+#     for.
 
-fast_weights: hinge_clustered
+fast_weights: hinge_novel_clustered
 
 
 # Exact computation on the numbers in the text, at every loop of the solve: the
-# model picks the operators, and only the picks train.
+# model chooses among them or their results, and only the choice trains.
 #
 # Exact computation on the numbers in the text, outside the gradient. The model
-# chooses the operators; only the choice is trained. Needs a byte-level
-# tokenizer and the sequential decoder.
+# chooses among the results or the operators; only the choice is trained. Needs
+# a byte-level tokenizer and the sequential decoder.
 #
-# Options: none, arithmetic
+# Options: none, arithmetic, arithmetic_shown
 # Default: none
 #
-# arithmetic: Each position holds the last four whole numbers it has read. Three
-#     times over, the model picks an operator, the last two numbers are replaced
-#     by the exact result, and the model sees that result before it picks again.
-#     The final digits return through a map that starts at zero.
+# arithmetic_shown: Every operator of arithmetic is applied to the last two
+#     whole numbers a position has read, and the model reads all the results at
+#     once, the way attention reads keys. Nothing is picked, so the read trains
+#     by its ordinary gradient. The results return through a map that starts at
+#     zero.
 
-operators: arithmetic
+operators: arithmetic_shown
 
 
 # A memory of the order things came in: a route every document walks, read back

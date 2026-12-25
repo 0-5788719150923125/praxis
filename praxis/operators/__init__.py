@@ -12,7 +12,22 @@ from functools import partial
 
 from praxis import registry
 from praxis.operators.loop import OperatorLoop
+from praxis.operators.shown import ShownOperators
 from praxis.registry import Entry
+
+ARITHMETIC = (
+    "keep",
+    "drop",
+    "add",
+    "subtract",
+    "multiply",
+    "divide",
+    "remainder",
+    "power",
+    "root",
+    "larger",
+    "smaller",
+)
 
 
 def no_operators(config) -> None:
@@ -37,27 +52,15 @@ registry.declare(
     title="Operators",
     doc=(
         "Exact computation on the numbers in the text, outside the gradient. The "
-        "model chooses the operators; only the choice is trained. Needs a "
-        "byte-level tokenizer and the sequential decoder."
+        "model chooses among the results or the operators; only the choice is "
+        "trained. Needs a byte-level tokenizer and the sequential decoder."
     ),
     entries={
         "none": no_operators,
         "arithmetic": Entry(
             partial(
                 OperatorLoop,
-                operators=(
-                    "keep",
-                    "drop",
-                    "add",
-                    "subtract",
-                    "multiply",
-                    "divide",
-                    "remainder",
-                    "power",
-                    "root",
-                    "larger",
-                    "smaller",
-                ),
+                operators=ARITHMETIC,
                 steps=3,
             ),
             (
@@ -66,6 +69,16 @@ registry.declare(
                 "replaced by the exact result, and the model sees that result before "
                 "it picks again. The final digits return through a map that starts "
                 "at zero."
+            ),
+        ),
+        "arithmetic_shown": Entry(
+            partial(ShownOperators, operators=ARITHMETIC),
+            (
+                "Every operator of arithmetic is applied to the last two whole numbers "
+                "a position has read, and the model reads all the results at once, the "
+                "way attention reads keys. Nothing is picked, so the read trains by its "
+                "ordinary gradient. The results return through a map that starts at "
+                "zero."
             ),
         ),
     },

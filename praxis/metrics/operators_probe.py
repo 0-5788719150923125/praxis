@@ -9,7 +9,9 @@ comparison (praxis/operators):
   Bits per byte and the share of answers whose every digit is the model's first
   choice, with the earlier digits given. ``idle`` runs the exam with every pick
   forced to ``keep``: the last number still returns and nothing is computed, so
-  what idling costs is the computation's own share.
+  what idling costs is the computation's own share. ``drawn`` (shown results only,
+  praxis/operators/shown.py) gives each position one operator drawn at random at
+  init in place of the model's read: the floor a choice has to clear.
 """
 
 import math
@@ -24,6 +26,7 @@ from torch import Tensor, nn
 from praxis.metrics.fast_weights_probe import _flagged
 from praxis.metrics.source_probe import _nll_bits
 from praxis.operators.loop import OperatorLoop
+from praxis.operators.shown import ShownOperators
 
 ROWS, LINES = 8, 24
 
@@ -56,10 +59,13 @@ def _sit(
     rows = exam()
     length = max(len(text) for text, _ in rows)
     newline = ord("\n")
-    ids = torch.tensor(
-        [list(text) + [newline] * (length - len(text)) for text, _ in rows],
-        device=device,
-    ) + offset
+    ids = (
+        torch.tensor(
+            [list(text) + [newline] * (length - len(text)) for text, _ in rows],
+            device=device,
+        )
+        + offset
+    )
     labels = ids[:, 1:].contiguous()
     logits = getattr(model(input_ids=ids, labels=labels), "logits", None)
     if logits is None or logits.dim() != 3 or logits.shape[1] < length - 1:
@@ -85,6 +91,8 @@ def operators_costs(
     ``val_operators_exam_right_off`` with the return off.
     ``val_operators_exam_swap`` and ``val_operators_exam_idle``: bits per answer
     byte lost with the return off, and with every pick idle.
+    ``val_operators_exam_drawn``: the same with each position's operator drawn at
+    init (shown results only).
 
     Runs the uncompiled module. Empty when the model has no operators."""
     model = getattr(model, "_orig_mod", model)
@@ -110,4 +118,8 @@ def operators_costs(
     costs["val_operators_exam_right_off"] = off[1]
     costs["val_operators_exam_swap"] = off[0] - sat[0]
     costs["val_operators_exam_idle"] = idle[0] - sat[0]
+    if all(isinstance(m, ShownOperators) for m in modules):
+        with _flagged(modules, "drawing"):
+            drawn = _sit(model, input_ids.device, offset)
+        costs["val_operators_exam_drawn"] = drawn[0] - sat[0]
     return costs

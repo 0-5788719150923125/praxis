@@ -586,6 +586,19 @@ TRAINING_METRIC_REGISTRY: Dict[str, Dict[str, Any]] = {
             "is_validation": True,
         },
     },
+    "val_operators_exam_drawn": {
+        "description": (
+            "Bits per answer byte lost on the exam when each position reads one operator "
+            "drawn at init instead of choosing (arithmetic_shown). The floor a choice clears."
+        ),
+        "chart": {
+            "title": "Operators: Exam Cost of a Random Operator",
+            "y_label": "bits per answer byte lost",
+            "y_scale": "linear",
+            "order": 54,
+            "is_validation": True,
+        },
+    },
     # Drawn as two lines on one card, operators_exam below.
     "val_operators_exam_right": {
         "description": "Share of exam answers with every digit right."
@@ -1871,10 +1884,10 @@ COMPOSITE_METRIC_REGISTRY: list = [
         "y_label": "||z_k - z_k-1|| / ||z_k||",
         "description": (
             "Relative move of the whole state per loop, at the first refinement and "
-            "at exit, in training and inference. The solve stops below 0.01. Exit "
-            "pinned above it = the budget ran out before a fixed point."
+            "at exit, beside the tolerance it stopped at. Exit above tolerance = "
+            "the budget ran out."
         ),
-        "key_pattern": r"^halting/(train|eval)_(first_)?residual$",
+        "key_pattern": r"^halting/(train|eval)_((first_)?residual|tolerance)$",
         "legend": True,
         "order": 256,
     },
@@ -1884,9 +1897,9 @@ COMPOSITE_METRIC_REGISTRY: list = [
         "title": "Equilibrium: Settled Positions",
         "y_label": "share of positions",
         "description": (
-            "Share of positions whose own residual at exit is under 1e-1 (e1), 1e-2 "
-            "(e2) and 1e-3 (e3). Whatever is left unsettled is what a jump to another "
-            "function would have to work on (next/switching_equilibria.md)."
+            "Share of positions whose own residual at exit is under 1e-1 (e1) to 1e-4 "
+            "(e4). The unsettled rest is what a jump to another function would "
+            "work on."
         ),
         "key_pattern": r"^halting/(train|eval)_settled_e\d$",
         "legend": True,
@@ -1898,14 +1911,27 @@ COMPOSITE_METRIC_REGISTRY: list = [
         "title": "Equilibrium: Convergence and Contraction",
         "y_label": "share / rate",
         "description": (
-            "converged: share of passes whose residual fell under 0.01 before the "
-            "loop budget. contraction: how much the residual shrinks per loop. Near "
-            "0 = the loop barely reads its own state (a feedforward net in a loop); "
-            "near 1 = it barely contracts."
+            "converged: share of solves under tolerance before the budget. "
+            "contraction: residual shrink per loop; near 0 = the loop ignores its "
+            "own state, near 1 = it barely contracts."
         ),
         "key_pattern": r"^halting/(train|eval)_(converged|contraction)$",
         "legend": True,
         "order": 258,
+    },
+    {
+        "key": "equilibrium_relapse",
+        "type": "multi_expert_line",
+        "title": "Equilibrium: Relapses",
+        "y_label": "share of solves",
+        "description": (
+            "Share of solves in which a loop under its tolerance was followed by "
+            "one over it: stopping at the first dip would have been early. The "
+            "Halting Distribution shows where."
+        ),
+        "key_pattern": r"^halting/(train|eval)_relapse$",
+        "legend": True,
+        "order": 258.5,
     },
     {
         "key": "equilibrium_loops",
@@ -2000,7 +2026,7 @@ COMPOSITE_METRIC_REGISTRY: list = [
         "title": "Equilibrium: Start Independence",
         "y_label": "||z_warm - z_cold|| / ||z_cold||",
         "description": (
-            "Distance between the warm and cold solves' end states. Near the 0.01 "
+            "Distance between the warm and cold solves' end states. Near the exit "
             "tolerance = one fixed point whatever the start; well above it = the "
             "answer depends on where the loop began."
         ),
@@ -2015,8 +2041,8 @@ COMPOSITE_METRIC_REGISTRY: list = [
         "y_label": "||z_tight - z_exit|| / ||z_exit||",
         "description": (
             "How far the answer moves when the solve continues to a tenth of the "
-            "tolerance. Near 0.01 or under = the answer does not depend on where "
-            "the solve stopped."
+            "tolerance it stopped at. Near that tolerance or under = the answer "
+            "does not depend on where the solve stopped."
         ),
         "key_pattern": r"^halting/train_tight_gap$",
         "legend": True,
@@ -2630,6 +2656,61 @@ COMPOSITE_METRIC_REGISTRY: list = [
         "order": 297.84,
     },
     {
+        "key": "fast_weights_cache_surprise",
+        "type": "multi_expert_line",
+        "title": "Support Vector Cache: Does It Still Surprise",
+        "y_label": "standard deviations",
+        "description": (
+            "Surprise to the enclave as it is now (hinge_regraded): newcomers, the sets "
+            "held and the last 24 to leave. Held falling toward 0 = the model learned "
+            "what it stored."
+        ),
+        "key_pattern": r"^fast_weights/cache_surprise_(new|held|ejected)$",
+        "legend": True,
+        "order": 297.86,
+    },
+    {
+        "key": "fast_weights_cache_novelty",
+        "type": "multi_expert_line",
+        "title": "Support Vector Cache: What Only It Holds",
+        "y_label": "leverage",
+        "description": (
+            "Share of a member's fit from the rest of the cache that comes from itself "
+            "(hinge_novel): newcomers, held, the last 24 sets out. Under 0.5 leaves. age: "
+            "rank correlation with age."
+        ),
+        "key_pattern": r"^fast_weights/cache_novelty_(new|held|ejected|age)$",
+        "legend": True,
+        "order": 297.865,
+    },
+    {
+        "key": "fast_weights_cache_pruned",
+        "type": "multi_expert_line",
+        "title": "Support Vector Cache: Members Kept and Let Go",
+        "y_label": "members or share",
+        "description": (
+            "members: all held (hinge_novel). pruned: members the others could stand in "
+            "for, dropped per admission. refused: share of the last 24 candidates kept out."
+        ),
+        "key_pattern": r"^fast_weights/cache_(members|pruned|refused)$",
+        "legend": True,
+        "order": 297.87,
+    },
+    {
+        "key": "fast_weights_cache_rules",
+        "type": "multi_expert_line",
+        "title": "Support Vector Cache: The Rule Against Price",
+        "y_label": "share or correlation",
+        "description": (
+            "price_rank: where a leaving set's price stood, 0 = what the price rule "
+            "would drop. agree: rank correlation of price and the rule that keeps. 0.5 "
+            "and 0 = they choose apart."
+        ),
+        "key_pattern": r"^fast_weights/cache_(ejected_price_rank|rules_agree)$",
+        "legend": True,
+        "order": 297.88,
+    },
+    {
         "key": "fast_weights_exchange_gap",
         "type": "multi_expert_line",
         "title": "Exchange: Does It Matter Who Spoke First",
@@ -3064,8 +3145,9 @@ COMPOSITE_METRIC_REGISTRY: list = [
         "title": "Operators: Results Against the Text",
         "y_label": "share of numbers",
         "description": (
-            "Where the text goes on to spell a number: how often the chain ends in it "
-            "(right), one changed pick would (reachable), or it repeats the last (copied)."
+            "Where the text goes on to spell a number: how often the result used is it "
+            "(right), one changed pick or any shown result would be (reachable), or the "
+            "last number is (copied)."
         ),
         "key_pattern": r"^operators/answer_(right|reachable|copied)$",
         "legend": True,
@@ -3078,7 +3160,8 @@ COMPOSITE_METRIC_REGISTRY: list = [
         "y_label": "share of picks",
         "description": (
             "Which operators the model picks, over all steps and every position that has "
-            "read a number. All keep = it computes nothing."
+            "read a number; shown results: each one's share of the read. All keep = it "
+            "computes nothing."
         ),
         "key_pattern": r"^operators/pick_\w+$",
         "legend": True,
@@ -3256,10 +3339,11 @@ DYNAMICS_CHART_REGISTRY: list = [
         "type": "halting_hist",
         "title": "Halting Distribution",
         "subtitle": (
-            "Loop counts used per forward pass. Training = random samples "
-            "(log-normal Poisson); inference = where KL-halting actually fired."
+            "Loops used per forward pass (sampled in KL training, solved under "
+            "equilibrium). Lines: share of solves whose dip under tolerance was "
+            "undone at that loop."
         ),
-        "key_pattern": r"^halting/(train|eval)_r_\d+$",
+        "key_pattern": r"^halting/(train|eval)_(relapse_)?r_\d+$",
         # Rendered after the classifier-metric sections (manifest + snapshots).
         "order": 110,
         "caller": "Halting",

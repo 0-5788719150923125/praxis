@@ -85,6 +85,29 @@ def _recurrent_steps() -> Optional[int]:
     return resolve_config(experiment).get("recurrent_steps")
 
 
+@provider("solve_tolerance")
+def _solve_tolerance() -> Optional[str]:
+    """Where the current run's equilibrium solve stops, as the words after
+    "falls": ``None`` (the fallback, one percent) unless the tolerance slopes."""
+    from praxis import registry
+    from praxis.halting.equilibrium import FINEST, TOLERANCE
+    from praxis.pillars.framing import newest_experiment, resolve_config
+
+    experiment = newest_experiment()
+    if not experiment:
+        return None
+    if resolve_config(experiment).get("halting_type") != "equilibrium_sloped":
+        return None
+    patience = registry.lookup("halting", "equilibrium_sloped").keywords["patience"]
+    words = {2: "two", 3: "three", 4: "four"}
+    return (
+        "under a tolerance that tightens at every turn, eased from "
+        f"\\({TOLERANCE:g}\\) at the first refinement to \\({FINEST:g}\\) at the "
+        f"last, for {words.get(patience, patience)} turns in a row, so a solve that runs longer is held "
+        "to a finer standard and a single dip under it does not end the solve"
+    )
+
+
 @provider("physical_layers")
 def _physical_layers() -> Optional[int]:
     """How many distinct physical layers the current run stacks (``num_layers``),
@@ -272,7 +295,10 @@ def _delta_instance() -> Optional[str]:
 
 # Rotary profiles on the fixed geometric lattice, and those that learn their
 # frequencies or warp their phase (praxis/encoding).
-_LATTICE_ROTARY = {"rope": "rotary position encoding", "hope": "high-frequency rotary encoding"}
+_LATTICE_ROTARY = {
+    "rope": "rotary position encoding",
+    "hope": "high-frequency rotary encoding",
+}
 _LEARNED_ROTARY = {"rope_learned_rates": "learned rates", "arc": "a learned phase warp"}
 # Activation profiles that oscillate in their input (praxis/activations).
 _PERIODIC_ACTIVATIONS = {
@@ -385,6 +411,7 @@ def _equilibrium_reading() -> Optional[str]:
     against a random token's. Inference readings where logged, else training;
     the warm-start probe runs in training only. ``None`` (the paragraph ends
     on its prediction) for a run that logs none of them."""
+
     def latest(key: str) -> Optional[float]:
         value = _latest_metric(f"halting/eval_{key}")
         return value if value is not None else _latest_metric(f"halting/train_{key}")
@@ -399,11 +426,16 @@ def _equilibrium_reading() -> Optional[str]:
     )
     source = latest("input_time_residual")
     if source is not None:
-        sentence += f" and \\(\\approx {source:.2f}\\) for neighbors in the loop's input"
+        sentence += (
+            f" and \\(\\approx {source:.2f}\\) for neighbors in the loop's input"
+        )
     sentence += "."
     warm = _latest_metric("halting/train_warm_position_loops")
     random = _latest_metric("halting/train_random_position_loops")
     gap = _latest_metric("halting/train_start_gap")
+    tolerance = latest("tolerance")
+    if tolerance is None:
+        tolerance = 0.01
     if warm is not None and random is not None:
         sentence += (
             " Started from the previous token's answer a position settles in "
@@ -413,7 +445,7 @@ def _equilibrium_reading() -> Optional[str]:
         if gap is not None:
             sentence += (
                 f", and the warm and cold solves end \\(\\approx {gap:.3f}\\) "
-                "apart against a tolerance of 0.01"
+                f"apart against an exit tolerance of {tolerance:.2g}"
             )
         sentence += "."
     return sentence
@@ -474,6 +506,7 @@ def _density_profile() -> Optional[str]:
     exit for the current run, as a sentence: the density falsifier read on a
     loop that settles. Inference readings where logged, else training. ``None``
     for a run with no such solve."""
+
     def latest(key: str) -> Optional[float]:
         value = _latest_metric(f"halting/eval_{key}")
         return value if value is not None else _latest_metric(f"halting/train_{key}")

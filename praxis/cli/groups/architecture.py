@@ -129,7 +129,8 @@ class ArchitectureGroup:
             registry="operators",
             default="none",
             help="Exact computation on the numbers in the text, at every loop of "
-            "the solve: the model picks the operators, and only the picks train",
+            "the solve: the model chooses among them or their results, and only the "
+            "choice trains",
         )
 
         group.add_argument(

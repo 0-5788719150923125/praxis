@@ -175,6 +175,50 @@ registry.declare(
                 "nothing, where the profiles before it take a little of every one."
             ),
         ),
+        "hinge_regraded": Entry(
+            partial(
+                HingeWeights,
+                routing="all",
+                grade="ranked",
+                window=True,
+                bend=True,
+                witness=16,
+                cache=64,
+                exchange=True,
+                effort=True,
+                ghosts=True,
+                sharp=True,
+                regrade=True,
+            ),
+            (
+                "hinge_sharpened, and the cache lets go of the set that surprises the "
+                "enclave least as it is now, where the profiles before it let go of the "
+                "cheapest. Each member keeps its next input and a sample of the inputs "
+                "it had seen, so the enclave can grade it again."
+            ),
+        ),
+        "hinge_novel": Entry(
+            partial(
+                HingeWeights,
+                routing="all",
+                grade="ranked",
+                window=True,
+                bend=True,
+                witness=16,
+                cache=64,
+                exchange=True,
+                effort=True,
+                ghosts=True,
+                sharp=True,
+                novelty=True,
+            ),
+            (
+                "hinge_sharpened, and the cache keeps only what the rest of it cannot "
+                "stand in for: every member whose correction the others fit better than "
+                "it fits itself leaves, whatever its age, where the profiles before it "
+                "let go of the cheapest set."
+            ),
+        ),
         "hinge_hashed": Entry(
             partial(HingeWeights, routing="hashed"),
             (

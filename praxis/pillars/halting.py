@@ -27,6 +27,9 @@ import os
 from praxis.pillars.geometries import RESEARCH_DIR, FIG_DIR, runs_newest_first
 from praxis.pillars.runs import run_label
 
+# Small counts as the prose spells them.
+_WORDS = {2: "two", 3: "three", 4: "four"}
+
 OUT_TEX = os.path.join(RESEARCH_DIR, "halting.tex")
 
 
@@ -134,10 +137,21 @@ def _solve_caption(name, run_hash, metrics):
     converged = metrics.get("halting/eval_converged", metrics.get("halting/train_converged"))
     if converged is not None:
         bits.append(f"{converged * 100:.0f}\\% of solves converged")
+    finest = metrics.get("halting/finest_tolerance")
+    if finest is not None and finest < 0.01:
+        until = (
+            "the state moves less than a tolerance that tightens every turn, from "
+            f"one percent to {finest * 100:g}\\% at the last"
+        )
+    else:
+        until = "the state moves less than one percent per turn"
+    patience = int(metrics.get("halting/patience", 1))
+    if patience > 1:
+        until += f", for {_WORDS.get(patience, patience)} turns in a row"
     return (
         "Loops per solve: the fraction of forward passes whose solve stopped after "
         f"r turns, for {', '.join(bits)}. Training and inference both iterate until "
-        "the state moves less than one percent per turn, so neither series is a "
+        f"{until}, so neither series is a "
         "sampled schedule. Mass pinned at the maximum is the budget running out "
         "before a fixed point; mass falling toward the low turns with the residual "
         "held is the block becoming a stronger contraction."

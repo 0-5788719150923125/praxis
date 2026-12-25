@@ -4,6 +4,8 @@
 > `hinge_exchange`** (2026-12-18). Omega runs both next under `hinge_effort`, where the
 > vectors also [price the solve](priced_effort.md). `hinge_cached` ran for 152
 > steps (8fa845a5e): too short to judge, but every set's price had fallen to 0.
+> Omega now runs `hinge_novel` (2026-12-23, Section 8): a member stays only while the
+> rest of the cache cannot stand in for it.
 > Opened from the paper's own claim (`praxis/pillars/threads/acceptance.md`, the chat
 > section): the memory a conversation builds is a cache of its support vectors. In the
 > code that cache was emptied at the end of every document. The proposal: keep a small
@@ -96,7 +98,7 @@ which is too early to read.
 **What would end it.** Vectors that spell their text while the cost of closing the cache
 stays at zero: the model understands what is in the cache and has no use for it. If
 they stop spelling it, the vectors are going stale faster than the map can follow, and
-the set should be remade from its text (Section 7).
+the set should be remade from its text (Section 9).
 
 ## 5. The exchange
 
@@ -153,11 +155,85 @@ are a shadow of the real arrangement, so two sets that look close may not be.
 The dashboard can be published, so its data carries shares of letters, digits and spaces
 and no text.
 
-## 7. Not built
+## 7. Keeping what still surprises (`hinge_regraded`)
+
+Added 2026-12-22. The paper's first paragraph: a classifier trained on the hinge is fixed
+by the examples inside the margin, and "every other example can be deleted without
+moving the boundary."
+
+**What the price did.** In the first long run (bd029efdc) the sets' prices stayed near
+3 x 10^-7. Those that left scored about the same as those that stayed, and 61% of them
+left before the cache had turned over once. As a rule for leaving, the price was close
+to random.
+
+**Two rules that should agree.** A set whose constraint does not bind has a price of 0,
+so in theory "price above 0" and "still inside the margin" pick the same sets. The
+price is estimated from the loss; the margin can be measured.
+
+**The change.** Each member also keeps its state as it was, the input that came next and
+16 of the inputs it had seen. At each admission the enclave as it is now grades every
+member again (`Enclave.regrade`), and the set whose members surprise it least on average
+leaves. A set the model has learned is no longer a support vector. Surprise is the
+verdict above its forecast, so text that is hard because it is noise stops surprising
+once the forecast expects the miss.
+
+**Admission had to change too.** The cache admitted by the surprise of the line the
+document had bent. On omega's config only 27% of the positions admitted that way were
+surprising on the straight line, and the regrade, with no document, agrees with the
+straight line (correlation 0.97). The first try ejected newcomers at about 17
+admissions old. A regraded cache now admits by the straight line's surprise: the part
+that outlives the document.
+
+**Short check** (200 steps): newcomers regraded at 1.8 standard deviations, held sets at
+1.3, leaving sets at 0.3, leaving at about 55 admissions old. The leaving set's price
+stood at the 66th percentile: the two rules choose differently.
+
+**What would say it was wrong.** Greatest age rising without end: noise holding its
+place.
+
+## 8. Keeping what only it holds (`hinge_novel`)
+
+Added 2026-12-23.
+
+**Why the regrade failed** (run 819ba49f8, 3,928 steps). A member's state was saved once,
+at admission, and graded by the enclave as it is now. The model drifts, so an old state
+sits off today's line because it is old. In the last checkpoint, held surprise rose
+with age (rank correlation 0.50), 97% of ejections were sets younger than one turnover,
+and the oldest set had outlived about 8,000 admissions. The rule kept what was stale.
+
+**The rule.** Compare the stored corrections only with each other. Fit each member's
+correction from all the others by ridge regression (the enclave's ridge, 1% of the mean
+eigenvalue). Its leverage is the share of its own fit that comes from itself: 1 =
+nothing else in the cache can say it, 0 = the others say it all. Every member under 0.5
+leaves, the least novel first, and each departure is a rank-one update of the inverse,
+so the others' leverages rise as it goes. A newcomer enters with its members that pass,
+if at least 2 do. A set under 2 members leaves. When all 64 slots are full, the set with
+the least mean novelty makes room only for a newcomer with more; otherwise the newcomer
+is refused. Between exact copies, the one already held stays.
+
+**Size follows from the geometry.** Leverages sum to at most the hidden size (256), so at
+most 512 members can each hold half. On the last checkpoint's bank, the rule would keep
+439 of 1,446 members across 47 sets. Their novelty did not depend on age (rank
+correlation -0.002), where the regrade's surprise did (0.50).
+
+**Short check** (300 steps of omega's config, FineWeb only): members settled near 465,
+mean novelty 0.54 held and 0.52 for newcomers. Once the 64 slots filled, about 80% of
+newcomers were refused. The sift costs about 10 ms a step (1.5%).
+
+**What could still go wrong: drift.** On a stationary random stream the rule is blind to
+age (rank correlation 0.06) and refuses 96% of newcomers once full: the incumbents are
+a well-spread frame and a typical newcomer is not. On a slowly turning stream, old
+members sit in directions the stream has left, where nothing new can stand in for them.
+Novelty then rises with age (0.22), and the 300-step check showed 0.32. Novelty
+measures redundancy, not use. If `cache_novelty_age` keeps climbing in the run, the
+next step is to re-encode the stored text with the current model, or to weigh novelty by
+the read each set still gets.
+
+## 9. Not built
 
 - **Remaking a set from its text.** The text is stored, so a set could be run through
   the current model again. It costs a forward over 16 tokens per member, and more of
-  the document would have to be kept.
+  the document would have to be kept. Section 8 says when it would be needed.
 - **Training on the cache.** The text of a dear set is an example worth seeing again.
   That turns the cache into a teacher.
 - **One set made from many.** Documents that surprise the enclave in the same way could

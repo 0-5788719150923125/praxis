@@ -9,9 +9,15 @@ iterating to one collapses (next/ouroboros.md measured 4096 inputs landing on 8
 points).
 
 Every forward, training included, iterates until the whole state's relative
-residual ``||z_k - z_{k-1}|| / ||z_k||`` drops below ``TOLERANCE``, or the
-``depth // num_layers`` budget runs out. There is no sampled loop count: the
-solve decides.
+residual ``||z_k - z_{k-1}|| / ||z_k||`` drops below the loop's tolerance, or
+the ``depth // num_layers`` budget runs out. There is no sampled loop count: the
+solve decides. The tolerance is ``TOLERANCE`` at every loop, or, given a finer
+``finest`` (``equilibrium_sloped``), eases in log space from ``TOLERANCE`` at the
+first refinement to ``finest`` at the last loop, one level per loop, so a solve
+that keeps going is held to a finer standard the longer it runs. With
+``patience`` above 1 (``equilibrium_sloped`` uses 2), the residual must stay
+under the tolerance for that many loops in a row before the solve stops: a
+loop that dips under and then rises again (a relapse) does not end it.
 
 A fixed point needs one ``f``, so blocks see every loop at the first loop's depth
 indices (``block_depth``): per-depth activation banks, Curse-of-Depth scaling and
@@ -30,12 +36,17 @@ Readings, per mode (``train``/``eval``): loops used (the Halting Distribution),
 how often the solve met the tolerance before the budget, the residual at the
 first refinement and at exit, the contraction rate between them (near 0 would
 mean ``f`` ignores its own state, a feedforward net in a loop), and the share
-of positions whose own residual is under 1e-1, 1e-2 and 1e-3 at exit: the "is
+of positions whose own residual is under 1e-1 to 1e-4 at exit: the "is
 anything left unsettled" test of next/switching_equilibria.md.
 
 Four readings test the paper's hum-and-chirp picture (research/, "information
 density"), which the solve makes measurable:
 
+  * Relapses, under ``patience`` above 1: the share of solves in which a loop
+    under its tolerance was followed by one over it, and how many times that
+    happened at each loop. Near 0 = the first dip was always real settling;
+    relapses piling up at particular loops = something arrives there that
+    moves the state again.
   * Settling by position: the exit residual per quarter of the sequence, head to
     tip. The paper predicts a still head and a live tip, but a causal solve has
     its own reason to settle head-first (position t inherits the error of every
@@ -51,7 +62,7 @@ density"), which the solve makes measurable:
     random pairs of tokens. Below the input's = the solve makes neighbors more
     alike than it found them; below the random pairs' = closeness is about
     adjacency, not one shared direction every token carries.
-  * Warm start, training only, every ``PROBE_EVERY``-th forward: re-solve
+  * Warm start, training only, every ``PROBE_EVERY``-th recorded solve: re-solve
     without gradient from the fixed point shifted one position (token t starts
     at token t-1's answer) and count the loops each position takes to settle,
     against the cold solve from noise and against a start at a random other
@@ -63,38 +74,41 @@ density"), which the solve makes measurable:
     unique (a contraction's is).
   * Solved tighter, on the same probe forwards: the cold solve continued, with
     whatever it carries between loops, until its residual is a tenth of
-    ``TOLERANCE``. The gap to where it stopped is how much the answer still
+    the tolerance it stopped at. The gap to where it stopped is how much the answer still
     depends on stopping at the tolerance. A model that reads its own loop
     history (``--kv-mixing loop_history``) would show it here if it leaned on
     the size of the last moves rather than their direction.
 """
 
 import math
-from typing import Any, Callable, Dict, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import torch
 from torch import Tensor
 
 from praxis.halting.reinject import ReinjectedKLHalting
 
-# Relative residual of the whole state at which the solve stops. Fixed, not
-# swept: the per-position shares below read the same solve at three tolerances,
-# so the choice is visible rather than hidden.
+# Relative residual of the whole state at which the solve stops, at the first
+# refinement (and at every loop, unless a finer last tolerance is given). Fixed,
+# not swept: the per-position shares below read the same solve at four
+# tolerances, so the choice is visible rather than hidden.
 TOLERANCE: float = 1e-2
+# The last loop's tolerance under ``equilibrium_sloped``.
+FINEST: float = 1e-4
 # Per-position residuals read at exit, as powers of ten.
-SETTLED_EXPONENTS = (1, 2, 3)
+SETTLED_EXPONENTS = (1, 2, 3, 4)
 # Smoothing of the per-pass readings, so a logging step shows a trend rather
 # than whichever pass happened to come last.
 READING_DECAY: float = 0.9
 # Quarters of the sequence the position readings split into, head to tip.
 POSITION_BUCKETS = ("head", "q2", "q3", "tip")
-# Training forwards between warm-start probes. Each probe is one more solve
+# Recorded training solves between warm-start probes. Each probe is one more solve
 # without gradient, so this keeps its cost near a tenth of a solve per step.
 PROBE_EVERY: int = 16
 # Smoothing of the probe readings. Probes are PROBE_EVERY times rarer than
 # passes, so at READING_DECAY their trend would lag by hundreds of steps.
 PROBE_DECAY: float = 0.5
-# The tighter solve's tolerance, as a fraction of TOLERANCE.
+# The tighter solve's tolerance, as a fraction of the one the solve stopped at.
 TIGHTER: float = 0.1
 
 
@@ -160,8 +174,20 @@ class EquilibriumHalting(ReinjectedKLHalting):
 
     FOLDS_DEPTH = True
 
-    def __init__(self, config: Any, **kwargs: Any) -> None:
+    def __init__(
+        self,
+        config: Any,
+        finest: float = TOLERANCE,
+        patience: int = 1,
+        **kwargs: Any,
+    ) -> None:
         super().__init__(config, **kwargs)
+        if not 0.0 < finest <= TOLERANCE:
+            raise ValueError(f"finest must be in (0, {TOLERANCE}], got {finest}")
+        if patience < 1:
+            raise ValueError(f"patience must be at least 1, got {patience}")
+        self.finest = finest
+        self.patience = patience
         if self.max_loops < 2:
             raise ValueError(
                 "--halting-type equilibrium iterates the --num-layers blocks to a "
@@ -173,15 +199,42 @@ class EquilibriumHalting(ReinjectedKLHalting):
         self._refinements = 0
         # Tip-over-head tilt of the first refinement, relative and absolute.
         self._first_tilt: Dict[str, Optional[float]] = {}
-        # Per position, the first loop whose move fell under TOLERANCE; 0 = not yet.
+        # Per position, the first loop whose move fell under that loop's
+        # tolerance; 0 = not yet.
         self._settled_at: Optional[Tensor] = None
         self._solved = False
-        self._forwards = 0
+        # Loops in a row whose residual was under their tolerance.
+        self._streak = 0
+        # Loops of this solve at which the residual rose back over its tolerance.
+        self._relapsed_at: List[int] = []
+        # Per mode, relapses counted by the loop they happened at.
+        self._relapses: Dict[str, Dict[int, int]] = {"train": {}, "eval": {}}
+        self._stopped_at = 0  # the loop the last recorded solve stopped at
+        # Training solves whose readings were recorded. Under an effort profile
+        # only full solves record, so the probe counts these, not forwards.
+        self._recorded = 0
         self._valid: Optional[Tensor] = None  # [B, T] real positions, this forward
         self._readings: Dict[str, Dict[str, float]] = {"train": {}, "eval": {}}
 
     def extra_repr(self) -> str:
-        return f"max_loops={self.max_loops}, tolerance={TOLERANCE}"
+        text = f"max_loops={self.max_loops}, tolerance={TOLERANCE}"
+        if self.finest < TOLERANCE:
+            text += f", finest={self.finest}"
+        if self.patience > 1:
+            text += f", patience={self.patience}"
+        return text
+
+    def tolerance(self, loop: int) -> float:
+        """The residual under which loop ``loop`` (from 1) stops the solve.
+
+        ``TOLERANCE`` at the first refinement (loop 2), eased geometrically to
+        ``finest`` at the last loop.
+        """
+        span = self.max_loops - 2
+        if span <= 0 or self.finest >= TOLERANCE:
+            return TOLERANCE
+        share = min(max(loop - 2, 0) / span, 1.0)
+        return TOLERANCE * (self.finest / TOLERANCE) ** share
 
     def get_depth(self) -> int:
         self._prev = None
@@ -190,8 +243,8 @@ class EquilibriumHalting(ReinjectedKLHalting):
         self._first_tilt = {}
         self._settled_at = None
         self._solved = False
-        if self.training:
-            self._forwards += 1
+        self._streak = 0
+        self._relapsed_at = []
         return self.depth
 
     def mask(self, valid: Optional[Tensor]) -> None:
@@ -237,18 +290,22 @@ class EquilibriumHalting(ReinjectedKLHalting):
         scale = current.norm(dim=-1)
         residual = float(_ratio(step, scale, weight))
         per_position = step / scale.clamp_min(1e-12)
+        tolerance = self.tolerance(loop_r)
         if self._settled_at is None:
             self._settled_at = torch.zeros_like(per_position, dtype=torch.long)
         self._settled_at.masked_fill_(
-            (self._settled_at == 0) & (per_position < TOLERANCE), loop_r
+            (self._settled_at == 0) & (per_position < tolerance), loop_r
         )
         if self._first_residual is None:
             self._first_residual = residual
             if self.record_metrics:
                 self._first_tilt = self._tilts(step, scale, weight)
         self._refinements += 1
-        converged = residual < TOLERANCE
-        if not (converged or last):
+        converged = residual < tolerance
+        if self._streak and not converged:
+            self._relapsed_at.append(loop_r)
+        self._streak = self._streak + 1 if converged else 0
+        if not (self._streak >= self.patience or last):
             return False
 
         if self.record_metrics:
@@ -266,15 +323,25 @@ class EquilibriumHalting(ReinjectedKLHalting):
         weight: Tensor,
     ) -> None:
         self._solved = True
+        self._stopped_at = loops
+        if self.training:
+            self._recorded += 1
         mode = "train" if self.training else "eval"
         hist = self._train_hist if self.training else self._eval_hist
         hist[loops] = hist.get(loops, 0) + 1
+        relapses = self._relapses[mode]
+        for loop in self._relapsed_at:
+            relapses[loop] = relapses.get(loop, 0) + 1
         values = {
             "loops": float(loops),
             "converged": 1.0 if converged else 0.0,
             "residual": residual,
+            "tolerance": self.tolerance(loops),
             "first_residual": float(self._first_residual),
         }
+        if self.patience > 1:
+            # Only a solve that waits for a second loop can see its first dip undone.
+            values["relapse"] = 1.0 if self._relapsed_at else 0.0
         if self._refinements >= 2 and self._first_residual > 0:
             # Geometric mean shrink per loop, first refinement to exit: f's
             # contraction rate. Near 0 = f barely reads its own state (a
@@ -319,7 +386,9 @@ class EquilibriumHalting(ReinjectedKLHalting):
         self._fold(mode, values)
 
     @staticmethod
-    def _tilts(step: Tensor, scale: Tensor, weight: Tensor) -> Dict[str, Optional[float]]:
+    def _tilts(
+        step: Tensor, scale: Tensor, weight: Tensor
+    ) -> Dict[str, Optional[float]]:
         return {
             "tilt": _tilt(step, scale, weight),
             "abs_tilt": _tilt(step, torch.ones_like(step), weight),
@@ -332,9 +401,7 @@ class EquilibriumHalting(ReinjectedKLHalting):
         for key, value in values.items():
             old = readings.get(key)
             readings[key] = (
-                value
-                if old is None
-                else decay * old + (1.0 - decay) * value
+                value if old is None else decay * old + (1.0 - decay) * value
             )
 
     def wants_probe(self) -> bool:
@@ -344,7 +411,7 @@ class EquilibriumHalting(ReinjectedKLHalting):
             and self._solved
             and self._settled_at is not None
             and self._settled_at.size(1) >= 2
-            and self._forwards % PROBE_EVERY == 1
+            and self._recorded % PROBE_EVERY == 1
         )
 
     def _solve_from(
@@ -352,22 +419,28 @@ class EquilibriumHalting(ReinjectedKLHalting):
         start: Tensor,
         step: Callable[[Tensor], Tensor],
         weight: Tensor,
-        tolerance: float = TOLERANCE,
+        tolerance: Optional[float] = None,
     ) -> Tuple[int, Tensor, Tensor]:
-        """Loops run, per-position first settled loop (0 = never) and end state."""
+        """Loops run, per-position first settled loop (0 = never) and end state.
+
+        Stops under ``tolerance``, or under the solve's own tolerance with the
+        start counted as the first loop, so the first step is a refinement.
+        """
         state, previous = start, start.float()
         settled_at = torch.zeros(start.shape[:2], dtype=torch.long, device=start.device)
-        loops = 0
+        loops, streak = 0, 0
         for loops in range(1, self.max_loops + 1):
+            bound = self.tolerance(loops + 1) if tolerance is None else tolerance
             state = step(state)
             current = state.float()
             move = (current - previous).norm(dim=-1)
             scale = current.norm(dim=-1)
             previous = current
             settled_at.masked_fill_(
-                (settled_at == 0) & (move / scale.clamp_min(1e-12) < TOLERANCE), loops
+                (settled_at == 0) & (move / scale.clamp_min(1e-12) < bound), loops
             )
-            if float(_ratio(move, scale, weight)) < tolerance:
+            streak = streak + 1 if float(_ratio(move, scale, weight)) < bound else 0
+            if streak >= self.patience:
                 break
         return loops, settled_at, previous
 
@@ -394,7 +467,7 @@ class EquilibriumHalting(ReinjectedKLHalting):
         cold_at = self._settled_at
         cold_float = cold.float()
         tight_loops, _, tight_end = self._solve_from(
-            cold, step, weight, tolerance=TOLERANCE * TIGHTER
+            cold, step, weight, tolerance=self.tolerance(self._stopped_at) * TIGHTER
         )
         tight_gap = _ratio(
             (tight_end - cold_float).norm(dim=-1), cold_float.norm(dim=-1), weight
@@ -430,7 +503,11 @@ class EquilibriumHalting(ReinjectedKLHalting):
         )
 
     def get_metrics(self) -> Dict[str, Any]:
-        metrics: Dict[str, Any] = {"halting/max_loops": self.max_loops}
+        metrics: Dict[str, Any] = {
+            "halting/max_loops": self.max_loops,
+            "halting/finest_tolerance": self.tolerance(self.max_loops),
+            "halting/patience": self.patience,
+        }
         for mode, readings in self._readings.items():
             for key, value in readings.items():
                 metrics[f"halting/{mode}_{key}"] = value
@@ -438,4 +515,8 @@ class EquilibriumHalting(ReinjectedKLHalting):
             if any(hist.values()):
                 for r, count in hist.items():
                     metrics[f"halting/{mode}_r_{r}"] = count
+        if self.patience > 1:
+            for mode, counts in self._relapses.items():
+                for r, count in counts.items():
+                    metrics[f"halting/{mode}_relapse_r_{r}"] = count
         return metrics

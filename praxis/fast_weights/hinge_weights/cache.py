@@ -38,6 +38,32 @@ set leaves when another enters. A newcomer enters at the mean price, so it stays
 long enough to be priced itself. Among equal prices the oldest leaves. Text that is
 hard because it is noise enters like any other and is priced out.
 
+**Regrade** (``regrade``). The price is estimated from the loss and is mostly noise
+at this size. Surprise can be measured: each member also keeps its state as it was,
+the input that came next and ``RIVALS`` of the inputs it had seen, so the enclave as
+it is now can grade it again (``Enclave.regrade``). The set whose members surprise it
+least on average leaves; a set the model has learned is no longer a support vector.
+A regrade has no document to bend the line, so such a cache also admits by the
+surprise of the line before the document bent it: what outlives the document.
+Text that is hard because it is noise stays surprising only until the enclave's
+forecast expects the miss, since surprise is the verdict above that forecast. The
+price is still kept, so the two rules can be read against each other.
+
+**Novelty** (``novelty``). A member is a support vector only if the rest of the cache
+cannot stand in for it. Fit each member's correction from all the others by ridge
+regression; its leverage is the share of that fit which comes from the member itself::
+
+    h_i = c_i^T (C^T C + lambda I)^-1 c_i
+
+1 = nothing else in the cache can say it, 0 = the others say it all. Every member under
+``NOVEL`` leaves, the least novel first, since each one that leaves makes the others more
+their own. The corrections were stored once and are compared only with each other, so
+the rule needs no current model and is blind to age. A newcomer enters with the members
+that pass, if at least ``FEWEST`` do; a set that falls under ``FEWEST`` leaves. When no
+slot is free the set with the least mean novelty leaves, if the newcomer's is higher;
+otherwise the newcomer is refused. The size of the cache follows from the geometry:
+leverages sum to at most the hidden size, so at most twice that many members can stay.
+
 **Exchange** (``exchange``). Without it a position's state asks the cache one question.
 With it the two sides converse. Both apply one shared function from a vector to a
 vector, at the same moments, each adding what only it can see::
@@ -76,6 +102,7 @@ import torch.nn.functional as F
 from torch import Tensor, nn
 
 from praxis.fast_weights.base import DECAY
+from praxis.fast_weights.enclave import RIDGE
 from praxis.fast_weights.hinge_weights.ghosts import GhostJudge
 
 # Most members a set can hold, and the fewest that make one.
@@ -93,6 +120,11 @@ TOLERANCE = 0.01
 COUNT_EVERY = 32
 # Ejected sets the dashboard remembers.
 REMEMBERED = 24
+# Seen inputs a member keeps to be regraded against.
+RIVALS = 16
+# Leverage under which a member leaves: more of its fit comes from the others than
+# from itself.
+NOVEL = 0.5
 
 
 def _unit_rms(x: Tensor) -> Tensor:
@@ -111,6 +143,39 @@ def effective_count(x: Tensor) -> Tensor:
     return torch.special.entr(share).sum().exp()
 
 
+def _rank_agreement(a: Tensor, b: Tensor) -> float:
+    """Spearman's rank correlation of two vectors."""
+    ranks = [x.float().argsort().argsort().float() for x in (a, b)]
+    ranks = [x - x.mean() for x in ranks]
+    scale = (ranks[0].norm() * ranks[1].norm()).clamp_min(1e-12)
+    return float((ranks[0] * ranks[1].to(ranks[0])).sum() / scale)
+
+
+def irreplaceable(vectors: Tensor) -> Tuple[Tensor, Tensor]:
+    """Which rows of ``vectors`` [N, D] stay when every row whose ridge leverage is
+    under ``NOVEL`` leaves, the lowest first, and each row's leverage among those that
+    stay. Each removal updates the inverse by one rank (Sherman-Morrison)."""
+    x = vectors.detach().double().cpu()
+    keep = torch.ones(len(x), dtype=torch.bool)
+    if not len(x):
+        return keep, x.new_zeros(0)
+    gram = x.t() @ x
+    ridge = RIDGE * gram.diagonal().mean().clamp_min(1e-12)
+    inverse = torch.linalg.inv(gram + ridge * torch.eye(x.shape[1], dtype=x.dtype))
+    leverage = ((x @ inverse) * x).sum(-1)
+    while True:
+        lowest = leverage.masked_fill(~keep, float("inf"))
+        i = int(lowest.argmin())
+        if float(lowest[i]) >= NOVEL:
+            break
+        keep[i] = False
+        u = inverse @ x[i]
+        rest = 1.0 - leverage[i]
+        inverse += torch.outer(u, u) / rest
+        leverage = leverage + (x @ u).square() / rest
+    return keep, leverage.float()
+
+
 class SupportCache(nn.Module):
     """Sets of support vectors kept across documents, with the text that made them.
 
@@ -121,6 +186,9 @@ class SupportCache(nn.Module):
         exchange: whether a position converses with the cache before it reads.
         byte_offset: the id of byte 0, for naming kinds of text; None = not bytes.
         ghosts: whether the exchange's answer has to beat its own ghosts.
+        regrade: whether the set that surprises the enclave least now leaves, in
+            place of the cheapest.
+        novelty: whether every member the rest of the cache can stand in for leaves.
     """
 
     metric_descriptions = {
@@ -146,10 +214,14 @@ class SupportCache(nn.Module):
         exchange: bool = False,
         byte_offset: Optional[int] = None,
         ghosts: bool = False,
+        regrade: bool = False,
+        novelty: bool = False,
     ) -> None:
         super().__init__()
         if ghosts and not exchange:
             raise ValueError("ghosts are made of what the exchange answers")
+        if regrade and novelty:
+            raise ValueError("regrade and novelty are two rules for who leaves")
         self.dim, self.vocab, self.sets = dim, vocab, sets
         self.exchange, self.byte_offset = exchange, byte_offset
         # A member's values: state, correction, verdict, surprise.
@@ -160,6 +232,19 @@ class SupportCache(nn.Module):
         # The admission each set came in on; 0 = empty.
         self.register_buffer("born", torch.zeros(sets, dtype=torch.long))
         self.register_buffer("admitted", torch.zeros(1, dtype=torch.long))
+        self.regrade = regrade
+        if regrade:
+            # A member as the enclave graded it: the state, the next input and a
+            # sample of the inputs it had seen, the last two unit length.
+            self.register_buffer("graded_from", torch.zeros(sets, LENGTH, dim))
+            self.register_buffer("truth", torch.zeros(sets, LENGTH, dim))
+            self.register_buffer("rivals", torch.zeros(sets, LENGTH, RIVALS, dim))
+        self.novelty = novelty
+        if novelty:
+            # Members that left a set that stayed.
+            self.register_buffer("dropped", torch.zeros(sets, LENGTH, dtype=torch.bool))
+        # Set by the owner: the enclave that regrades, in a list so it is not a child.
+        self.grader: List[nn.Module] = []
         self.member = nn.Linear(2 * dim + 2, dim, bias=False)
         self.context = nn.Linear(dim, dim, bias=False)
         self.meaning = nn.Linear(dim, dim)
@@ -185,6 +270,16 @@ class SupportCache(nn.Module):
         self.silent = False
         # What left, newest last: (admission, price, age, length, values).
         self._ejected: deque = deque(maxlen=REMEMBERED)
+        # Regraded: each leaving set's surprise and its price's rank, each newcomer's
+        # surprise, and the held sets' mean surprise and its rank agreement with price.
+        self._left: deque = deque(maxlen=REMEMBERED)
+        self._arrived: deque = deque(maxlen=REMEMBERED)
+        self._judged: Optional[Tuple[float, float]] = None
+        # Novelty: members dropped at each admission, whether each candidate was
+        # refused, and the rank correlation of the members' novelty with their age.
+        self._pruned: deque = deque(maxlen=REMEMBERED)
+        self._refused: deque = deque(maxlen=REMEMBERED)
+        self._novelty_age: Optional[float] = None
         self._use: Optional[Tensor] = None
         self._patterns: Dict[str, float] = {}
         self._counted = -COUNT_EVERY
@@ -210,8 +305,14 @@ class SupportCache(nn.Module):
         return (
             f"dim={self.dim}, sets={self.sets}, length={LENGTH}, span={SPAN}, "
             f"surprise={SURPRISE}, exchange={self.exchange}, "
-            f"ghosts={self.judge is not None}"
+            f"ghosts={self.judge is not None}, regrade={self.regrade}, "
+            f"novelty={self.novelty}"
         )
+
+    def members(self) -> Tensor:
+        """Which members each set holds, ``[sets, LENGTH]``."""
+        live = torch.arange(LENGTH, device=self.length.device) < self.length.view(-1, 1)
+        return live & ~self.dropped if self.novelty else live
 
     # --- one forward -------------------------------------------------------------
 
@@ -223,7 +324,7 @@ class SupportCache(nn.Module):
 
     def begin(self) -> None:
         """Read every stored set once; the solve's loops share the result."""
-        live = torch.arange(LENGTH, device=self.length.device) < self.length.view(-1, 1)
+        live = self.members()
         # A copy: the next set is written before this forward's backward pass runs.
         self._held = self.values.clone().to(self.member.weight.dtype)
         self._meanings = self._understand(self._held, live)
@@ -328,7 +429,7 @@ class SupportCache(nn.Module):
         some = self.length > 0
         # An empty slot is scored as if it had one member, then closed.
         inside = scores.masked_fill(~some.view(-1, 1), 0.0)
-        whole = inside.logsumexp(-1) - self.length.clamp_min(1).float().log()
+        whole = inside.logsumexp(-1) - live.sum(-1).clamp_min(1).float().log()
         whole = whole.masked_fill(~some, float("-inf"))
         none = torch.zeros_like(whole[..., :1])
         weight = torch.cat([whole, none], dim=-1).softmax(-1)[..., :-1]  # [B, T, K]
@@ -354,11 +455,12 @@ class SupportCache(nn.Module):
         if len(full) < 2:
             return torch.zeros_like(meanings)
         donor = full.roll(1)
-        place = torch.arange(LENGTH, device=full.device) % self.length[donor].view(
-            -1, 1
-        )
+        live = self._live[donor]
+        # Each donor's members first, in order, then repeated to fill.
+        first = (~live).to(torch.uint8).argsort(dim=-1, stable=True)
+        place = torch.arange(LENGTH, device=full.device) % live.sum(-1, keepdim=True)
         swapped = meanings.clone()
-        swapped[full] = meanings[donor.view(-1, 1), place]
+        swapped[full] = meanings[donor.view(-1, 1), first.gather(-1, place)]
         return swapped
 
     def _bill(self, weight: Tensor, born: Tensor):
@@ -445,12 +547,26 @@ class SupportCache(nn.Module):
         surprise: Tensor,
         graded: Tensor,
         block_ids: Optional[Tensor],
+        answer: Optional[Tensor] = None,
+        seen: Optional[Tensor] = None,
     ) -> None:
         """Hold one loop's enclave values ``[B, T-1, ...]``; the exit loop's stay.
-        ``surprise`` is in standard deviations of the verdict."""
+        ``surprise`` is in standard deviations of the verdict. To regrade, ``answer``
+        [B, T, D] holds the unit inputs and ``seen`` [B, T-1, T] which each has read."""
+        if not self.regrade:
+            answer = seen = None
         self._pending = tuple(
             x.detach() if x is not None else None
-            for x in (hidden_states, correction, verdict, surprise, graded, block_ids)
+            for x in (
+                hidden_states,
+                correction,
+                verdict,
+                surprise,
+                graded,
+                block_ids,
+                answer,
+                seen,
+            )
         )
 
     @torch.no_grad()
@@ -478,6 +594,8 @@ class SupportCache(nn.Module):
         surprise: Tensor,
         graded: Tensor,
         block_ids: Optional[Tensor],
+        answer: Optional[Tensor] = None,
+        seen: Optional[Tensor] = None,
     ) -> None:
         enters = graded & (surprise > SURPRISE)
         rows, places = enters.nonzero(as_tuple=True)
@@ -511,33 +629,173 @@ class SupportCache(nn.Module):
         )
         if not values.isfinite().all():
             return
-        # Lowest price leaves, the oldest first among equals. Empty slots go first.
-        order = self.born.argsort(stable=True)
-        worth = self.price.masked_fill(self.length == 0, float("-inf"))
-        slot = order[worth[order].argmin()]
+        if self.novelty:
+            sifted = self._sift(values)
+            if sifted is None:
+                return
+            slot, stays = sifted
+            stays = stays.to(rows.device)
+            rows, places, values = rows[stays], places[stays], values[stays]
+        else:
+            # Lowest price leaves, the oldest first among equals. Empty slots go
+            # first. Regraded, the least surprising leaves.
+            order = self.born.argsort(stable=True)
+            worth = self.price
+            if self.regrade:
+                worth = self._surprises()
+            worth = worth.masked_fill(self.length == 0, float("-inf"))
+            slot = order[worth[order].argmin()]
+            if self.regrade and self.length[slot] > 0:
+                self._weigh_rules(worth, slot)
         others = self.length > 0
         others[slot] = False
         price = self.price[others].mean() if others.any() else self.price.new_zeros(())
         count = len(rows)
         if self.length[slot] > 0:
-            self._ejected.append(
-                (
-                    int(self.born[slot]),
-                    float(self.price[slot]),
-                    int(self.admitted[0] + 1 - self.born[slot]),
-                    int(self.length[slot]),
-                    self.values[slot].clone(),
-                )
-            )
+            self._let_go(slot)
         self.values[slot] = 0.0
         self.values[slot, :count] = values.to(self.values.dtype)
         self.text[slot] = -1
         self.text[slot, :count] = self._spans(rows, places + 1)
+        if self.regrade:
+            self._keep_grading(slot, state, answer, seen, rows, places)
         self.length[slot] = count
+        if self.novelty:
+            self.dropped[slot] = False
         self.price[slot] = price
         self.admitted.add_(1)
         self.born[slot] = self.admitted[0]
         self.newcomer = (int(slot), int(rows[0]), places)
+
+    def _let_go(self, slot: Any) -> None:
+        """Empty ``slot``, remembering what left for the dashboard."""
+        live = self.members()[slot]
+        values = torch.zeros_like(self.values[slot])
+        values[: int(live.sum())] = self.values[slot][live]
+        self._ejected.append(
+            (
+                int(self.born[slot]),
+                float(self.price[slot]),
+                int(self.admitted[0] + 1 - self.born[slot]),
+                int(live.sum()),
+                values,
+            )
+        )
+        self.length[slot] = 0
+        if self.novelty:
+            self.dropped[slot] = False
+
+    def _sift(self, newcomer: Tensor) -> Optional[Tuple[int, Tensor]]:
+        """Drop every member the rest of the cache can stand in for, the newcomer's
+        own included, and find the newcomer a slot. Returns the slot and which of
+        the newcomer's members stay, or None when it is refused."""
+        held = self.members()
+        sets = torch.arange(self.sets, device=held.device)
+        owner = sets.view(-1, 1).expand_as(held)[held].cpu()
+        side = slice(self.dim, 2 * self.dim)
+        stored = self.values[held][:, side].float()
+        count = len(newcomer)
+        # The newcomer first: between exact copies, the one already held stays.
+        keep, novelty = irreplaceable(torch.cat([newcomer[:, side].float(), stored]))
+        stays, kept = keep[:count], keep[count:]
+        arrived, novelty = novelty[:count], novelty[count:]
+        born = self.born.cpu()
+        slot, means = None, self._set_novelty(owner, kept, novelty)
+        if int(stays.sum()) >= FEWEST:
+            survivors = torch.bincount(owner[kept], minlength=self.sets)
+            free = (survivors < FEWEST).nonzero().flatten()
+            if len(free):
+                # Empty slots were born at 0, so they go first.
+                slot = int(free[born[free].argmin()])
+            else:
+                weakest = int(means.argmin())
+                if float(means[weakest]) < float(arrived[stays].mean()):
+                    slot = weakest
+                    self._weigh_rules(means.to(self.price.device), slot)
+        self._refused.append(float(slot is None))
+        if slot is None:
+            kept, novelty = irreplaceable(stored)
+            means = self._set_novelty(owner, kept, novelty)
+        else:
+            self._arrived.append(float(arrived[stays].mean()))
+        left_out = 0 if slot is None else int((~stays).sum())
+        self._pruned.append(float((~kept).sum()) + left_out)
+        gone = torch.zeros_like(held)
+        gone[held] = ~kept.to(held.device)
+        self.dropped |= gone
+        full = (self.length > 0).cpu()
+        if kept.any():
+            age = (int(self.admitted) + 1 - born)[owner[kept]].float()
+            self._novelty_age = _rank_agreement(novelty[kept], age)
+        self._judged = (
+            float(novelty[kept].mean()) if kept.any() else 0.0,
+            (
+                _rank_agreement(self.price.float().cpu()[full], means[full])
+                if int(full.sum()) > 1
+                else 0.0
+            ),
+        )
+        small = (self.members().sum(-1) < FEWEST) & (self.length > 0)
+        for k in small.nonzero().flatten().tolist():
+            if k != slot:
+                self._let_go(k)
+        return None if slot is None else (slot, stays)
+
+    def _set_novelty(self, owner: Tensor, kept: Tensor, novelty: Tensor) -> Tensor:
+        """Each set's mean novelty over the members that stay, ``[sets]``; 0 where
+        none do."""
+        total = torch.zeros(self.sets).index_add_(0, owner[kept], novelty[kept])
+        count = torch.bincount(owner[kept], minlength=self.sets)
+        return total / count.clamp_min(1)
+
+    def _surprises(self) -> Tensor:
+        """Each set's mean surprise to the enclave as it is now, ``[sets]``; 0 where
+        there is no enclave to ask yet."""
+        live = self.members()
+        found = torch.zeros(live.shape, device=live.device)
+        if self.grader and bool(self.grader[0].updates > 0) and live.any():
+            found[live] = self.grader[0].regrade(
+                self.graded_from[live], self.truth[live], self.rivals[live]
+            )
+        return (found * live).sum(1) / live.sum(1).clamp_min(1)
+
+    def _weigh_rules(self, surprises: Tensor, slot: Tensor) -> None:
+        """Read the surprise rule against the price rule, at one ejection."""
+        full = self.length > 0
+        price, surprise = self.price[full].float(), surprises[full].float()
+        count = max(int(full.sum()) - 1, 1)
+        rank = float((price < self.price[slot]).sum()) / count
+        self._left.append((float(surprises[slot]), rank))
+        self._judged = (float(surprise.mean()), _rank_agreement(price, surprise))
+
+    def _keep_grading(
+        self,
+        slot: Tensor,
+        state: Tensor,
+        answer: Tensor,
+        seen: Tensor,
+        rows: Tensor,
+        places: Tensor,
+    ) -> None:
+        """Store what the enclave needs to grade the newcomer's members again."""
+        count = len(rows)
+        draw = torch.Generator(device=seen.device).manual_seed(int(self.admitted) + 1)
+        picks = torch.multinomial(
+            seen[rows, places].float(), RIVALS, replacement=True, generator=draw
+        )
+        self.graded_from[slot] = 0.0
+        self.truth[slot] = 0.0
+        self.rivals[slot] = 0.0
+        self.graded_from[slot, :count] = state[rows, places].float()
+        self.truth[slot, :count] = answer[rows, places + 1].float()
+        self.rivals[slot, :count] = answer[rows.view(-1, 1), picks].float()
+        if self.grader and bool(self.grader[0].updates > 0):
+            arrived = self.grader[0].regrade(
+                self.graded_from[slot, :count],
+                self.truth[slot, :count],
+                self.rivals[slot, :count],
+            )
+            self._arrived.append(float(arrived.mean()))
 
     def _spans(self, rows: Tensor, places: Tensor) -> Tensor:
         """The ``SPAN`` tokens ending with the last one each position has read,
@@ -559,7 +817,7 @@ class SupportCache(nn.Module):
     def _count_patterns(self) -> None:
         """How many distinct patterns go in, and how many the map tells apart."""
         self._counted = int(self.admitted)
-        live = torch.arange(LENGTH, device=self.length.device) < self.length.view(-1, 1)
+        live = self.members()
         if not live.any():
             return
         values = self.values.to(self.member.weight.dtype)
@@ -587,7 +845,7 @@ class SupportCache(nn.Module):
         price = self.price.float() * full
         readings: List[Tuple[str, Any]] = [
             ("cache_sets", full.sum()),
-            ("cache_length", self.length.sum() / count),
+            ("cache_length", self.members().sum() / count),
             ("cache_age", age.sum() / count),
             ("cache_oldest", age.max()),
             ("cache_price", price.sum() / count),
@@ -624,6 +882,22 @@ class SupportCache(nn.Module):
             out["cache_ejected_early"] = (
                 sum(e[2] < self.sets for e in self._ejected) / n
             )
+        rule = "novelty" if self.novelty else "surprise"
+        if self._left:
+            n = len(self._left)
+            out[f"cache_{rule}_ejected"] = sum(e[0] for e in self._left) / n
+            out["cache_ejected_price_rank"] = sum(e[1] for e in self._left) / n
+        if self._arrived:
+            out[f"cache_{rule}_new"] = sum(self._arrived) / len(self._arrived)
+        if self._judged is not None:
+            out[f"cache_{rule}_held"], out["cache_rules_agree"] = self._judged
+        if self.novelty:
+            out["cache_members"] = float(self.members().sum())
+            if self._pruned:
+                out["cache_pruned"] = sum(self._pruned) / len(self._pruned)
+                out["cache_refused"] = sum(self._refused) / len(self._refused)
+            if self._novelty_age is not None:
+                out["cache_novelty_age"] = self._novelty_age
         return out
 
     def get_metrics(self) -> Dict[str, float]:
@@ -654,12 +928,14 @@ class SupportCache(nn.Module):
         dtype = self.member.weight.dtype
         gone = list(self._ejected)
         values = [self.values[full]]
-        lengths = [self.length[full]]
+        live = [self.members()[full]]
         if gone:
             values.append(torch.stack([e[4] for e in gone]))
-            lengths.append(self.length.new_tensor([e[3] for e in gone]))
-        values, lengths = torch.cat(values).to(dtype), torch.cat(lengths)
-        live = torch.arange(LENGTH, device=lengths.device) < lengths.view(-1, 1)
+            lengths = self.length.new_tensor([e[3] for e in gone])
+            live.append(
+                torch.arange(LENGTH, device=lengths.device) < lengths.view(-1, 1)
+            )
+        values, live = torch.cat(values).to(dtype), torch.cat(live)
         meanings = self._understand(values, live, len(full)).float()
         mask = live.unsqueeze(-1).float()
         wholes = (meanings * mask).sum(1) / mask.sum(1).clamp_min(1)
@@ -674,9 +950,10 @@ class SupportCache(nn.Module):
         places = F.normalize((wholes - center) @ axes.t(), dim=-1).cpu().tolist()
         stars = F.normalize((meanings - center) @ axes.t(), dim=-1).cpu()
         use = self._use if self._use is not None else torch.zeros_like(self.price)
-        price, born, use, length = (
-            x[full].cpu().tolist() for x in (self.price, self.born, use, self.length)
+        price, born, use = (
+            x[full].cpu().tolist() for x in (self.price, self.born, use)
         )
+        held = live[: len(full)].cpu()
         text, now = self.text[full].cpu(), int(self.admitted)
         rounded = lambda row: [round(v, 4) for v in row]
         sets = [
@@ -687,7 +964,7 @@ class SupportCache(nn.Module):
                 "use": use[i],
                 "age": now - born[i],
                 "kinds": self._kinds(text[i]),
-                "members": [rounded(m) for m in stars[i, : length[i]].tolist()],
+                "members": [rounded(m) for m in stars[i][held[i]].tolist()],
             }
             for i in range(len(full))
         ]

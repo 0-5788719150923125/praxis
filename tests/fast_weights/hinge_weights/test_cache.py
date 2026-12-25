@@ -453,3 +453,317 @@ def test_rehearsal_teaches_the_two_conversations_to_agree():
         optimizer.step()
     cache.begin()
     assert cache.converse(opening)[2]["exchange_gap"] < 0.5 * before
+
+
+# --- regraded ---------------------------------------------------------------------
+
+
+def _fitted_enclave(seed=0):
+    from praxis.fast_weights.enclave import Enclave
+
+    torch.manual_seed(seed)
+    enclave = Enclave(DIM, 4)
+    with torch.no_grad():
+        enclave.weight.normal_()
+        enclave.mean_state.normal_()
+        enclave.mean_answer.normal_(0.0, 0.1)
+        enclave.mean_answer[-1] = 0.3
+        enclave.verdict_square.fill_(0.2)
+        enclave.updates.fill_(1)
+    return enclave
+
+
+def test_a_regrade_is_the_grade_on_the_straight_line():
+    """Given every input a position had seen, regrading it says what grading it did."""
+    enclave = _fitted_enclave()
+    length = 12
+    states = torch.randn(1, length, DIM)
+    answer = torch.nn.functional.normalize(torch.randn(1, length, DIM), dim=-1)
+    seen = torch.ones(length - 1, length, dtype=torch.bool).tril().unsqueeze(0)
+    graded = torch.ones(1, length - 1, dtype=torch.bool)
+    grades = enclave.grade(states, answer, seen, graded, record=False)
+    surprise = enclave.surprise(grades, graded)[0]
+    for s in (3, 7, 10):
+        again = enclave.regrade(states[:, s], answer[:, s + 1], answer[:, : s + 1])
+        assert torch.allclose(again, surprise[s : s + 1], atol=1e-5), s
+
+
+class _Grader(torch.nn.Module):
+    """Surprise = the first coordinate of the stored next input."""
+
+    def __init__(self):
+        super().__init__()
+        self.register_buffer("updates", torch.ones(1))
+
+    def regrade(self, state, truth, rivals):
+        return truth[:, 0]
+
+
+def _regraded_step(cache, surprise, mark):
+    batch, graded = surprise.shape
+    states = torch.randn(batch, graded + 1, DIM)
+    answer = torch.randn(batch, graded + 1, DIM)
+    answer[..., 0] = mark
+    seen = torch.ones(graded, graded + 1, dtype=torch.bool).tril().expand(batch, -1, -1)
+    cache.hold_text(
+        torch.randint(0, 64, (batch, graded + 1)),
+        torch.arange(graded + 1).expand(batch, -1),
+        None,
+    )
+    cache.begin()
+    cache(states, record=True)
+    cache.observe(
+        states[:, :-1],
+        torch.randn(batch, graded, DIM),
+        torch.rand(batch, graded),
+        surprise,
+        torch.ones(batch, graded, dtype=torch.bool),
+        None,
+        answer=answer,
+        seen=seen,
+    )
+    cache.release()
+
+
+def test_a_regraded_cache_admits_by_the_line_it_keeps_by():
+    """A document's bend is gone when the document is; the unbent surprise is what a
+    regrade can see again."""
+    from praxis.fast_weights.enclave import Enclave
+
+    torch.manual_seed(0)
+    enclave = _fitted_enclave()
+    bent = Enclave(DIM, 4, bend=True)
+    bent.load_state_dict(enclave.state_dict(), strict=False)
+    with torch.no_grad():
+        bent.precision.copy_(torch.eye(DIM))
+    length = 12
+    states = torch.randn(1, length, DIM)
+    answer = torch.nn.functional.normalize(torch.randn(1, length, DIM), dim=-1)
+    seen = torch.ones(length - 1, length, dtype=torch.bool).tril().unsqueeze(0)
+    graded = torch.ones(1, length - 1, dtype=torch.bool)
+    straight = enclave.grade(states, answer, seen, graded, record=False)
+    grades = bent.grade(states, answer, seen, graded, record=False)
+    assert torch.equal(grades.unbent, straight.verdict)
+    assert not torch.equal(grades.verdict, grades.unbent)
+    assert torch.allclose(
+        bent.surprise(grades, graded, unbent=True), enclave.surprise(straight, graded)
+    )
+
+
+def test_the_set_that_surprises_least_now_leaves():
+    torch.manual_seed(0)
+    cache = SupportCache(DIM, vocab=64, sets=4, regrade=True).train()
+    cache.grader = [_Grader()]
+    surprise = torch.zeros(1, 20)
+    surprise[0, 2:8] = 2.0
+    for mark in (5.0, 1.0, 9.0, 3.0):
+        _regraded_step(cache, surprise, mark)
+    with torch.no_grad():
+        # The price rule would let the most surprising set go.
+        cache.price.copy_(torch.tensor([0.0, 2.0, -1.0, 1.0]))
+    _regraded_step(cache, surprise, 7.0)
+    marks = sorted(float(cache.truth[k, 0, 0]) for k in range(4))
+    assert marks == [3.0, 5.0, 7.0, 9.0]  # the set marked 1 left
+    metrics = cache.get_metrics()
+    assert metrics["cache_surprise_ejected"] == 1.0
+    assert metrics["cache_surprise_new"] == 5.0  # the mean of all five newcomers
+    assert metrics["cache_ejected_price_rank"] == 1.0  # the dearest went
+    for key in ("cache_surprise_held", "cache_rules_agree"):
+        assert key in metrics, key
+
+
+def test_a_regraded_member_keeps_what_the_enclave_needs():
+    torch.manual_seed(0)
+    cache = SupportCache(DIM, vocab=64, sets=2, regrade=True).train()
+    cache.grader = [_Grader()]
+    surprise = torch.zeros(1, 20)
+    surprise[0, 4:7] = 2.0
+    _regraded_step(cache, surprise, 2.0)
+    slot = int(cache.born.argmax())
+    count = int(cache.length[slot])
+    assert count == 3
+    assert (cache.truth[slot, :count, 0] == 2.0).all()
+    assert cache.graded_from[slot, :count].abs().sum() > 0
+    assert cache.rivals[slot, :count].abs().sum() > 0
+    assert cache.rivals[slot, count:].abs().sum() == 0
+
+
+def test_a_regraded_model_trains_and_reports_both_rules():
+    model = _model(
+        fast_weights="hinge_regraded",
+        attention_type="self_attention",
+        depth=8,
+    ).train()
+    optimizer = torch.optim.Adam(model.parameters(), 1e-3)
+    seen = {}
+    for _ in range(12):
+        ids = torch.randint(0, 64, (2, 48))
+        model(input_ids=ids, labels=ids[:, 1:].contiguous()).loss.backward()
+        optimizer.step()
+        optimizer.zero_grad()
+        seen.update(model.decoder.get_metrics())
+    cache = model.decoder.fast_weights.cache
+    assert cache.regrade and cache.grader[0] is model.decoder.fast_weights.enclave
+    assert int(cache.admitted) > 0 and "fast_weights/cache_surprise_new" in seen
+
+
+def _novel_step(cache, corrections):
+    """One trained forward whose document's positions all surprised the enclave,
+    each with the given correction ``[N, DIM]``."""
+    count = len(corrections)
+    surprise = torch.full((1, count), 2.0)
+    states = torch.randn(1, count + 1, DIM)
+    cache.hold_text(
+        torch.randint(0, 64, (1, count + 1)),
+        torch.arange(count + 1).expand(1, -1),
+        None,
+    )
+    cache.begin()
+    cache(states, record=True)
+    cache.loss()
+    cache.observe(
+        states[:, :-1],
+        corrections.unsqueeze(0),
+        torch.rand(1, count),
+        surprise,
+        torch.ones(1, count, dtype=torch.bool),
+        None,
+    )
+    cache.release()
+
+
+def _held(cache):
+    """Every held member's correction, ``[N, DIM]``."""
+    return cache.values[cache.members()][:, DIM : 2 * DIM]
+
+
+def _plane(first):
+    """Three directions a third of a turn apart, in the plane of two basis vectors."""
+    turns = torch.tensor([0.0, 2.0, 4.0]) * torch.pi / 3
+    rows = torch.zeros(3, DIM)
+    rows[:, first], rows[:, first + 1] = turns.cos(), turns.sin()
+    return rows
+
+
+def _novel(sets=4):
+    torch.manual_seed(0)
+    return SupportCache(DIM, vocab=64, sets=sets, novelty=True).train()
+
+
+def test_a_copy_leaves_and_what_only_one_row_says_stays():
+    from praxis.fast_weights.hinge_weights.cache import NOVEL, irreplaceable
+
+    basis = torch.eye(DIM)
+    rows = torch.stack([basis[0], basis[0], basis[1], basis[2], basis[3]])
+    keep, leverage = irreplaceable(rows)
+    assert keep.tolist() == [False, True, True, True, True]
+    assert (leverage[keep] >= NOVEL).all()
+    # Three rows a third of a turn apart in a plane: each is two thirds its own.
+    keep, leverage = irreplaceable(_plane(0))
+    assert keep.all() and torch.allclose(leverage, torch.full((3,), 2 / 3), atol=0.01)
+
+
+def test_a_newcomer_the_cache_already_holds_is_refused():
+    cache = _novel()
+    basis = torch.eye(DIM)
+    _novel_step(cache, basis[:4])
+    _novel_step(cache, basis[:2])
+    assert int(cache.members().sum()) == 4 and int((cache.length > 0).sum()) == 1
+    metrics = cache.get_metrics()
+    assert metrics["cache_refused"] == 0.5
+    assert metrics["cache_members"] == 4.0
+
+
+def test_members_the_newcomer_can_stand_in_for_leave_and_a_set_too_small_goes():
+    cache = _novel()
+    basis = torch.eye(DIM)
+    _novel_step(cache, torch.stack([basis[0], basis[2]]))
+    # Two directions that between them say the first member, and each more.
+    diagonals = torch.stack([basis[0] + basis[1], basis[0] - basis[1]]) / 2**0.5
+    _novel_step(cache, torch.cat([diagonals, basis[4:5]]))
+    held = _held(cache)
+    assert len(held) == 3 and int((cache.length > 0).sum()) == 1
+    assert (held[:, 1].abs() > 1).sum() == 2 and held[:, 4].abs().sum() > 0
+    # The first set kept one member, so it left with it.
+    assert held[:, 2].abs().sum() == 0
+    assert cache.get_metrics()["cache_pruned"] == 0.5
+
+
+def test_a_full_cache_makes_room_only_for_something_more_novel():
+    cache = _novel(sets=2)
+    basis = torch.eye(DIM)
+    _novel_step(cache, basis[:4])
+    _novel_step(cache, _plane(4))
+    # Wholly its own, where the plane's members are two thirds their own.
+    _novel_step(cache, basis[8:12])
+    assert int(cache.members().sum()) == 8
+    # As novel as both sets held: there is no room for it.
+    _novel_step(cache, basis[12:16])
+    held = _held(cache).abs().argmax(-1).sort().values
+    assert held.tolist() == [0, 1, 2, 3, 8, 9, 10, 11]
+    metrics = cache.get_metrics()
+    assert abs(metrics["cache_novelty_ejected"] - 2 / 3) < 0.01
+    assert metrics["cache_refused"] == 0.25
+
+
+def test_a_novel_cache_never_holds_what_the_rest_can_stand_in_for():
+    from praxis.fast_weights.hinge_weights.cache import FEWEST, NOVEL, irreplaceable
+
+    cache = _novel(sets=8)
+    for _ in range(30):
+        _novel_step(cache, torch.randn(int(torch.randint(2, 12, ())), DIM))
+    keep, leverage = irreplaceable(_held(cache))
+    assert keep.all() and (leverage >= NOVEL).all()
+    # Leverages sum to at most the hidden size.
+    assert int(cache.members().sum()) <= 2 * DIM
+    counts = cache.members().sum(-1)
+    assert ((counts == 0) | (counts >= FEWEST)).all()
+    metrics = cache.get_metrics()
+    for key in ("cache_novelty_held", "cache_novelty_age", "cache_rules_agree"):
+        assert key in metrics, key
+
+
+def test_a_member_that_left_is_neither_read_nor_drawn_nor_drawn_on_the_world():
+    cache = _novel()
+    with torch.no_grad():
+        cache.output.weight.normal_(0.0, 0.3)
+    basis = torch.eye(DIM)
+    for first in range(0, 16, 4):
+        _novel_step(cache, basis[first : first + 4])
+    slot = int(cache.born.argmax())
+    with torch.no_grad():
+        cache.dropped[slot, 0] = True
+    states = torch.randn(1, 6, DIM)
+    cache.hold_text(torch.randint(0, 64, (1, 6)), torch.arange(6).expand(1, -1), None)
+    cache.begin()
+    before = cache(states, record=False)
+    with torch.no_grad():
+        cache.values[slot, 0] = 1e3
+    cache.begin()
+    assert torch.allclose(before, cache(states, record=False))
+    # The set that draws on it draws only its members, from the first, cycling.
+    meanings = cache._meanings
+    taker = int(cache.length.nonzero().flatten().tolist().index(slot) + 1) % 4
+    drawn = cache._another_sets(meanings)[taker, :4]
+    assert torch.equal(drawn, meanings[slot, [1, 2, 3, 1]])
+    world = cache.dashboard_snapshots()["support_constellation"]
+    assert sorted(len(s["members"]) for s in world["sets"]) == [3, 4, 4, 4]
+
+
+def test_a_novel_model_trains_and_reports_its_rule():
+    model = _model(
+        fast_weights="hinge_novel",
+        attention_type="self_attention",
+        depth=8,
+    ).train()
+    optimizer = torch.optim.Adam(model.parameters(), 1e-3)
+    seen = {}
+    for _ in range(12):
+        ids = torch.randint(0, 64, (2, 48))
+        model(input_ids=ids, labels=ids[:, 1:].contiguous()).loss.backward()
+        optimizer.step()
+        optimizer.zero_grad()
+        seen.update(model.decoder.get_metrics())
+    cache = model.decoder.fast_weights.cache
+    assert cache.novelty and not cache.regrade
+    assert int(cache.admitted) > 0 and "fast_weights/cache_members" in seen

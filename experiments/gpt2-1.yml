@@ -626,19 +626,19 @@ embeddings: positional
 # Each profile names what writes, what is written and how writes are routed.
 # Needs the sequential decoder, which hands the module its input.
 #
-# Options: 13 of them, described in docs/fast-weights.md
+# Options: 17 of them, described in docs/fast-weights.md
 
 # fast_weights: none
 
 
 # Exact computation on the numbers in the text, at every loop of the solve: the
-# model picks the operators, and only the picks train.
+# model chooses among them or their results, and only the choice trains.
 #
 # Exact computation on the numbers in the text, outside the gradient. The model
-# chooses the operators; only the choice is trained. Needs a byte-level
-# tokenizer and the sequential decoder.
+# chooses among the results or the operators; only the choice is trained. Needs
+# a byte-level tokenizer and the sequential decoder.
 #
-# Options: none, arithmetic
+# Options: none, arithmetic, arithmetic_shown
 
 # operators: none
 

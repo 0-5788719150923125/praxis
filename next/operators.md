@@ -1,6 +1,7 @@
 # Operators: a loop between the model and computation it cannot reach
 
-> Status: **built as `--operators arithmetic`, on omega, not run yet** (2026-12-18).
+> Status: **built as `--operators arithmetic` (ran once: Section 6) and `arithmetic_shown`, which
+> replaces it on omega, not run yet** (2026-12-22).
 > Opened from a proposal called "Markipliers": a recurrent operator that is half
 > differentiable. It goes into an enclave and comes back, K times; the values in the
 > enclave change on their own; only the backbone trains. The example given was to
@@ -175,7 +176,37 @@ A length settles near a whole number only if something rewards it. A blend of tw
 different numbers' digits is neither number, which the loss on the text should punish
 wherever the answer matters.
 
-## 6. Prior art
+## 6. Every result at once (`arithmetic_shown`)
+
+Added 2026-12-22, after the first long run of `arithmetic` (bd029efdc, 8,993 steps).
+
+**What the picks learned.** 78% of them were `root`. The square root of a typical number
+is a small number, and small numbers are what ordinary text spells most often, so the
+hindsight teacher paid for a guess at the next number in the text. No exam answer was
+right, with the operators or without them. What their results were worth on the exam
+fell from 0.19 to 0.036 bits per answer byte.
+
+**The change.** All 11 operators are applied to the last two numbers, and the model reads
+every result at once (`praxis/operators/shown.py`):
+
+    key_o  = E_o + K digits(o(head, tail))
+    w      = softmax_o(q(state) . key_o / sqrt(d))       4 heads
+    state <- state + T [sum_o w_o digits(o(head, tail))]
+
+Nothing is picked, so there is no credit rule and no hindsight loss: the read trains by
+its ordinary gradient. Whenever one operator gives the answer, it is in front of the
+model. A key sees its result's digits, so a position writing a number can prefer the
+results that agree with what it has written. Chains of operators are given up.
+
+**The control.** `val_operators_exam_drawn`: each position held to one operator drawn at
+random at init. The floor a choice has to clear.
+
+**Short check** (omega's config, FineWeb alone, 200 steps): 1.7% of the step, peak
+memory unchanged. With the results switched off the exam lost 0.58 bits per answer
+byte, with every position held to `keep` 0.08, and with the drawn operator 0.09. The
+read leaned on `multiply` (54%) and `power` (31%). No exam answer right yet.
+
+## 7. Prior art
 
 From memory, not searched: Neural Programmer (Neelakantan et al., 2015) picks from
 built-in operations with soft weights; Neural Programmer-Interpreter (Reed and de

@@ -3,7 +3,7 @@
 
 Each profile names what writes, what is written and how writes are routed. Needs the sequential decoder, which hands the module its input.
 
-Namespace: ``registry.namespace("fast_weights")``, declared in ``praxis.fast_weights`` (13 entries)
+Namespace: ``registry.namespace("fast_weights")``, declared in ``praxis.fast_weights`` (17 entries)
 
 Selected with ``--fast-weights`` (default: ``none``).
 
@@ -21,7 +21,7 @@ Source: [praxis/fast_weights/cluster_weights/cluster.py:85](../praxis/fast_weigh
 Presets:
 - `cluster_smeans` - `groups=2048`
 
-## `hinge`, `hinge_cached`, `hinge_effort`, `hinge_enclave`, `hinge_exchange`, `hinge_ghosted`, `hinge_hashed`, `hinge_sharpened`, `hinge_tempered`, `hinge_witnessed` - HingeWeights
+## `hinge`, `hinge_cached`, `hinge_effort`, `hinge_enclave`, `hinge_exchange`, `hinge_ghosted`, `hinge_hashed`, `hinge_novel`, `hinge_regraded`, `hinge_sharpened`, `hinge_tempered`, `hinge_witnessed` - HingeWeights
 
 Corrections written by the positions the model got wrong, read by later ones.
 
@@ -35,19 +35,24 @@ Presets:
 - `hinge_exchange` (`bend=True, cache=64, exchange=True, grade='ranked', routing='all', window=True, witness=16`) - hinge_cached, and each position converses with the cache before it reads. Both sides apply one shared function from a vector to a vector, at the same moments, for up to 8 hops or until it no longer matters which side spoke first. Every stored vector also rehearses the exchange with its own set closed, opening with its state and with its correction, so the other sets have to answer for it.
 - `hinge_ghosted` (`bend=True, cache=64, effort=True, exchange=True, ghosts=True, grade='ranked', routing='all', window=True, witness=16`) - hinge_effort, and what the cache answers leaves it in five versions: as it is, as the model edits it, and as three ghosts, the same numbers moved and sign-flipped by the quaternion units. A Siamese judge scores each against the state, and a hinge passes on the best. The judge is taught on the stored vectors alone, where the true correction is known, so an answer gets through only as far as it can be told from itself in the wrong seats.
 - `hinge_hashed` (`routing='hashed'`) - hinge with each write stored in one head, chosen by a fixed random hash of its target, so the heads carry uneven loads.
+- `hinge_novel` (`bend=True, cache=64, effort=True, exchange=True, ghosts=True, grade='ranked', novelty=True, routing='all', sharp=True, window=True, witness=16`) - hinge_sharpened, and the cache keeps only what the rest of it cannot stand in for: every member whose correction the others fit better than it fits itself leaves, whatever its age, where the profiles before it let go of the cheapest set.
+- `hinge_regraded` (`bend=True, cache=64, effort=True, exchange=True, ghosts=True, grade='ranked', regrade=True, routing='all', sharp=True, window=True, witness=16`) - hinge_sharpened, and the cache lets go of the set that surprises the enclave least as it is now, where the profiles before it let go of the cheapest. Each member keeps its next input and a sample of the inputs it had seen, so the enclave can grade it again.
 - `hinge_sharpened` (`bend=True, cache=64, effort=True, exchange=True, ghosts=True, grade='ranked', routing='all', sharp=True, window=True, witness=16`) - hinge_ghosted, and a position picks which of its document's corrections to read. The read is a softmax over how well each fits, against taking nothing, where the profiles before it take a little of every one.
 - `hinge_tempered` (`grade='tempered', routing='all'`) - hinge with the write weight taken from cross-entropy over the same candidates, one learned temperature per head: hot heads write only their misses (the hinge at margin zero), cool heads let every position write. Each head decides how selective its memory is.
 - `hinge_witnessed` (`grade='tempered', routing='all', witness=16`) - hinge_tempered, with every position's write decision also recorded in a 16-point constellation that moves only by running averages in the forward pass, never by gradient. Later positions read the record through a learned map that starts at zero.
 
-## `hinge_clustered` - Together
+## `hinge_clustered`, `hinge_novel_clustered`, `hinge_regraded_clustered` - Together
 
-hinge_sharpened and cluster_smeans in one solve, sharing one enclave: what this document
-got wrong, and what positions like this one get wrong in all text.
+Several kinds in one solve. At every loop each reads the same state, and what they add
+is summed. A later kind may use what an earlier one worked out (``meet``), so they are
+released last to first.
 
 Source: [praxis/fast_weights/base.py:140](../praxis/fast_weights/base.py#L140)
 
 Presets:
-- `hinge_clustered` - `kinds=('hinge_sharpened', 'cluster_smeans')`
+- `hinge_clustered` (`kinds=('hinge_sharpened', 'cluster_smeans')`) - hinge_sharpened and cluster_smeans in one solve, sharing one enclave: what this document got wrong, and what positions like this one get wrong in all text.
+- `hinge_novel_clustered` (`kinds=('hinge_novel', 'cluster_smeans')`) - hinge_clustered with hinge_novel in place of hinge_sharpened: the cache keeps only what the rest of it cannot stand in for.
+- `hinge_regraded_clustered` (`kinds=('hinge_regraded', 'cluster_smeans')`) - hinge_clustered with hinge_regraded in place of hinge_sharpened: the cache keeps what still surprises the enclave.
 
 ## `none`
 

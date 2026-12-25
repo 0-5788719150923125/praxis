@@ -2897,7 +2897,10 @@ function createExpertGradVarsChart(canvasId, dynamics, layers) {
 /**
  * Halting loop-count distribution: grouped vertical bar chart. Training series
  * shows the log-normal Poisson samples; eval series shows where KL-halting
- * actually cut the loop short (or max_loops when it ran to full depth).
+ * actually cut the loop short (or max_loops when it ran to full depth). An
+ * equilibrium solve that waits for several loops under tolerance also logs its
+ * relapses (a dip under, then back over) by loop: drawn as lines, each a share
+ * of that mode's solves.
  */
 function createHaltingHistogramChart(canvasId, dynamics, buckets) {
     const ctx = document.getElementById(canvasId);
@@ -2915,6 +2918,21 @@ function createHaltingHistogramChart(canvasId, dynamics, buckets) {
     const evalFreq = evalTotal > 0 ? evalCounts.map(c => c / evalTotal) : evalCounts;
 
     const datasets = [];
+    [['train', trainTotal, 2], ['eval', evalTotal, 3]].forEach(([mode, total, color]) => {
+        const counts = buckets.rs.map(r => latestValue(dynamics[`halting/${mode}_relapse_r_${r}`]) || 0);
+        if (total > 0 && counts.some(c => c > 0)) {
+            datasets.push({
+                type: 'line',
+                label: `Relapses (${mode === 'train' ? 'training' : 'inference'})`,
+                data: counts.map(c => c / total),
+                borderColor: chartLineColor(color),
+                backgroundColor: chartLineColor(color),
+                borderWidth: 2,
+                pointRadius: 2,
+                order: 0
+            });
+        }
+    });
     if (trainTotal > 0) {
         datasets.push({
             label: `Training (random, n=${trainTotal})`,

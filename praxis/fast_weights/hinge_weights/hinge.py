@@ -134,6 +134,10 @@ class HingeWeights(FastWeights):
             needs the ``ranked`` grade, whose enclave whitens the state.
         effort: whether positions buy the solve's loops; needs ``exchange`` and the
             equilibrium solve.
+        regrade: whether the cache lets go of the set that surprises the enclave
+            least now, in place of the cheapest; needs the cache.
+        novelty: whether the cache lets go of every member the rest of it can stand
+            in for; needs the cache.
     """
 
     def __init__(
@@ -149,6 +153,8 @@ class HingeWeights(FastWeights):
         effort: bool = False,
         ghosts: bool = False,
         sharp: bool = False,
+        regrade: bool = False,
+        novelty: bool = False,
     ) -> None:
         super().__init__()
         if routing not in _ROUTINGS:
@@ -161,14 +167,24 @@ class HingeWeights(FastWeights):
             raise ValueError("cache needs the ranked grade, whose surprise fills it")
         if sharp and grade != "ranked":
             raise ValueError("sharp needs the ranked grade, whose enclave whitens")
+        if regrade and not cache:
+            raise ValueError(
+                "regrade chooses which cached set leaves, so it needs cache"
+            )
+        if novelty and not cache:
+            raise ValueError(
+                "novelty chooses which cached members leave, so it needs cache"
+            )
         if ghosts and not (cache and exchange):
             raise ValueError("ghosts need the cache and its exchange")
         if effort and not (cache and exchange):
             raise ValueError("effort needs the cache and its exchange")
-        if effort and getattr(config, "halting_type", None) != "equilibrium":
+        from praxis.halting import solves
+
+        if effort and not solves(config):
             raise ValueError(
-                "effort sells the loops of a solve, so it needs --halting-type "
-                f"equilibrium (got {getattr(config, 'halting_type', None)!r})"
+                "effort sells the loops of a solve, so it needs an equilibrium "
+                f"--halting-type (got {getattr(config, 'halting_type', None)!r})"
             )
         dim = config.hidden_size
         heads = config.num_heads
@@ -214,8 +230,12 @@ class HingeWeights(FastWeights):
         vocab = getattr(config, "byte_vocab_size", None) or config.vocab_size
         offset = getattr(config, "byte_offset", None) if vocab < 512 else None
         self.cache = (
-            SupportCache(dim, vocab, cache, exchange, offset, ghosts) if cache else None
+            SupportCache(dim, vocab, cache, exchange, offset, ghosts, regrade, novelty)
+            if cache
+            else None
         )
+        if self.cache is not None:
+            self.cache.grader = [self.enclave]
         # Built by ``furnish``, once there are layers whose work can be sold.
         self.effort: Optional[Effort] = None
         self._sells = effort
@@ -391,7 +411,10 @@ class HingeWeights(FastWeights):
             if self.effort is not None:
                 shift = shift + self.effort(hidden_states, record)
             if record and self.enclave.updates > 0:
-                surprise = self.enclave.surprise(grades, graded)
+                # What a cached member is read by outlives its document: the line
+                # before the document bent it.
+                unbent = self.cache.regrade or self.cache.novelty
+                surprise = self.enclave.surprise(grades, graded, unbent)
                 self.cache.observe(
                     hidden_states[:, :-1],
                     correction,
@@ -399,6 +422,8 @@ class HingeWeights(FastWeights):
                     surprise,
                     graded,
                     None if docs is None else docs[:, :-1],
+                    answer=answer,
+                    seen=seen,
                 )
         if self.witness is not None:
             testimony = torch.cat([decision, gap.unsqueeze(-1)], dim=-1)

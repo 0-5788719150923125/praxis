@@ -187,9 +187,7 @@ class OperatorLoop(nn.Module):
             node = node * options + 1 + picks[..., step]
         return node
 
-    def _features(
-        self, value: Tensor, below: Tensor, written: Tensor
-    ) -> Tensor:
+    def _features(self, value: Tensor, below: Tensor, written: Tensor) -> Tensor:
         """The digits still to be written, as ``[..., FEATURES]``."""
         places = 10 ** torch.arange(DIGITS - 1, -1, -1, device=value.device)
         size = value.abs().unsqueeze(-1)
@@ -330,7 +328,9 @@ class OperatorLoop(nn.Module):
             for name, hit in hits.items():
                 readings[name] = (hit & asked).float().sum() / count
         keys = list(readings)
-        return dict(zip(keys, torch.stack([readings[k].float() for k in keys]).tolist()))
+        return dict(
+            zip(keys, torch.stack([readings[k].float() for k in keys]).tolist())
+        )
 
     def get_metrics(self) -> Dict[str, float]:
         return {f"operators/{key}": value for key, value in self._readings.items()}

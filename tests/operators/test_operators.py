@@ -98,7 +98,9 @@ def test_every_reading_comes_from_the_prefix_alone():
     for _ in range(40):
         text = "".join(draw.choice("0123456789,,  .x") for _ in range(40))
         cut = draw.randint(5, 35)
-        other = text[:cut] + "".join(draw.choice("0123456789, ") for _ in range(40 - cut))
+        other = text[:cut] + "".join(
+            draw.choice("0123456789, ") for _ in range(40 - cut)
+        )
         a, b = _parse(text), _parse(other)
         for n, m in ((a, b), (b, a)):
             if n is None:
@@ -131,7 +133,13 @@ def test_a_target_is_the_number_the_next_position_spells():
 
 def test_the_operators_agree_with_python():
     draw = random.Random(1)
-    pairs = [(draw.randint(0, 10 ** draw.randint(1, 15) - 1), draw.randint(0, 10 ** draw.randint(1, 15) - 1)) for _ in range(300)]
+    pairs = [
+        (
+            draw.randint(0, 10 ** draw.randint(1, 15) - 1),
+            draw.randint(0, 10 ** draw.randint(1, 15) - 1),
+        )
+        for _ in range(300)
+    ]
     pairs += [(draw.randint(-50, 50), draw.randint(0, 9)) for _ in range(100)]
     pairs += [(5, 0), (0, 0), (1, 10**14), (-1, 10**14 + 1), (0, 10**14)]
     head, tail = (torch.tensor(z) for z in zip(*pairs))
@@ -143,7 +151,9 @@ def test_the_operators_agree_with_python():
         "multiply": lambda a, b: a * b,
         "divide": lambda a, b: a // b if b else None,
         "remainder": lambda a, b: a % b if b else None,
-        "power": lambda a, b: a ** b if b < 64 else (a**(b % 2 + 2) if abs(a) < 2 else None),
+        "power": lambda a, b: (
+            a**b if b < 64 else (a ** (b % 2 + 2) if abs(a) < 2 else None)
+        ),
         "root": lambda a, b: math.isqrt(b) if b >= 0 else None,
         "larger": max,
         "smaller": min,
@@ -228,7 +238,11 @@ def test_the_value_is_the_chosen_chain_and_the_gradient_weighs_the_others():
     question = state[0] / state[0].square().mean().sqrt()
     for step in range(3):
         options = torch.nn.functional.normalize(module.ask.weight, dim=-1)
-        weights.append((2 * torch.nn.functional.normalize(question, dim=-1) @ options.t()).softmax(-1))
+        weights.append(
+            (2 * torch.nn.functional.normalize(question, dim=-1) @ options.t()).softmax(
+                -1
+            )
+        )
         top, used = module._look_up(module._node(picks[:, : step + 1]))
         seen = module._features(top, used, module._numbers.written)
         question = question + module.hear(seen)
@@ -323,9 +337,11 @@ def test_no_logit_depends_on_later_text(encoder):
     extra = {} if encoder is None else dict(encoder_type=encoder)
     model = _model(**extra).eval()
     with torch.no_grad():
-        model.model.decoder.operators.tell.weight.normal_() if hasattr(
-            model, "model"
-        ) else model.decoder.operators.tell.weight.normal_()
+        (
+            model.model.decoder.operators.tell.weight.normal_()
+            if hasattr(model, "model")
+            else model.decoder.operators.tell.weight.normal_()
+        )
     a, b = "12 + 30 = 42 and 9 * 9 = 81 ok", "12 + 30 = 42 and 9 * 7 = 63 no"
     cut = next(i for i, (x, y) in enumerate(zip(a, b)) if x != y)
     with torch.no_grad():
@@ -345,7 +361,13 @@ def test_a_trained_forward_reports_its_picks():
     metrics = model.decoder.get_metrics()
     picks = [v for k, v in metrics.items() if k.startswith("operators/pick_")]
     assert len(picks) == 11 and abs(sum(picks) - 1) < 1e-5
-    for key in ("read_size", "flips", "answer_right", "answer_reachable", "answer_copied"):
+    for key in (
+        "read_size",
+        "flips",
+        "answer_right",
+        "answer_reachable",
+        "answer_copied",
+    ):
         assert f"operators/{key}" in metrics, key
     assert metrics["operators/answer_reachable"] > 0
 
@@ -362,9 +384,14 @@ def test_the_exam_is_correct_and_the_probe_reads_it():
         model.decoder.operators.ask.weight.normal_(0, 5)
     torch.manual_seed(1)
     costs = operators_costs(model, _ids("12 + 30 = 42 ok", "7 and 8 make 15"))
-    assert set(costs) == {f"val_operators_{k}" for k in ("swap", "exam_right", "exam_right_off", "exam_swap", "exam_idle")}
+    assert set(costs) == {
+        f"val_operators_{k}"
+        for k in ("swap", "exam_right", "exam_right_off", "exam_swap", "exam_idle")
+    }
     assert all(torch.isfinite(v) for v in costs.values())
-    assert costs["val_operators_exam_swap"] != 0 and costs["val_operators_exam_idle"] != 0
+    assert (
+        costs["val_operators_exam_swap"] != 0 and costs["val_operators_exam_idle"] != 0
+    )
     assert not model.decoder.operators.off and not model.decoder.operators.idling
 
 

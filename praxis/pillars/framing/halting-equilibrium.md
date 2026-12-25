@@ -9,14 +9,14 @@
 tags: [loop]
 order: 10
 requires:
-  halting_type: [equilibrium]
+  halting_type: [equilibrium, equilibrium_sloped]
   recurrent_steps: [">1"]
 ---
 \ifpaperHarmonicThesis The gear can also be turned until it stops. \fi In this
 run the recurrent loop is not unrolled for a set number of turns; it is solved.
 The same weights are applied again and again until the state no longer moves -
 until the relative change of the whole state between successive turns falls
-under one percent, or a budget of \paperRecurrentSteps{} turns runs out - and
+\paperSolveTolerance{}, or a budget of \paperRecurrentSteps{} turns runs out - and
 the answer is defined as the place the loop stops: the fixed point \(z^\ast =
 f(z^\ast, x)\) of a deep equilibrium model~\cite{bai2019deq}.
 

@@ -183,7 +183,7 @@ class Ledger(nn.Module):
         """Bits each purchase is expected to bring ``[..., G]``, and the weight on
         every stored vector ``[..., K * L]``."""
         cache = self._cache[0]
-        live = torch.arange(LENGTH, device=mark.device) < cache.length.view(-1, 1)
+        live = cache.members()
         live = (live & self.known[:, point].view(-1, 1)).flatten()
         dtype = self.look.weight.dtype
         asks = F.normalize(self.look(mark.to(dtype)), dim=-1)
