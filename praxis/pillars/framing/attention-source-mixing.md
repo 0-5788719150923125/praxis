@@ -9,7 +9,7 @@
 tags: [loop]
 order: 20
 requires:
-  halting_type: [equilibrium, equilibrium_sloped]
+  halting_type: [equilibrium, equilibrium_confirmed, equilibrium_sloped]
   kv_mixing: [loop_history]
   recurrent_steps: [">1"]
 ---

@@ -17,7 +17,7 @@
 #     read against each other at equal steps. Tracked in git so the current
 #     trial is always visible.
 #
-#     CURRENTLY (2026-12-24): beta with a small cache of support vectors that
+#     CURRENTLY (2026-12-27): beta with a small cache of support vectors that
 #     outlive their document (next/support_vector_cache.md) and that every
 #     position converses with before reading. It is filled by an enclave the
 #     training loss cannot reach (next/chirp_windows.md). Exact operators on the
@@ -28,25 +28,27 @@
 #     next/folded_eight.md). What the cache answers has to beat its own ghosts
 #     to get through (next/ghosts_at_the_door.md). Beside it, every correction
 #     joins one of 2,048 groups of similar positions shared by all text
-#     (next/cluster_weights.md). fast_weights none -> hinge_novel_clustered,
+#     (next/cluster_weights.md). fast_weights none -> hinge_absorbed_clustered,
 #     attention_type self_attention -> infini_reach, winding none ->
-#     figure_eight, operators none -> arithmetic_shown, halting_type
-#     equilibrium -> equilibrium_sloped, and odtrta factored,
-#     which puts arithmetic in the data. Seed, optimizer and batch are beta's;
-#     device is cuda here and cpu there. At step 0, full effort is beta: every
-#     added read starts at zero, and reading everything is beta's attention.
+#     figure_eight, operators none -> arithmetic_shown, halting_type equilibrium
+#     -> equilibrium_confirmed, and odtrta factored, which puts arithmetic in the
+#     data. Seed, optimizer and batch are beta's; device is cuda here and cpu
+#     there. At step 0, full effort is beta: every added read starts at zero,
+#     and reading everything is beta's attention.
 #
-#     THE SOLVE (praxis/halting/equilibrium.py): the loop still runs until the
-#     state stops moving, but what counts as stopped tightens at every loop,
-#     eased in log space from a 1% move at the first refinement to 0.01% at the
-#     32nd (0.1% at loop 17), so every level between is some loop's stopping
-#     point. A solve that settles fast stops coarse; one that keeps going is
-#     held to a finer standard. It stops only after two loops in a row under
-#     their tolerances, so a dip that the next loop undoes (a relapse, say once
-#     the effort market's sales after loops 2, 4, 8 and 16 move the state
-#     again) does not end it. In ae0d86385, at a flat 1%, the gain after
-#     loops 8 and 16 was about zero, but nothing was ever trained finer than
-#     1%, so that number cannot say whether finer moves would carry anything.
+#     THE SOLVE (praxis/halting/equilibrium.py): the loop runs until the state
+#     moves less than 1% for two loops in a row, so a dip that the next loop
+#     undoes (a relapse, say once the effort market's sales after loops 2, 4, 8
+#     and 16 move the state again) does not end it. 2e9fe2947 tightened that
+#     tolerance at every loop, from 1% to 0.01%, and nearly every solve then ran
+#     all 32 loops: the state stalled near 0.2%. On its checkpoint, stopped at
+#     loop k, the loss was best at loop 6 and a little worse past it, the same in
+#     full float32 as under TF32. The value is in the first few large moves, most
+#     of them right after a sale, and none is in refining further. With TF32 the
+#     median position stops settling near 0.05% a loop, without it near 0.0005%,
+#     and in both about 1% of positions keep moving. Reading bluntly or
+#     without the judge shrank their movement threefold, so much of it sits on the
+#     edges of hard picks, where a solve cannot settle.
 #
 #     THE CACHE (praxis/fast_weights/hinge_weights/cache.py): after each trained
 #     forward, the positions that surprised the enclave most in one document are
@@ -63,6 +65,15 @@
 #     states with today's enclave: held surprise rose with age (rank correlation
 #     0.50), and 97% of ejections were newcomers. Sets are still priced by the
 #     loss that losing them would cost, for comparison only.
+#
+#     ABSORPTION (praxis/fast_weights/hinge_weights/absorption.py): novelty
+#     cannot see when the weights have learned what a member holds, since its
+#     stored correction stays as unlike the others as it was. Every 256 steps
+#     the model reads each member's 16 tokens again, alone, and scores the
+#     tokens it missed; it reads stretches of ordinary text from the batch the
+#     same way. A member the model now reads at or under the ordinary median
+#     leaves, counted as promoted. A fix goes as low as it belongs: the
+#     document, the cache, or the weights.
 #
 #     THE EXCHANGE (same file): the backbone and the cache apply one shared
 #     function from a vector to a vector, at the same moments, up to 8 hops,
@@ -137,8 +148,11 @@
 #     THE ENCLAVE (praxis/fast_weights/enclave.py): a ridge regression from a
 #     position's state to the next position's input, solved from running
 #     averages. The grade is the share of seen inputs that beat the true next
-#     one, and it is the write weight. Positions that were beaten become support
-#     vectors: they pull the document's later predictions toward the truth they
+#     one. It no longer weighs the document's writes: in 2e9fe2947 every write at
+#     the running mean grade cost -0.0023 bits, falling at all 7 validations, so
+#     the grades had come to hurt. It still decides what the cache admits, where
+#     the cache's own sets are worth 0.07 bits over shuffled ones. Positions that
+#     were beaten become support vectors: they pull the document's later predictions toward the truth they
 #     missed and away from the inputs that beat it. Each of the 8 heads reads
 #     corrections through a one-sided window over their age. A forecast of the
 #     grade, its surprise, the agreement among corrections and the witness's
@@ -207,23 +221,21 @@
 #     the geometry sets the size, refused near 1 = the cache stopped taking
 #     anything new. Ejected Early near 1 again = an old guard formed anyway. The
 #     Rule Against Price: price_rank near 0 would mean the two rules choose
-#     alike.
+#     alike. Lessons the Weights Took: absorbed is the share leaving at each
+#     check; Harder than Ordinary Text falling toward 0 and Promoted rising = the
+#     weights are learning what the cache held. Absorbed near 1 at every check =
+#     the bar is too easy, near 0 for good = nothing moves down.
 #
 #     THEN THE ENCLAVE: Next-Input Hits against chance, and against the unbent
-#     line (hit_straight). Cost of Equal Grades (val), the number to beat:
-#     0.0003 bits in the last run. Cost of a Straight Line, Cost of Ignoring
+#     line (hit_straight). Cost of a Straight Line, Cost of Ignoring
 #     Age, Enclave Swap Cost, Swap Cost (val): 0 = that piece is unused.
 #     Equilibrium Convergence: picks and ranks move in steps, and Operators:
 #     Picks Still Changing says whether the solve sits on those edges.
 #
-#     THE SOLVE: Effort's gain after 8 and after 16 rising above 0 = finer
-#     moves now carry something. Equilibrium Residual, beside the tolerance each
-#     solve stopped at: where on the slope solves land. Settled Positions, e3
-#     and e4: how much of the state reaches the fine levels. Solved Tighter:
-#     how far the answer still moves past where it stopped. Relapses: near 0 =
-#     the first dip was always real and the second loop buys only refinement;
-#     the relapse lines on the Halting Distribution show where dips are undone,
-#     and a peak at 9 or 17 is the sales. Mass at loop 32 is the price.
+#     THE SOLVE: Loops per Solve back near the low teens, and Relapses: near 0 =
+#     the first dip was always real; the relapse lines on the Halting
+#     Distribution show where dips are undone, and a peak at 9 or 17 is the
+#     sales. Effort's gain after 8 and after 16 should stay near 0.
 #
 #     THE BAR TO BEAT: attention already reads the prefix. self_edit found
 #     prefix-fitting redundant with it (next/self_edit.md). A swap cost near 0
@@ -286,13 +298,20 @@ attention_type: infini_reach
 
 # Halting strategy for recurrent depth loops.
 #
-# equilibrium_sloped: ``equilibrium`` with a tolerance that tightens at every
-#     loop, eased in log space from 1e-2 at the first refinement to 1e-4 at the
-#     last, so every level between is some loop's stopping point and a solve
-#     that keeps going is held to a finer standard. The solve stops only after
-#     two loops in a row under their tolerances.
+# Per-token mechanisms for early exit from recurrent depth loops. A loop is one
+# trip through all ``--num-layers`` blocks and a run has ``depth // num_layers``
+# of them, so halting only has something to cut when depth is at least twice
+# num_layers. Unset always runs full depth. Only the sequential decoder consults
+# it.
+#
+# Options: none, kl, kl_log, equilibrium, equilibrium_sloped, kl_log_reinject
+# Default: unset
+#
+# equilibrium_confirmed: ``equilibrium`` that stops only after two loops in a
+#     row under its 1e-2 tolerance, so a loop that dips under and is moved again
+#     by the next does not end the solve.
 
-halting_type: equilibrium_sloped
+halting_type: equilibrium_confirmed
 
 
 # State written during the forward pass and read later in it, at every loop of
@@ -304,11 +323,11 @@ halting_type: equilibrium_sloped
 # Options: 17 of them, described in docs/fast-weights.md
 # Default: none
 #
-# hinge_novel_clustered: hinge_clustered with hinge_novel in place of
-#     hinge_sharpened: the cache keeps only what the rest of it cannot stand in
-#     for.
+# hinge_absorbed_clustered: hinge_novel_clustered with hinge_absorbed in place
+#     of hinge_novel: what the weights have learned leaves the cache, and the
+#     enclave only admits.
 
-fast_weights: hinge_novel_clustered
+fast_weights: hinge_absorbed_clustered
 
 
 # Exact computation on the numbers in the text, at every loop of the solve: the
@@ -557,19 +576,6 @@ odtrta: factored
 # Options: 15 of them, described in docs/routers.md
 
 # router_type: null
-
-
-# Halting strategy for recurrent depth loops.
-#
-# Per-token mechanisms for early exit from recurrent depth loops. A loop is one
-# trip through all ``--num-layers`` blocks and a run has ``depth // num_layers``
-# of them, so halting only has something to cut when depth is at least twice
-# num_layers. Unset always runs full depth. Only the sequential decoder consults
-# it.
-#
-# Options: none, kl, kl_log, equilibrium, kl_log_reinject
-
-# halting_type: null
 
 
 # Build attention keys and values from a learned, signed mix of several hidden

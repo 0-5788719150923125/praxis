@@ -67,7 +67,7 @@ Every run is capped at 80% of physical RAM (plus a quarter of that in swap) - a 
 | `--fast-weights` | str | `none` | State written during the forward pass and read later in it, at every loop of the solve; the profile names what writes and how (choices: none, hinge, hinge_tempered, hinge_witnessed, hinge_enclave, hinge_cached, hinge_exchange, hinge_effort, hinge_ghosted, hinge_sharpened, hinge_regraded, hinge_novel, hinge_hashed, cluster_smeans, hinge_clustered, hinge_regraded_clustered, hinge_novel_clustered) |
 | `--ffn-type` | str | `glu` | The feedforward-network implementation to use within each block (choices: mlp, glu, arc, poly, scatter, kan, peer, peer_glu, peer_glu_single_head, eml_tree, spline, capsule_harmonic) |
 | `--gated` | bool | `False` | Add a gating network to attention outputs |
-| `--halting-type` | str | `None` | Halting strategy for recurrent depth loops (choices: none, kl, kl_log, equilibrium, kl_log_reinject) |
+| `--halting-type` | str | `None` | Halting strategy for recurrent depth loops (choices: none, kl, kl_log, equilibrium, equilibrium_sloped, kl_log_reinject) |
 | `--hash-buckets` | int | `None` | Buckets per n-gram hash table in the byte-latent input embedding: one value, or one per window size (e.g. 1024 1024 2048 for 3-, 4- and 5-byte windows). Independent of vocab_size, which under a byte tokenizer is a constant 256. Defaults to vocab_size when unset |
 | `--head-size` | int | `None` | Specify the inner head dimension |
 | `--hidden-size` | int | `256` | The size of the model's hidden dimensions |

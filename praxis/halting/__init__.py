@@ -50,6 +50,14 @@ registry.declare(
                 "Jacobian-free gradient through the last loop only."
             ),
         ),
+        "equilibrium_confirmed": Entry(
+            partial(EquilibriumHalting, patience=2),
+            (
+                "``equilibrium`` that stops only after two loops in a row under its "
+                "1e-2 tolerance, so a loop that dips under and is moved again by the "
+                "next does not end the solve."
+            ),
+        ),
         "equilibrium_sloped": Entry(
             partial(EquilibriumHalting, finest=FINEST, patience=2),
             (

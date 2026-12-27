@@ -88,24 +88,39 @@ def _recurrent_steps() -> Optional[int]:
 @provider("solve_tolerance")
 def _solve_tolerance() -> Optional[str]:
     """Where the current run's equilibrium solve stops, as the words after
-    "falls": ``None`` (the fallback, one percent) unless the tolerance slopes."""
+    "falls": ``None`` (the fallback, one percent) for the plain profile."""
     from praxis import registry
-    from praxis.halting.equilibrium import FINEST, TOLERANCE
+    from praxis.halting import solves
+    from praxis.halting.equilibrium import TOLERANCE
     from praxis.pillars.framing import newest_experiment, resolve_config
 
     experiment = newest_experiment()
     if not experiment:
         return None
-    if resolve_config(experiment).get("halting_type") != "equilibrium_sloped":
+    key = resolve_config(experiment).get("halting_type")
+    if not solves(type("Config", (), {"halting_type": key})()):
         return None
-    patience = registry.lookup("halting", "equilibrium_sloped").keywords["patience"]
+    options = getattr(registry.lookup("halting", key), "keywords", {})
+    finest = options.get("finest", TOLERANCE)
+    patience = options.get("patience", 1)
+    if finest >= TOLERANCE and patience == 1:
+        return None
     words = {2: "two", 3: "three", 4: "four"}
-    return (
-        "under a tolerance that tightens at every turn, eased from "
-        f"\\({TOLERANCE:g}\\) at the first refinement to \\({FINEST:g}\\) at the "
-        f"last, for {words.get(patience, patience)} turns in a row, so a solve that runs longer is held "
-        "to a finer standard and a single dip under it does not end the solve"
-    )
+    if finest < TOLERANCE:
+        phrase = (
+            "under a tolerance that tightens at every turn, eased from "
+            f"\\({TOLERANCE:g}\\) at the first refinement to \\({finest:g}\\) at "
+            "the last"
+        )
+    else:
+        phrase = "under one percent"
+    if patience > 1:
+        phrase += "," if finest < TOLERANCE else ""
+        phrase += (
+            f" for {words.get(patience, patience)} turns in a row, so a single dip "
+            "under it does not end the solve"
+        )
+    return phrase
 
 
 @provider("physical_layers")

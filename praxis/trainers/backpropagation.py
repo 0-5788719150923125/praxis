@@ -8,6 +8,7 @@ import torch
 import torch.nn.functional as F
 
 from praxis.data.datasets.manager import InterleaveDataManager
+from praxis.fast_weights.hinge_weights.absorption import ABSORB_EVERY, absorb
 from praxis.metrics import compute_softmax_collapse
 from praxis.metrics.context_gain import context_gain
 from praxis.metrics.code_probe import code_probe
@@ -156,6 +157,12 @@ class BackpropagationTrainer(torch.nn.Module):
             labels = input_ids.contiguous()
         else:
             labels = input_ids[..., 1:].contiguous()
+
+        # A cache that lets go of what the weights have learned reads its members'
+        # text again now and then, between steps. See
+        # praxis/fast_weights/hinge_weights/absorption.py.
+        if batch_idx % ABSORB_EVERY == ABSORB_EVERY - 1:
+            absorb(self.model, input_ids, self.outputs_are_aligned, int(batch_idx))
 
         outputs = self.model(labels=labels, **fields)
         loss = outputs.loss

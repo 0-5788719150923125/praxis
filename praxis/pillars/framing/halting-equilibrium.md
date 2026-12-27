@@ -9,7 +9,7 @@
 tags: [loop]
 order: 10
 requires:
-  halting_type: [equilibrium, equilibrium_sloped]
+  halting_type: [equilibrium, equilibrium_confirmed, equilibrium_sloped]
   recurrent_steps: [">1"]
 ---
 \ifpaperHarmonicThesis The gear can also be turned until it stops. \fi In this

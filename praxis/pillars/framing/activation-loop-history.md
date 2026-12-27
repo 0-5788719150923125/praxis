@@ -11,7 +11,7 @@ tags: [loop]
 order: 30
 requires:
   activation_mode: [loop_history]
-  halting_type: [equilibrium, equilibrium_sloped]
+  halting_type: [equilibrium, equilibrium_confirmed, equilibrium_sloped]
   recurrent_steps: [">1"]
 ---
 

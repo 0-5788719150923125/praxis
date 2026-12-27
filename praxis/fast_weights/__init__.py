@@ -63,6 +63,15 @@ registry.register(
 
 registry.register(
     "fast_weights",
+    "hinge_absorbed_clustered",
+    partial(Together, kinds=("hinge_absorbed", "cluster_smeans")),
+    (
+        "hinge_novel_clustered with hinge_absorbed in place of hinge_novel: what the "
+        "weights have learned leaves the cache, and the enclave only admits."
+    ),
+)
+registry.register(
+    "fast_weights",
     "hinge_novel_clustered",
     partial(Together, kinds=("hinge_novel", "cluster_smeans")),
     (

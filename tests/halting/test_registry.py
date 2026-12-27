@@ -6,7 +6,7 @@ import torch
 from praxis import registry
 
 # Profiles that solve their loop to a fixed point instead of sampling a count.
-SOLVING = {"equilibrium", "equilibrium_sloped"}
+SOLVING = {"equilibrium", "equilibrium_confirmed", "equilibrium_sloped"}
 # Profiles that sample a training loop count.
 SAMPLING = sorted(registry.namespace("halting").keys() - {"none"} - SOLVING)
 

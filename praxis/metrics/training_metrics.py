@@ -2697,6 +2697,46 @@ COMPOSITE_METRIC_REGISTRY: list = [
         "order": 297.87,
     },
     {
+        "key": "fast_weights_cache_absorbed",
+        "type": "multi_expert_line",
+        "title": "Support Vector Cache: Lessons the Weights Took",
+        "y_label": "share",
+        "description": (
+            "absorbed: share of checked members the model now reads as well as "
+            "ordinary text, which leave (hinge_absorbed). checked: share of held "
+            "members with whole text to check."
+        ),
+        "key_pattern": r"^fast_weights/cache_(absorbed|absorb_checked)$",
+        "legend": True,
+        "order": 297.872,
+    },
+    {
+        "key": "fast_weights_cache_absorb_gap",
+        "type": "multi_expert_line",
+        "title": "Support Vector Cache: Harder than Ordinary Text",
+        "y_label": "bits per token",
+        "description": (
+            "Median bits on the tokens held members missed, less ordinary text's, both "
+            "read alone. Falling to 0 = the weights are learning what the cache holds."
+        ),
+        "key_pattern": r"^fast_weights/cache_absorb_gap$",
+        "legend": True,
+        "order": 297.874,
+    },
+    {
+        "key": "fast_weights_cache_promoted",
+        "type": "multi_expert_line",
+        "title": "Support Vector Cache: Promoted",
+        "y_label": "members",
+        "description": (
+            "Members that have left because the model stopped missing them, all run "
+            "long. Rising = the weights keep learning what the cache held."
+        ),
+        "key_pattern": r"^fast_weights/cache_promoted$",
+        "legend": True,
+        "order": 297.876,
+    },
+    {
         "key": "fast_weights_cache_rules",
         "type": "multi_expert_line",
         "title": "Support Vector Cache: The Rule Against Price",

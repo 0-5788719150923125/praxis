@@ -138,6 +138,11 @@ class HingeWeights(FastWeights):
             least now, in place of the cheapest; needs the cache.
         novelty: whether the cache lets go of every member the rest of it can stand
             in for; needs the cache.
+        even_writes: whether every write of a document gets the running mean
+            verdict, so the enclave decides what the cache admits and nothing about
+            how much each write counts; needs the ``ranked`` grade.
+        absorb: whether the cache lets go of members the model no longer misses
+            (praxis/fast_weights/hinge_weights/absorption.py); needs ``novelty``.
     """
 
     def __init__(
@@ -155,6 +160,8 @@ class HingeWeights(FastWeights):
         sharp: bool = False,
         regrade: bool = False,
         novelty: bool = False,
+        even_writes: bool = False,
+        absorb: bool = False,
     ) -> None:
         super().__init__()
         if routing not in _ROUTINGS:
@@ -171,6 +178,12 @@ class HingeWeights(FastWeights):
             raise ValueError(
                 "regrade chooses which cached set leaves, so it needs cache"
             )
+        if even_writes and grade != "ranked":
+            raise ValueError(
+                "even_writes evens the enclave's verdicts; needs grade ranked"
+            )
+        if absorb and not novelty:
+            raise ValueError("absorb drops members the way novelty does; needs novelty")
         if novelty and not cache:
             raise ValueError(
                 "novelty chooses which cached members leave, so it needs cache"
@@ -230,7 +243,9 @@ class HingeWeights(FastWeights):
         vocab = getattr(config, "byte_vocab_size", None) or config.vocab_size
         offset = getattr(config, "byte_offset", None) if vocab < 512 else None
         self.cache = (
-            SupportCache(dim, vocab, cache, exchange, offset, ghosts, regrade, novelty)
+            SupportCache(
+                dim, vocab, cache, exchange, offset, ghosts, regrade, novelty, absorb
+            )
             if cache
             else None
         )
@@ -248,6 +263,7 @@ class HingeWeights(FastWeights):
         self.unhashed = False
         self.pooled = False
         self.ungraded = False
+        self.even_writes = even_writes
         self.unwindowed = False
         self.blunt = False
         self._loops: List[Tensor] = []
@@ -257,7 +273,7 @@ class HingeWeights(FastWeights):
         return (
             f"dim={self.dim}, heads={self.heads}, routing={self.routing}, "
             f"grade={self.grade}, window={self.log_width is not None}, "
-            f"sharp={self.sharp}, "
+            f"sharp={self.sharp}, even_writes={self.even_writes}, "
             f"cache={self.cache.sets if self.cache is not None else 0}, "
             f"effort={self._sells}"
         )
@@ -374,7 +390,7 @@ class HingeWeights(FastWeights):
         agreement = None
         if self.enclave is not None:
             votes = reach * graded.view(batch, 1, 1, length - 1)
-            if self.ungraded:
+            if self.ungraded or self.even_writes:
                 weight = graded.unsqueeze(1) * self.enclave.mean_verdict.to(
                     weight.dtype
                 )
@@ -594,7 +610,8 @@ class HingeWeights(FastWeights):
         if self.grade == "tempered":
             runs.append(("pooled", self, "pooled"))
         if self.enclave is not None:
-            runs.append(("ungraded", self, "ungraded"))
+            if not self.even_writes:
+                runs.append(("ungraded", self, "ungraded"))
             runs.append(("enclave", self.enclave, "shuffled"))
             if self.enclave.bend:
                 runs.append(("straight", self.enclave, "straight"))

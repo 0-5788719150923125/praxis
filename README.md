@@ -35,7 +35,7 @@ Praxis is organized as 62 registry namespaces. The feature categories below link
 - [Foreign model adapters](docs/model-adapters.md) (1)
 - [Foreign model tasks](docs/model-tasks.md) (1)
 - [Generators](docs/generators.md) (3)
-- [Halting / early exit](docs/halting.md) (5)
+- [Halting / early exit](docs/halting.md) (6)
 - [Input encoders](docs/encoders.md) (28)
 - [K/V source mixing](docs/kv-mixing.md) (2)
 - [Layer-routing controllers](docs/controllers.md) (8)

@@ -4,8 +4,10 @@
 > `hinge_exchange`** (2026-12-18). Omega runs both next under `hinge_effort`, where the
 > vectors also [price the solve](priced_effort.md). `hinge_cached` ran for 152
 > steps (8fa845a5e): too short to judge, but every set's price had fallen to 0.
-> Omega now runs `hinge_novel` (2026-12-23, Section 8): a member stays only while the
-> rest of the cache cannot stand in for it.
+> Omega ran `hinge_novel` (2026-12-23, Section 8): a member stays only while the
+> rest of the cache cannot stand in for it. It now runs `hinge_absorbed` (2026-12-27,
+> Section 9): a member also leaves once the model reads its text as well as ordinary
+> text.
 > Opened from the paper's own claim (`praxis/pillars/threads/acceptance.md`, the chat
 > section): the memory a conversation builds is a cache of its support vectors. In the
 > code that cache was emptied at the end of every document. The proposal: keep a small
@@ -98,7 +100,8 @@ which is too early to read.
 **What would end it.** Vectors that spell their text while the cost of closing the cache
 stays at zero: the model understands what is in the cache and has no use for it. If
 they stop spelling it, the vectors are going stale faster than the map can follow, and
-the set should be remade from its text (Section 9).
+the set should be remade from its text: run through the current model again, which
+is not built.
 
 ## 5. The exchange
 
@@ -229,11 +232,47 @@ measures redundancy, not use. If `cache_novelty_age` keeps climbing in the run, 
 next step is to re-encode the stored text with the current model, or to weigh novelty by
 the read each set still gets.
 
-## 9. Not built
+## 9. Letting go of what the weights learned (`hinge_absorbed`)
 
-- **Remaking a set from its text.** The text is stored, so a set could be run through
-  the current model again. It costs a forward over 16 tokens per member, and more of
-  the document would have to be kept. Section 8 says when it would be needed.
+Added 2026-12-27.
+
+**Why.** In run 2e9fe2947 (`hinge_novel`, about 8,000 steps) the rule held: about 425
+members, novelty unrelated to age (0.035), and the sets were worth 0.148 bits on
+validation against 0.075 shuffled. But novelty cannot see the one way a member stops
+being useful: the weights learn what it holds. Its stored correction stays as unlike the
+others as ever, so it would stay forever. A fix should go as low as it belongs: the
+document's own corrections for that document, the cache for what recurs across
+documents, the weights for what the model can learn. The cache had a way in and no way
+down.
+
+**The test.** Every 256 training steps, between steps, the model reads each member's 16
+tokens of text again, as a sequence of its own, in evaluation mode, and scores the
+tokens at its end that it missed (stored at admission: the tokens between what the
+position had read and what the next one had). It reads as many stretches of ordinary
+text from the training batch the same way, each scored on as many tokens at its end. A
+member scored at or under the ordinary median leaves and is counted as promoted. Both
+sides are read alike, from 16 tokens with no document before them, so what decides is
+how hard the missed tokens are for today's model against ordinary tokens.
+
+**The enclave only admits.** In the same run, giving every write of a document the
+running mean grade cost -0.0023 bits, and that number fell at all 7 validations: the
+grades had come to hurt. `hinge_absorbed` writes every correction at the running mean
+grade, and the enclave decides only what the cache admits.
+
+**Short check** (300 steps of omega's config, FineWeb only): the four checks let 29%,
+6%, 18% and 4% of the members go, 248 in all, and the members held were 1.0 to 1.4 bits
+harder than ordinary text. A check costs about 1% of the training time.
+
+**What could go wrong.** Read alone, 16 tokens lose their document, so a member whose
+miss needed the document can look absorbed when it is not, or hard when the document
+would have made it easy. Both sides lose the same context, which keeps the comparison
+fair on average but not for every member. If Harder than Ordinary Text stays high while
+Promoted stops, nothing is moving down; if Absorbed stays near 1, the bar is too easy.
+
+## 10. Not built
+
+- **Transfer.** How many later documents read each set, the direct measure of whether a
+  set written for one document serves others.
 - **Training on the cache.** The text of a dear set is an example worth seeing again.
   That turns the cache into a teacher.
 - **One set made from many.** Documents that surprise the enclave in the same way could

@@ -8,7 +8,7 @@ outline:
   - title: Introduction
     label: margins
     pull: [introduction]
-  - title: Marginal Problems
+  - title: Marginal Solutions
     label: chat
     pull: [chat]
   - title: Corpus Christmas

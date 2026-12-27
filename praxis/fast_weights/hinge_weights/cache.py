@@ -64,6 +64,13 @@ slot is free the set with the least mean novelty leaves, if the newcomer's is hi
 otherwise the newcomer is refused. The size of the cache follows from the geometry:
 leverages sum to at most the hidden size, so at most twice that many members can stay.
 
+**Absorption** (``absorb``). Novelty cannot tell when a member's lesson has moved into
+the weights: its stored correction stays as unlike the others as it was. So every
+``ABSORB_EVERY`` training steps the model reads each member's text again, and the
+member leaves when the model now does as well on the tokens it missed as on ordinary
+text (praxis/fast_weights/hinge_weights/absorption.py). Those that leave are counted
+as promoted.
+
 **Exchange** (``exchange``). Without it a position's state asks the cache one question.
 With it the two sides converse. Both apply one shared function from a vector to a
 vector, at the same moments, each adding what only it can see::
@@ -216,8 +223,11 @@ class SupportCache(nn.Module):
         ghosts: bool = False,
         regrade: bool = False,
         novelty: bool = False,
+        absorb: bool = False,
     ) -> None:
         super().__init__()
+        if absorb and not novelty:
+            raise ValueError("absorb drops members the way novelty does")
         if ghosts and not exchange:
             raise ValueError("ghosts are made of what the exchange answers")
         if regrade and novelty:
@@ -243,6 +253,12 @@ class SupportCache(nn.Module):
         if novelty:
             # Members that left a set that stayed.
             self.register_buffer("dropped", torch.zeros(sets, LENGTH, dtype=torch.bool))
+        self.absorb = absorb
+        if absorb:
+            # Tokens at the end of each member's text that it missed, and how many
+            # members have left because the model stopped missing them.
+            self.register_buffer("missed", torch.zeros(sets, LENGTH, dtype=torch.long))
+            self.register_buffer("promoted", torch.zeros(1, dtype=torch.long))
         # Set by the owner: the enclave that regrades, in a list so it is not a child.
         self.grader: List[nn.Module] = []
         self.member = nn.Linear(2 * dim + 2, dim, bias=False)
@@ -280,6 +296,10 @@ class SupportCache(nn.Module):
         self._pruned: deque = deque(maxlen=REMEMBERED)
         self._refused: deque = deque(maxlen=REMEMBERED)
         self._novelty_age: Optional[float] = None
+        # Absorption: at the last check, the share of members checked, the share of
+        # those that left, and how much harder the held ones still are than
+        # ordinary text, in bits.
+        self._absorbed: Optional[Tuple[float, float, float]] = None
         self._use: Optional[Tensor] = None
         self._patterns: Dict[str, float] = {}
         self._counted = -COUNT_EVERY
@@ -657,6 +677,11 @@ class SupportCache(nn.Module):
         self.values[slot, :count] = values.to(self.values.dtype)
         self.text[slot] = -1
         self.text[slot, :count] = self._spans(rows, places + 1)
+        if self.absorb:
+            ends = self._tokens[1]
+            gap = ends[rows, places + 1] - ends[rows, places]
+            self.missed[slot] = 0
+            self.missed[slot, :count] = gap.clamp(1, SPAN - 1)
         if self.regrade:
             self._keep_grading(slot, state, answer, seen, rows, places)
         self.length[slot] = count
@@ -740,6 +765,40 @@ class SupportCache(nn.Module):
             if k != slot:
                 self._let_go(k)
         return None if slot is None else (slot, stays)
+
+    def windows(self) -> Optional[Tuple[Tensor, Tensor, Tensor, Tensor]]:
+        """The members whose text is whole, for the absorption check: tokens
+        ``[N, SPAN]``, how many at the end were missed ``[N]``, and each one's set
+        and place in it. None when there are none."""
+        whole = self.members() & (self.text >= 0).all(-1) & (self.missed > 0)
+        if not bool(whole.any()):
+            return None
+        slot, member = whole.nonzero(as_tuple=True)
+        return self.text[whole], self.missed[whole], slot, member
+
+    @torch.no_grad()
+    def let_absorbed_go(
+        self, slot: Tensor, member: Tensor, held: Tensor, usual: Tensor
+    ) -> None:
+        """Drop the members the model now reads as well as ordinary text.
+
+        ``held`` [N] is the model's bits on each member's missed tokens, ``usual``
+        [N] the same on stretches of ordinary text of the same lengths. A member
+        whose bits are at or under the ordinary median leaves; a set left with
+        fewer than ``FEWEST`` goes."""
+        bar = usual.median()
+        absorbed = held <= bar
+        checked = int(self.members().sum())
+        self.dropped[slot[absorbed], member[absorbed]] = True
+        self.promoted.add_(int(absorbed.sum()))
+        small = (self.members().sum(-1) < FEWEST) & (self.length > 0)
+        for k in small.nonzero().flatten().tolist():
+            self._let_go(k)
+        self._absorbed = (
+            len(held) / max(checked, 1),
+            float(absorbed.float().mean()),
+            float(held.median() - bar),
+        )
 
     def _set_novelty(self, owner: Tensor, kept: Tensor, novelty: Tensor) -> Tensor:
         """Each set's mean novelty over the members that stay, ``[sets]``; 0 where
@@ -898,6 +957,14 @@ class SupportCache(nn.Module):
                 out["cache_refused"] = sum(self._refused) / len(self._refused)
             if self._novelty_age is not None:
                 out["cache_novelty_age"] = self._novelty_age
+        if self.absorb:
+            out["cache_promoted"] = float(self.promoted)
+            if self._absorbed is not None:
+                (
+                    out["cache_absorb_checked"],
+                    out["cache_absorbed"],
+                    out["cache_absorb_gap"],
+                ) = self._absorbed
         return out
 
     def get_metrics(self) -> Dict[str, float]:

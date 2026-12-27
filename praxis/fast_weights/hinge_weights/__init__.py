@@ -219,6 +219,30 @@ registry.declare(
                 "let go of the cheapest set."
             ),
         ),
+        "hinge_absorbed": Entry(
+            partial(
+                HingeWeights,
+                routing="all",
+                grade="ranked",
+                window=True,
+                bend=True,
+                witness=16,
+                cache=64,
+                exchange=True,
+                effort=True,
+                ghosts=True,
+                sharp=True,
+                novelty=True,
+                even_writes=True,
+                absorb=True,
+            ),
+            (
+                "hinge_novel, and a member also leaves once the model reads its text as "
+                "well as ordinary text: its lesson is in the weights. The enclave now "
+                "only chooses what the cache admits, and every write of a document "
+                "counts the same."
+            ),
+        ),
         "hinge_hashed": Entry(
             partial(HingeWeights, routing="hashed"),
             (
