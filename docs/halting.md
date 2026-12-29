@@ -3,11 +3,11 @@
 
 Per-token mechanisms for early exit from recurrent depth loops. A loop is one trip through all ``--num-layers`` blocks and a run has ``depth // num_layers`` of them, so halting only has something to cut when depth is at least twice num_layers. Unset always runs full depth. Only the sequential decoder consults it.
 
-Namespace: ``registry.namespace("halting")``, declared in ``praxis.halting`` (6 entries)
+Namespace: ``registry.namespace("halting")``, declared in ``praxis.halting`` (7 entries)
 
 Selected with ``--halting-type`` (default: unset).
 
-## `equilibrium`, `equilibrium_sloped` - EquilibriumHalting
+## `equilibrium`, `equilibrium_confirmed`, `equilibrium_sloped` - EquilibriumHalting
 
 Solve the re-reading loop to its fixed point; gradient through the last loop.
 
@@ -15,6 +15,7 @@ Source: [praxis/halting/equilibrium.py:172](../praxis/halting/equilibrium.py#L17
 
 Presets:
 - `equilibrium` - A deep equilibrium loop: ``kl_log_reinject``'s noise start and input re-read, iterated in training and inference until the state's relative residual falls below 1e-2 or the budget runs out, with the Jacobian-free gradient through the last loop only.
+- `equilibrium_confirmed` (`patience=2`) - ``equilibrium`` that stops only after two loops in a row under its 1e-2 tolerance, so a loop that dips under and is moved again by the next does not end the solve.
 - `equilibrium_sloped` (`finest=0.0001, patience=2`) - ``equilibrium`` with a tolerance that tightens at every loop, eased in log space from 1e-2 at the first refinement to 1e-4 at the last, so every level between is some loop's stopping point and a solve that keeps going is held to a finer standard. The solve stops only after two loops in a row under their tolerances.
 
 ## `kl`, `kl_log` - KLDivergenceHalting

@@ -4,14 +4,17 @@ A support vector is stored where the model missed. Training can later teach the 
 the same thing, and then the stored vector says nothing the model does not already
 know, though no rule that compares stored vectors with each other can see it. So every
 ``ABSORB_EVERY`` training steps, the model reads each member's text again, as a
-sequence of its own, and scores the tokens at its end that were missed, in bits. It
-reads stretches of ordinary text from the training batch the same way, each the length
-of the window and scored on as many tokens at its end. A member whose bits are at or
-under the ordinary median leaves (``SupportCache.let_absorbed_go``).
+sequence of its own, and measures its lift: how many more bits the missed tokens at its
+end cost than the tokens before them in the same window. It reads stretches of ordinary
+text from the training batch the same way, each scored with as many tokens at its end.
+A member whose lift is at or under the ordinary median leaves
+(``SupportCache.let_absorbed_go``).
 
-Both sides are read alike, from the same few tokens with no document before them, so
-what decides is how hard the missed tokens are for today's model, against ordinary
-tokens read the same way. The reading runs without gradient and in evaluation mode,
+The lift compares a window with itself, so how hard its language is for the model
+cancels: a member in a script the model barely knows is judged by whether its missed
+tokens still stand out from their own neighbors. The tokens at a window's end have read
+more of it than those at its start, and the ordinary windows, scored with the same
+tails, carry the same lean. The reading runs without gradient and in evaluation mode,
 where the cache admits nothing.
 """
 
@@ -27,11 +30,16 @@ from praxis.fast_weights.hinge_weights.cache import SPAN, SupportCache
 # Training steps between two checks.
 ABSORB_EVERY: int = 256
 
+# Fewest tokens before the tail for a window to be judged.
+HEAD_LEAST: int = 4
 
-def _tail_bits(
+
+def _lift(
     model: nn.Module, tokens: Tensor, tail: Tensor, aligned: bool
 ) -> Optional[Tensor]:
-    """Mean bits per token over the last ``tail`` [N] tokens of each row of ``tokens``."""
+    """Mean bits per token over the last ``tail`` [N] tokens of each row of ``tokens``,
+    less the mean over the tokens before them; NaN where fewer than ``HEAD_LEAST``
+    come before."""
     labels = tokens if aligned else tokens[:, 1:].contiguous()
     logits = getattr(model(input_ids=tokens, labels=labels), "logits", None)
     if logits is None or logits.dim() != 3:
@@ -47,7 +55,12 @@ def _tail_bits(
     ).view(labels.shape)
     place = torch.arange(labels.size(1), device=labels.device)
     scored = (place.view(1, -1) >= labels.size(1) - tail.view(-1, 1)).to(nats.dtype)
-    return (nats * scored).sum(-1) / scored.sum(-1).clamp_min(1) / math.log(2.0)
+    head = 1.0 - scored
+    lift = (nats * scored).sum(-1) / scored.sum(-1).clamp_min(1) - (nats * head).sum(
+        -1
+    ) / head.sum(-1).clamp_min(1)
+    lift = lift / math.log(2.0)
+    return lift.masked_fill(head.sum(-1) < HEAD_LEAST, float("nan"))
 
 
 def _ordinary(input_ids: Tensor, count: int, generator: torch.Generator) -> Tensor:
@@ -78,15 +91,15 @@ def absorb(model: nn.Module, input_ids: Tensor, aligned: bool, step: int) -> Non
             tokens, missed, slot, member = found
             draw = torch.Generator().manual_seed(step)
             usual = _ordinary(input_ids, len(tokens), draw).to(tokens.dtype)
-            bits = _tail_bits(
+            lifts = _lift(
                 model,
                 torch.cat([tokens, usual.to(tokens.device)]),
                 torch.cat([missed, missed]),
                 aligned,
             )
-            if bits is None:
+            if lifts is None:
                 continue
-            held, ordinary = bits[: len(tokens)], bits[len(tokens) :]
+            held, ordinary = lifts[: len(tokens)], lifts[len(tokens) :]
             cache.let_absorbed_go(slot, member, held, ordinary)
     finally:
         model.train(training)

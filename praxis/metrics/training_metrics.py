@@ -2702,9 +2702,9 @@ COMPOSITE_METRIC_REGISTRY: list = [
         "title": "Support Vector Cache: Lessons the Weights Took",
         "y_label": "share",
         "description": (
-            "absorbed: share of checked members the model now reads as well as "
-            "ordinary text, which leave (hinge_absorbed). checked: share of held "
-            "members with whole text to check."
+            "absorbed: share of judged members whose missed tokens no longer stand "
+            "out from their window, which leave (hinge_absorbed). checked: share of "
+            "held members judged."
         ),
         "key_pattern": r"^fast_weights/cache_(absorbed|absorb_checked)$",
         "legend": True,
@@ -2713,11 +2713,11 @@ COMPOSITE_METRIC_REGISTRY: list = [
     {
         "key": "fast_weights_cache_absorb_gap",
         "type": "multi_expert_line",
-        "title": "Support Vector Cache: Harder than Ordinary Text",
+        "title": "Support Vector Cache: Still Standing Out",
         "y_label": "bits per token",
         "description": (
-            "Median bits on the tokens held members missed, less ordinary text's, both "
-            "read alone. Falling to 0 = the weights are learning what the cache holds."
+            "Median lift of held members (bits on missed tokens less the rest of the "
+            "window) over ordinary text's. Falling to 0 = the weights learn what it holds."
         ),
         "key_pattern": r"^fast_weights/cache_absorb_gap$",
         "legend": True,

@@ -67,8 +67,8 @@ leverages sum to at most the hidden size, so at most twice that many members can
 **Absorption** (``absorb``). Novelty cannot tell when a member's lesson has moved into
 the weights: its stored correction stays as unlike the others as it was. So every
 ``ABSORB_EVERY`` training steps the model reads each member's text again, and the
-member leaves when the model now does as well on the tokens it missed as on ordinary
-text (praxis/fast_weights/hinge_weights/absorption.py). Those that leave are counted
+member leaves when the tokens it missed stand out from the rest of its window no more
+than they do in ordinary text (praxis/fast_weights/hinge_weights/absorption.py). Those that leave are counted
 as promoted.
 
 **Exchange** (``exchange``). Without it a position's state asks the cache one question.
@@ -296,9 +296,8 @@ class SupportCache(nn.Module):
         self._pruned: deque = deque(maxlen=REMEMBERED)
         self._refused: deque = deque(maxlen=REMEMBERED)
         self._novelty_age: Optional[float] = None
-        # Absorption: at the last check, the share of members checked, the share of
-        # those that left, and how much harder the held ones still are than
-        # ordinary text, in bits.
+        # Absorption: at the last check, the share of members judged, the share of
+        # those that left, and the median held lift over the ordinary one, in bits.
         self._absorbed: Optional[Tuple[float, float, float]] = None
         self._use: Optional[Tensor] = None
         self._patterns: Dict[str, float] = {}
@@ -780,14 +779,17 @@ class SupportCache(nn.Module):
     def let_absorbed_go(
         self, slot: Tensor, member: Tensor, held: Tensor, usual: Tensor
     ) -> None:
-        """Drop the members the model now reads as well as ordinary text.
+        """Drop the members whose missed tokens no longer stand out to the model.
 
-        ``held`` [N] is the model's bits on each member's missed tokens, ``usual``
-        [N] the same on stretches of ordinary text of the same lengths. A member
-        whose bits are at or under the ordinary median leaves; a set left with
-        fewer than ``FEWEST`` goes."""
-        bar = usual.median()
-        absorbed = held <= bar
+        ``held`` [N] is each member's lift (absorption.py), ``usual`` [N] the same
+        on stretches of ordinary text; NaN marks a window too short to judge. A
+        member whose lift is at or under the ordinary median leaves; a set left
+        with fewer than ``FEWEST`` goes."""
+        judged, measured = held.isfinite(), usual[usual.isfinite()]
+        if not bool(judged.any()) or len(measured) == 0:
+            return
+        bar = measured.median()
+        absorbed = judged & (held <= bar)
         checked = int(self.members().sum())
         self.dropped[slot[absorbed], member[absorbed]] = True
         self.promoted.add_(int(absorbed.sum()))
@@ -795,9 +797,9 @@ class SupportCache(nn.Module):
         for k in small.nonzero().flatten().tolist():
             self._let_go(k)
         self._absorbed = (
-            len(held) / max(checked, 1),
-            float(absorbed.float().mean()),
-            float(held.median() - bar),
+            int(judged.sum()) / max(checked, 1),
+            float(absorbed.sum() / judged.sum()),
+            float(held[judged].median() - bar),
         )
 
     def _set_novelty(self, owner: Tensor, kept: Tensor, novelty: Tensor) -> Tensor:

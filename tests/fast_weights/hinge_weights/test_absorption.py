@@ -5,7 +5,7 @@ import pytest
 import torch
 
 from praxis import PraxisConfig, PraxisForCausalLM
-from praxis.fast_weights.hinge_weights.absorption import _tail_bits, absorb
+from praxis.fast_weights.hinge_weights.absorption import HEAD_LEAST, _lift, absorb
 from praxis.fast_weights.hinge_weights.cache import FEWEST, SPAN, SupportCache
 
 DIM = 32
@@ -57,7 +57,7 @@ def test_a_member_keeps_how_many_tokens_it_missed_and_its_whole_text():
     assert member.tolist() == [0, 1, 2]
 
 
-def test_a_member_read_as_well_as_ordinary_text_leaves_and_counts_as_promoted():
+def test_a_member_that_no_longer_stands_out_leaves_and_counts_as_promoted():
     cache = _absorbing()
     basis = torch.eye(DIM)
     _admit(cache, basis[:3])
@@ -77,19 +77,46 @@ def test_a_member_read_as_well_as_ordinary_text_leaves_and_counts_as_promoted():
     assert gap == pytest.approx(float(held.median()) - 2.0)
 
 
-def test_the_tail_is_scored_and_nothing_before_it():
+def test_the_lift_is_the_tail_against_its_own_window():
     class Fixed(torch.nn.Module):
         def forward(self, input_ids, labels):
             logits = torch.zeros(*input_ids.shape, 4)
-            # Certain of every next token after position 10, uniform before.
+            # Certain of every next token after position 10, uniform (2 bits) before.
             logits[:, 10:, :] = -50.0
             logits[:, 10:-1].scatter_(-1, input_ids[:, 11:, None], 50.0)
             return type("Out", (), {"logits": logits})()
 
-    tokens = torch.randint(0, 4, (2, SPAN))
-    bits = _tail_bits(Fixed(), tokens, torch.tensor([3, 10]), aligned=False)
-    assert bits[0] == pytest.approx(0.0, abs=1e-4)  # the last 3 were certain
-    assert 0.5 < float(bits[1]) < 2.0  # the last 10 reach back into uniform ones
+    tokens = torch.randint(0, 4, (3, SPAN))
+    lift = _lift(Fixed(), tokens, torch.tensor([3, 8, SPAN - 1 - HEAD_LEAST]), False)
+    # 15 labels: the first 10 uniform, the last 5 certain.
+    assert lift[0] == pytest.approx(0.0 - 2.0 * 10 / 12, abs=1e-3)
+    assert lift[1] == pytest.approx(2.0 * 3 / 8 - 2.0, abs=1e-3)
+    assert lift[2].isfinite()
+
+
+def test_a_window_with_too_short_a_head_is_not_judged():
+    class Uniform(torch.nn.Module):
+        def forward(self, input_ids, labels):
+            return type("Out", (), {"logits": torch.zeros(*input_ids.shape, 4)})()
+
+    tokens = torch.randint(0, 4, (1, SPAN))
+    tail = torch.tensor([SPAN - HEAD_LEAST])  # leaves HEAD_LEAST - 1 labels before
+    assert _lift(Uniform(), tokens, tail, aligned=False)[0].isnan()
+
+
+def test_a_language_the_model_finds_hard_is_judged_by_its_own_window():
+    cache = _absorbing()
+    basis = torch.eye(DIM)
+    _admit(cache, basis[:3])
+    _, _, slot, member = cache.windows()
+    # Lifts, not raw bits: the first member's tail no longer stands out, though its
+    # language may cost far more bits than ordinary text. The last is unjudged.
+    held = torch.tensor([0.1, 3.0, float("nan")])
+    usual = torch.tensor([0.5, 0.5, float("nan")])
+    cache.let_absorbed_go(slot, member, held, usual)
+    assert int(cache.promoted) == 1
+    checked, absorbed, gap = cache._absorbed
+    assert checked == pytest.approx(2 / 3) and absorbed == pytest.approx(0.5)
 
 
 def _model(**overrides):

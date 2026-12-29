@@ -266,8 +266,25 @@ harder than ordinary text. A check costs about 1% of the training time.
 **What could go wrong.** Read alone, 16 tokens lose their document, so a member whose
 miss needed the document can look absorbed when it is not, or hard when the document
 would have made it easy. Both sides lose the same context, which keeps the comparison
-fair on average but not for every member. If Harder than Ordinary Text stays high while
-Promoted stops, nothing is moving down; if Absorbed stays near 1, the bar is too easy.
+fair on average but not for every member. If Still Standing Out stays high while Promoted
+stops, nothing is moving down; if Absorbed stays near 1, the bar is too easy.
+
+**The first bar was one language's** (2026-12-28, run 903927174 at step 3,391). The
+checks let 1,667 members go in the first 1,500 steps, then about 1% each. The 417 that
+stayed cost about 2.9 bits more than ordinary text, and 66% of them were mostly
+non-ASCII, almost all Chinese, in 22 of the 64 sets. A byte model that has read little
+Chinese pays several bits on every Chinese byte, so no Chinese member could come under
+a median of mostly English text, whatever the weights had learned about it.
+
+**The lift.** Each window is now compared with itself: its lift is the mean bits on its
+missed tokens less the mean on the tokens before them in the same window (at least 4,
+or the member is not judged and stays). Ordinary windows are scored with the same tails,
+and a member whose lift is at or under their median leaves. How hard the language is
+cancels, since the head and the tail are in it alike, and the lean from the tail
+having read more of the window is in the ordinary lifts too. On run 903927174's last
+checkpoint, with FineWeb as the ordinary text, the old rule would let none of the 404
+members go. The lift would let 25% of the Chinese members go and 15% of the ASCII ones.
+The held lifts still stood above the ordinary ones (median 0.71 bits against -0.51).
 
 ## 10. Not built
 

@@ -217,7 +217,8 @@ orchestration_type: swarm
 # num_layers. Unset always runs full depth. Only the sequential decoder consults
 # it.
 #
-# Options: none, kl, kl_log, equilibrium, equilibrium_sloped, kl_log_reinject
+# Options: none, kl, kl_log, equilibrium, equilibrium_confirmed,
+#     equilibrium_sloped, kl_log_reinject
 # Default: unset
 #
 # equilibrium: A deep equilibrium loop: ``kl_log_reinject``'s noise start and
@@ -817,7 +818,7 @@ embeddings: byte_multihash
 # Each profile names what writes, what is written and how writes are routed.
 # Needs the sequential decoder, which hands the module its input.
 #
-# Options: 17 of them, described in docs/fast-weights.md
+# Options: 19 of them, described in docs/fast-weights.md
 
 # fast_weights: none
 

@@ -31,10 +31,10 @@
 #     (next/cluster_weights.md). fast_weights none -> hinge_absorbed_clustered,
 #     attention_type self_attention -> infini_reach, winding none ->
 #     figure_eight, operators none -> arithmetic_shown, halting_type equilibrium
-#     -> equilibrium_confirmed, and odtrta factored, which puts arithmetic in the
-#     data. Seed, optimizer and batch are beta's; device is cuda here and cpu
-#     there. At step 0, full effort is beta: every added read starts at zero,
-#     and reading everything is beta's attention.
+#     -> equilibrium_confirmed, and odtrta factored, which puts arithmetic in
+#     the data. Seed, optimizer and batch are beta's; device is cuda here and
+#     cpu there. At step 0, full effort is beta: every added read starts at
+#     zero, and reading everything is beta's attention.
 #
 #     THE SOLVE (praxis/halting/equilibrium.py): the loop runs until the state
 #     moves less than 1% for two loops in a row, so a dip that the next loop
@@ -42,13 +42,13 @@
 #     and 16 move the state again) does not end it. 2e9fe2947 tightened that
 #     tolerance at every loop, from 1% to 0.01%, and nearly every solve then ran
 #     all 32 loops: the state stalled near 0.2%. On its checkpoint, stopped at
-#     loop k, the loss was best at loop 6 and a little worse past it, the same in
-#     full float32 as under TF32. The value is in the first few large moves, most
-#     of them right after a sale, and none is in refining further. With TF32 the
-#     median position stops settling near 0.05% a loop, without it near 0.0005%,
-#     and in both about 1% of positions keep moving. Reading bluntly or
-#     without the judge shrank their movement threefold, so much of it sits on the
-#     edges of hard picks, where a solve cannot settle.
+#     loop k, the loss was best at loop 6 and a little worse past it, the same
+#     in full float32 as under TF32. The value is in the first few large moves,
+#     most of them right after a sale, and none is in refining further. With
+#     TF32 the median position stops settling near 0.05% a loop, without it near
+#     0.0005%, and in both about 1% of positions keep moving. Reading bluntly or
+#     without the judge shrank their movement threefold, so much of it sits on
+#     the edges of hard picks, where a solve cannot settle.
 #
 #     THE CACHE (praxis/fast_weights/hinge_weights/cache.py): after each trained
 #     forward, the positions that surprised the enclave most in one document are
@@ -69,11 +69,15 @@
 #     ABSORPTION (praxis/fast_weights/hinge_weights/absorption.py): novelty
 #     cannot see when the weights have learned what a member holds, since its
 #     stored correction stays as unlike the others as it was. Every 256 steps
-#     the model reads each member's 16 tokens again, alone, and scores the
-#     tokens it missed; it reads stretches of ordinary text from the batch the
-#     same way. A member the model now reads at or under the ordinary median
-#     leaves, counted as promoted. A fix goes as low as it belongs: the
-#     document, the cache, or the weights.
+#     the model reads each member's 16 tokens again, alone, and measures its
+#     lift: bits on the tokens it missed less bits on the tokens before them in
+#     the same window. It reads stretches of ordinary text from the batch the
+#     same way. A member whose lift is at or under the ordinary median leaves,
+#     counted as promoted. Comparing a window with itself cancels the language:
+#     the first rule compared raw bits, and 66% of what stayed was Chinese (run
+#     903927174), which a byte model barely trained on it could never read as
+#     cheaply as English. A fix goes as low as it belongs: the document, the
+#     cache, or the weights.
 #
 #     THE EXCHANGE (same file): the backbone and the cache apply one shared
 #     function from a vector to a vector, at the same moments, up to 8 hops,
@@ -148,15 +152,16 @@
 #     THE ENCLAVE (praxis/fast_weights/enclave.py): a ridge regression from a
 #     position's state to the next position's input, solved from running
 #     averages. The grade is the share of seen inputs that beat the true next
-#     one. It no longer weighs the document's writes: in 2e9fe2947 every write at
-#     the running mean grade cost -0.0023 bits, falling at all 7 validations, so
-#     the grades had come to hurt. It still decides what the cache admits, where
-#     the cache's own sets are worth 0.07 bits over shuffled ones. Positions that
-#     were beaten become support vectors: they pull the document's later predictions toward the truth they
-#     missed and away from the inputs that beat it. Each of the 8 heads reads
-#     corrections through a one-sided window over their age. A forecast of the
-#     grade, its surprise, the agreement among corrections and the witness's
-#     record return through maps that start at zero.
+#     one. It no longer weighs the document's writes: in 2e9fe2947 every write
+#     at the running mean grade cost -0.0023 bits, falling at all 7 validations,
+#     so the grades had come to hurt. It still decides what the cache admits,
+#     where the cache's own sets are worth 0.07 bits over shuffled ones.
+#     Positions that were beaten become support vectors: they pull the
+#     document's later predictions toward the truth they missed and away from
+#     the inputs that beat it. Each of the 8 heads reads corrections through a
+#     one-sided window over their age. A forecast of the grade, its surprise,
+#     the agreement among corrections and the witness's record return through
+#     maps that start at zero.
 #
 #     WHAT TO READ FIRST: Clusters: Which Memory Knows More. On a frozen
 #     checkpoint the groups explained 2.1% of the corrections, as many single
@@ -222,15 +227,15 @@
 #     anything new. Ejected Early near 1 again = an old guard formed anyway. The
 #     Rule Against Price: price_rank near 0 would mean the two rules choose
 #     alike. Lessons the Weights Took: absorbed is the share leaving at each
-#     check; Harder than Ordinary Text falling toward 0 and Promoted rising = the
-#     weights are learning what the cache held. Absorbed near 1 at every check =
-#     the bar is too easy, near 0 for good = nothing moves down.
+#     check; Harder than Ordinary Text falling toward 0 and Promoted rising =
+#     the weights are learning what the cache held. Absorbed near 1 at every
+#     check = the bar is too easy, near 0 for good = nothing moves down.
 #
 #     THEN THE ENCLAVE: Next-Input Hits against chance, and against the unbent
-#     line (hit_straight). Cost of a Straight Line, Cost of Ignoring
-#     Age, Enclave Swap Cost, Swap Cost (val): 0 = that piece is unused.
-#     Equilibrium Convergence: picks and ranks move in steps, and Operators:
-#     Picks Still Changing says whether the solve sits on those edges.
+#     line (hit_straight). Cost of a Straight Line, Cost of Ignoring Age,
+#     Enclave Swap Cost, Swap Cost (val): 0 = that piece is unused. Equilibrium
+#     Convergence: picks and ranks move in steps, and Operators: Picks Still
+#     Changing says whether the solve sits on those edges.
 #
 #     THE SOLVE: Loops per Solve back near the low teens, and Relapses: near 0 =
 #     the first dip was always real; the relapse lines on the Halting
@@ -304,7 +309,8 @@ attention_type: infini_reach
 # num_layers. Unset always runs full depth. Only the sequential decoder consults
 # it.
 #
-# Options: none, kl, kl_log, equilibrium, equilibrium_sloped, kl_log_reinject
+# Options: none, kl, kl_log, equilibrium, equilibrium_confirmed,
+#     equilibrium_sloped, kl_log_reinject
 # Default: unset
 #
 # equilibrium_confirmed: ``equilibrium`` that stops only after two loops in a
@@ -320,7 +326,7 @@ halting_type: equilibrium_confirmed
 # Each profile names what writes, what is written and how writes are routed.
 # Needs the sequential decoder, which hands the module its input.
 #
-# Options: 17 of them, described in docs/fast-weights.md
+# Options: 19 of them, described in docs/fast-weights.md
 # Default: none
 #
 # hinge_absorbed_clustered: hinge_novel_clustered with hinge_absorbed in place
