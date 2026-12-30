@@ -199,7 +199,7 @@ def build_training_callbacks(
     # Per-layer gradient dynamics are universal; expert dynamics need a router.
     routers_with_gradient_logging = ["prismatic", "smear"]
     num_experts = (
-        getattr(config, "num_experts", 2)
+        getattr(config, "router_experts", 2)
         if config.router_type in routers_with_gradient_logging
         else 0
     )

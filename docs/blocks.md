@@ -50,7 +50,7 @@ Source: [praxis/blocks/nano.py:14](../praxis/blocks/nano.py#L14)
 
 ## `recurrent` - RecurrentBlock
 
-A min-GRU block wrapped in SMEAR soft routing across ``num_experts`` parallel min-GRU
+A min-GRU block wrapped in SMEAR soft routing across ``router_experts`` parallel min-GRU
 instances. Threads a recurrent ``current_state`` across forward calls, so this block
 carries state between sequence chunks.
 

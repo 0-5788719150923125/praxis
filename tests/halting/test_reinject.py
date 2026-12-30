@@ -145,7 +145,7 @@ def test_reinject_halting_runs_through_the_decoder():
         num_heads=4,
         depth=4,
         num_layers=1,
-        num_experts=3,
+        router_experts=3,
         decoder_type="sequential",
         block_type="recurrent",
         halting_type="kl_log_reinject",

@@ -12,9 +12,9 @@ Prismatic v7.0 returns to the core hypothesis of "Blind Watchmaking": **architec
 - **Same everything else**: Architecture, parameters, training objective
 
 **Examples:**
-- `num_experts=2`: ALiBi, RoPE
-- `num_experts=3`: ALiBi, RoPE, ALiBi
-- `num_experts=4`: ALiBi, RoPE, ALiBi, RoPE
+- `router_experts=2`: ALiBi, RoPE
+- `router_experts=3`: ALiBi, RoPE, ALiBi
+- `router_experts=4`: ALiBi, RoPE, ALiBi, RoPE
 
 ## Philosophy: Back to First Principles
 
@@ -80,7 +80,7 @@ Just clean architectural diversity.
 
 ```yaml
 router_type: prismatic
-num_experts: 2  # Or 3, 4, etc. - cycles through architectures
+router_experts: 2  # Or 3, 4, etc. - cycles through architectures
 attention_type: hex
 router_balance_loss_coef: 0.01
 ```
@@ -92,7 +92,7 @@ Experts are created with cycling `encoding` via modulus: `architectures[i % len(
 **With 2 experts:**
 ```python
 config = PraxisConfig(
-    num_experts=2,
+    router_experts=2,
     router_type="prismatic"
 )
 # Expert 0: ALiBi
@@ -102,7 +102,7 @@ config = PraxisConfig(
 **With 4 experts:**
 ```python
 config = PraxisConfig(
-    num_experts=4,
+    router_experts=4,
     router_type="prismatic"
 )
 # Expert 0: ALiBi
@@ -114,7 +114,7 @@ config = PraxisConfig(
 **With 3 experts (uneven):**
 ```python
 config = PraxisConfig(
-    num_experts=3,
+    router_experts=3,
     router_type="prismatic"
 )
 # Expert 0: ALiBi

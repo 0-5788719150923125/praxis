@@ -71,7 +71,7 @@ Soft-merging of experts, at the granularity the paper uses.
 Source: [praxis/routers/smear.py:236](../praxis/routers/smear.py#L236)
 
 Presets:
-- `smear` - Soft-merging of experts at the paper's granularity: targets discovered per module, Linear targets routed per example, expert dropout, one shared block plus ``num_experts`` low-rank deviations. One entry, not a family: the expert count comes from ``num_experts``, the per-recurrent-pass bias is folded in (zero-init, so it is absent until it learns otherwise), and the reduction is an argument.
+- `smear` - Soft-merging of experts at the paper's granularity: targets discovered per module, Linear targets routed per example, expert dropout, one shared block plus ``router_experts`` low-rank deviations. One entry, not a family: the expert count comes from ``--router-experts``, the per-recurrent-pass bias is folded in (zero-init, so it is absent until it learns otherwise), and the reduction is an argument.
 - `smear_batch` (`reduction='batch'`) - SMEAR with one input-free geometry (the depth prior) for the whole batch: the control arm for the per-example routing claim. See ``REDUCTIONS`` in praxis/routers/smear.py for why it is very likely never the right choice.
 - `smear_token` (`reduction='token'`) - SMEAR where every position routes on its own state. Beyond the paper, and possible only on the Linear targets, where associativity means the merged weight is never materialized.
 

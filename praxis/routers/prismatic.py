@@ -54,13 +54,13 @@ class Prismatic(nn.Module):
         Initialize Prismatic with architectural diversity.
 
         Args:
-            config: Configuration with num_experts, hidden_size
+            config: Configuration with router_experts, hidden_size
             layout: Unused, kept for compatibility
             **kwargs: Must include 'experts' parameter
         """
         super().__init__()
 
-        self.num_experts = config.num_experts
+        self.num_experts = config.router_experts
         self.hidden_size = config.hidden_size
         self.top_k = getattr(config, "k_experts", 2)  # Default k=2
 
@@ -74,7 +74,7 @@ class Prismatic(nn.Module):
         if len(experts) != self.num_experts:
             raise ValueError(
                 f"Number of provided experts ({len(experts)}) doesn't match "
-                f"config.num_experts ({self.num_experts})"
+                f"config.router_experts ({self.num_experts})"
             )
 
         self.experts = nn.ModuleList(experts)

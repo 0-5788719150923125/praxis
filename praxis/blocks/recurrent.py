@@ -11,7 +11,7 @@ ConfigType = TypeVar("ConfigType", bound="AutoConfig")
 
 
 class RecurrentBlock(nn.Module):
-    """A min-GRU block wrapped in SMEAR soft routing across ``num_experts``
+    """A min-GRU block wrapped in SMEAR soft routing across ``router_experts``
     parallel min-GRU instances. Threads a recurrent ``current_state`` across
     forward calls, so this block carries state between sequence chunks.
     """
@@ -24,8 +24,8 @@ class RecurrentBlock(nn.Module):
             config: Model configuration
         """
         super().__init__()
-        # Use num_experts for SMEAR routing
-        num_experts_for_smear = getattr(config, "num_experts", 3)
+        # Use router_experts for SMEAR routing
+        num_experts_for_smear = getattr(config, "router_experts", 3)
 
         self.norm = nn.RMSNorm(config.hidden_size, eps=config.epsilon)
         self.experts = ExpertBank(

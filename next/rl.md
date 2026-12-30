@@ -566,7 +566,7 @@ Two new metrics, both charted in `COMPOSITE_METRIC_REGISTRY`:
   that sends the WHOLE batch to one expert scores maximum specialization while
   having learned nothing.
 
-First reading on the -g architecture (`num_experts: 4`, random-byte data, 30
+First reading on the -g architecture (`router_experts: 4`, random-byte data, 30
 steps): `routing_entropy` 0.716 of a possible `ln(4) = 1.386`, so load balance is
 fine and there was never a collapse. But `routing_input_dependence` is **3e-5**,
 i.e. the router is very nearly input-independent. That is plausible on random

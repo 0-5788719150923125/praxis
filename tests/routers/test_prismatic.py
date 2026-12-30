@@ -21,7 +21,7 @@ def _config(num_experts=2):
         hidden_size=64,
         num_heads=4,
         num_queries=1,
-        num_experts=num_experts,
+        router_experts=num_experts,
         dropout=0.0,
         router_type="prismatic",
     )

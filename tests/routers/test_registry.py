@@ -27,7 +27,7 @@ def test_the_smear_family_is_enumerated():
 @pytest.mark.parametrize("key", SHARED_KEYS)
 def test_shared_layout_entries_build_and_train(key):
     cfg = Cfg()
-    cfg.num_experts = 4
+    cfg.router_experts = 4
     block = Block(cfg.hidden_size)
     router = registry.lookup("routers", key)(cfg, block=block, verbose=False)
     x = torch.randn(3, 5, cfg.hidden_size)

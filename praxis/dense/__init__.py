@@ -53,6 +53,27 @@ registry.declare(
                 "at ``num_heads: 1``."
             ),
         ),
+        "peer_continuous": Entry(
+            partial(ParameterEfficientExpertRetrieval, continuous=True),
+            (
+                "PEER whose experts enter and leave the picks at weight 0: each weight is "
+                "the sigmoid score times the expert's lead over the first one left out, "
+                "as a share of the leader's lead. The output then moves continuously "
+                "with the input, which a loop solved to its fixed point needs. Size the "
+                "bank with ``--expert-bank``."
+            ),
+        ),
+        "peer_held": Entry(
+            partial(ParameterEfficientExpertRetrieval, continuous=True, held=True),
+            (
+                "peer_continuous that picks its experts at a forward's first loop and "
+                "after 1, 2, 4, 8, 16, ... loops, and holds them in between, each "
+                "scored again by every loop's query. Between picks a loop is then a "
+                "smooth function of its state, which a solve to a fixed point needs: "
+                "picked at every loop, a fifth of the picks were still changing at "
+                "the last."
+            ),
+        ),
         "eml_tree": EMLTree,
         "spline": SplineNetwork,
         "capsule_harmonic": HarmonicCapsules,

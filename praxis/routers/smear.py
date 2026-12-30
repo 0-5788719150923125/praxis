@@ -154,7 +154,7 @@ class MergedLinear(nn.Module):
         self.num_experts = int(
             num_experts
             if num_experts is not None
-            else getattr(config, "num_experts", 4)
+            else getattr(config, "router_experts", 4)
         )
         self.rank = int(rank)
 
@@ -282,7 +282,7 @@ class SMEAR(nn.Module):
         self.num_experts = int(
             num_experts
             if num_experts is not None
-            else getattr(config, "num_experts", 4)
+            else getattr(config, "router_experts", 4)
         )
         self.hidden_size = config.hidden_size
         self.profile_name = target_profile

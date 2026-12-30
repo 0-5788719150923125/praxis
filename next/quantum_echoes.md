@@ -5,7 +5,7 @@
 The `delta-8.yml` configuration creates a unique computational structure:
 
 ```yaml
-num_experts: 2      # Binary: clean + one perturbed view
+router_experts: 2      # Binary: clean + one perturbed view
 depth: 8            # Total reasoning steps
 num_layers: 2       # Physical decoder layers
 # Result: 4 iterations through 2 layers = 4 cycles

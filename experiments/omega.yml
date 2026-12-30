@@ -17,7 +17,7 @@
 #     read against each other at equal steps. Tracked in git so the current
 #     trial is always visible.
 #
-#     CURRENTLY (2026-12-27): beta with a small cache of support vectors that
+#     CURRENTLY (2026-12-29): beta with a small cache of support vectors that
 #     outlive their document (next/support_vector_cache.md) and that every
 #     position converses with before reading. It is filled by an enclave the
 #     training loss cannot reach (next/chirp_windows.md). Exact operators on the
@@ -28,13 +28,15 @@
 #     next/folded_eight.md). What the cache answers has to beat its own ghosts
 #     to get through (next/ghosts_at_the_door.md). Beside it, every correction
 #     joins one of 2,048 groups of similar positions shared by all text
-#     (next/cluster_weights.md). fast_weights none -> hinge_absorbed_clustered,
-#     attention_type self_attention -> infini_reach, winding none ->
-#     figure_eight, operators none -> arithmetic_shown, halting_type equilibrium
-#     -> equilibrium_confirmed, and odtrta factored, which puts arithmetic in
-#     the data. Seed, optimizer and batch are beta's; device is cuda here and
-#     cpu there. At step 0, full effort is beta: every added read starts at
-#     zero, and reading everything is beta's attention.
+#     (next/cluster_weights.md). The feedforward retrieves its experts from a
+#     bank of 65,536. fast_weights none -> hinge_absorbed_clustered, ffn_type
+#     mlp -> peer_continuous (expert_bank 65536), attention_type self_attention
+#     -> infini_reach, winding none -> figure_eight, operators none ->
+#     arithmetic_shown, halting_type equilibrium -> equilibrium_confirmed, and
+#     odtrta factored, which puts arithmetic in the data. Seed, optimizer and
+#     batch are beta's; device is cuda here and cpu there. At step 0, full
+#     effort is beta: every added read starts at zero, and reading everything is
+#     beta's attention.
 #
 #     THE SOLVE (praxis/halting/equilibrium.py): the loop runs until the state
 #     moves less than 1% for two loops in a row, so a dip that the next loop
@@ -49,6 +51,23 @@
 #     0.0005%, and in both about 1% of positions keep moving. Reading bluntly or
 #     without the judge shrank their movement threefold, so much of it sits on
 #     the edges of hard picks, where a solve cannot settle.
+#
+#     RETRIEVAL (praxis/dense/peer.py): the one block runs up to 32 times, and a
+#     dense feedforward is the same function at every loop. Here each position
+#     asks a bank of 65,536 experts by product keys (arXiv:2407.04153) and takes
+#     the best 8 per head, so the state can reach different ones as the solve
+#     goes on. A pick is a hard choice, and a solve cannot settle where a pick
+#     flips. Weighing each expert by its lead over the first one left out (so it
+#     enters and leaves at weight 0) was not enough: in a 320-step check, picked
+#     at every loop, a fifth of the picks were still changing at the last loop
+#     and no solve converged after step 240. So picks are made at a forward's
+#     first loop and after 1, 2, 4, 8 and 16 loops, with each purchase of loops,
+#     and held in between, scored again by every loop's query. Between picks the
+#     loop is a smooth function of its state, and the same check converged 80 to
+#     100% of its solves in 8 to 15 loops. Only the last loop gets a gradient,
+#     so only the experts picked for it learn. The query norm now commits its
+#     statistics once per forward: under the solve every loop presents the same
+#     depth, and it used to commit between loops.
 #
 #     THE CACHE (praxis/fast_weights/hinge_weights/cache.py): after each trained
 #     forward, the positions that surprised the enclave most in one document are
@@ -227,9 +246,18 @@
 #     anything new. Ejected Early near 1 again = an old guard formed anyway. The
 #     Rule Against Price: price_rank near 0 would mean the two rules choose
 #     alike. Lessons the Weights Took: absorbed is the share leaving at each
-#     check; Harder than Ordinary Text falling toward 0 and Promoted rising =
-#     the weights are learning what the cache held. Absorbed near 1 at every
-#     check = the bar is too easy, near 0 for good = nothing moves down.
+#     check; Still Standing Out falling toward 0 and Promoted rising = the
+#     weights are learning what the cache held. Absorbed near 1 at every check =
+#     the bar is too easy, near 0 for good = nothing moves down.
+#
+#     RETRIEVAL (Dynamics tab, Expert Retrieval): Bank Used, the share of
+#     experts picked at the last loop of a forward, the only picks that learn;
+#     low for good = most never learn (about a fifth per 40 steps in the check).
+#     Picks Changed Between Loops counts every loop. The last loop of a solve
+#     that stops at a sale is a pick, so Picks Changed at the Last Loop sat near
+#     0.3 in the check, and Weight on Changing Picks says how much rides on
+#     them. Expert Retrieval: Permuted Cost, on validation text: what the match
+#     between keys and experts is worth.
 #
 #     THEN THE ENCLAVE: Next-Input Hits against chance, and against the unbent
 #     line (hit_straight). Cost of a Straight Line, Cost of Ignoring Age,
@@ -276,6 +304,30 @@ device: cuda
 
 
 # --- architecture -------------------------------------------------------------
+
+
+# The feedforward-network implementation to use within each block.
+#
+# How a block's feedforward path is realized: MLP, GLU, KAN, polynomial,
+# scatter, PEER, ... Entries are feedforward structure only; the activation a
+# feedforward gates through is set on ``--activation-type``, where the run's
+# Arguments card shows it.
+#
+# Options: 14 of them, described in docs/dense.md
+# Default: glu
+#
+# peer_held: peer_continuous that picks its experts at a forward's first loop
+#     and after 1, 2, 4, 8, 16, ... loops, and holds them in between, each
+#     scored again by every loop's query. Between picks a loop is then a smooth
+#     function of its state, which a solve to a fixed point needs: picked at
+#     every loop, a fifth of the picks were still changing at the last.
+#
+# Note: a retrieval feedforward in place of beta's dense one: each position
+#     picks 8 experts per head from a bank of 65,536 by product keys at a
+#     forward's first loop and after 1, 2, 4, 8 and 16 loops, and holds them in
+#     between, so the solve can settle on them.
+
+ffn_type: peer_held
 
 
 # The base attention implementation to use.
@@ -374,6 +426,16 @@ operators: arithmetic_shown
 #     looks and help pick the pattern.
 
 winding: figure_eight
+
+
+# Experts in a retrieval feedforward's bank (peer profiles), a perfect square.
+# Defaults to a bank budgeted against the dense feedforward.
+#
+# Default: unset
+#
+# Note: 256 x 256 experts, about 34M parameters in two banks.
+
+expert_bank: 65536
 
 
 # --- training -----------------------------------------------------------------
@@ -509,19 +571,6 @@ odtrta: factored
 # Options: conv, gru, mru, min, nano, recurrent, ssm, transformer, wavelet
 
 # block_type: transformer
-
-
-# The feedforward-network implementation to use within each block.
-#
-# How a block's feedforward path is realized: MLP, GLU, KAN, polynomial,
-# scatter, PEER, ... Entries are feedforward structure only; the activation a
-# feedforward gates through is set on ``--activation-type``, where the run's
-# Arguments card shows it.
-#
-# Options: mlp, glu, arc, poly, scatter, kan, peer, peer_glu,
-#     peer_glu_single_head, eml_tree, spline, capsule_harmonic
-
-# ffn_type: glu
 
 
 # Titans-style long-term memory profile.
@@ -726,7 +775,7 @@ odtrta: factored
 # one of the learned mixtures), ``values`` lists activation names and may nest
 # further specs, and ``linear`` fills the linear half of a GLU or PEER gate.
 #
-# Options: 35 of them, described in docs/activations.md
+# Options: 33 of them, described in docs/activations.md
 
 # activation_type: mish
 
@@ -821,14 +870,15 @@ odtrta: factored
 # depth: null
 
 
-# Number of experts per layer (1 = no MoE)
+# Experts each --router-type mixes per layer (1 = no mixture)
 #
-# Not a feedforward mixture-of-experts. It is read by the routers: SMEAR-style
-# routers reuse one block at every position and give each weight num_experts
-# low-rank deviations to merge; the prismatic router keeps num_experts full
-# copies of the block. Without a --router-type it has almost no effect.
+# Read only by the routers: SMEAR-style routers reuse one block at every
+# position and give each weight router_experts low-rank deviations to merge; the
+# prismatic router keeps router_experts full copies of the block. Without a
+# --router-type it does nothing. A retrieval feedforward's bank is
+# --expert-bank.
 
-# num_experts: 1
+# router_experts: 1
 
 
 # Number of distinct blocks in the decoder stack.

@@ -387,7 +387,7 @@ class GatedDeltaHybrid:
                 "stack (a shared-block router, an expert manager or an MTP block), "
                 "which has no index to place by"
             )
-        num_layers = getattr(config, "num_layers", None) or config.num_experts
+        num_layers = config.num_layers
         if layer_index in attention_layers(num_layers):
             return SelfAttention(config)
         return GatedDeltaNet(config)

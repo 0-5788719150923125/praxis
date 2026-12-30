@@ -356,16 +356,25 @@ class ArchitectureGroup:
         )
 
         group.add_argument(
-            "--num-experts",
+            "--expert-bank",
+            type=int,
+            default=None,
+            help="Experts in a retrieval feedforward's bank (peer profiles), a "
+            "perfect square. Defaults to a bank budgeted against the dense "
+            "feedforward",
+        )
+
+        group.add_argument(
+            "--router-experts",
             type=int,
             default=1,
-            help="Number of experts per layer (1 = no MoE)",
+            help="Experts each --router-type mixes per layer (1 = no mixture)",
             doc=(
-                "Not a feedforward mixture-of-experts. It is read by the routers: "
-                "SMEAR-style routers reuse one block at every position and give each "
-                "weight num_experts low-rank deviations to merge; the prismatic router "
-                "keeps num_experts full copies of the block. Without a --router-type "
-                "it has almost no effect."
+                "Read only by the routers: SMEAR-style routers reuse one block at "
+                "every position and give each weight router_experts low-rank "
+                "deviations to merge; the prismatic router keeps router_experts full "
+                "copies of the block. Without a --router-type it does nothing. A "
+                "retrieval feedforward's bank is --expert-bank."
             ),
         )
 

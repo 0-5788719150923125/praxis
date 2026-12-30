@@ -24,11 +24,11 @@ class SequentialDecoder(BaseDecoder):
     clears_solve_state = True
 
     def __init__(self, config: ConfigType) -> None:
-        # Heuristically determine reasoning steps based on depth and num_experts
+        # Heuristically determine reasoning steps based on depth and num_layers
         if "use_reason" in config.meta:
             # Calculate how many "cycles" through the expert pool we make
             # Each complete cycle is considered a reasoning step
-            self.steps = max(1, math.ceil(config.depth / config.num_experts))
+            self.steps = max(1, math.ceil(config.depth / config.num_layers))
         else:
             self.steps = 1
         super().__init__(config)
@@ -75,6 +75,8 @@ class SequentialDecoder(BaseDecoder):
         """Clear what a solve keeps between loops outside the hidden state."""
         begin_solve(self._source_mixers)
         begin_history(self._history_activations)
+        for retrieval in self._retrievals:
+            retrieval.begin_solve()
 
     def _loop_once(
         self,
@@ -117,12 +119,15 @@ class SequentialDecoder(BaseDecoder):
             (layer.bank, list(layer.bank.entries)) for layer in self._source_mixers
         ]
         history = [(layer, layer._previous) for layer in self._history_activations]
+        picks = [(layer, layer.loop_state()) for layer in self._retrievals]
         with torch.no_grad():
             state = self._loop_once(*args)
         for bank, entries in banks:
             bank.entries[:] = entries
         for layer, previous in history:
             layer._previous = previous
+        for layer, previous in picks:
+            layer.restore_loop(previous)
         return state
 
     def forward(

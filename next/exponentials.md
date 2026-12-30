@@ -258,7 +258,7 @@ Why does 10% sparsity work?
 ### The 2×4 Pattern Revisited
 
 ```yaml
-num_experts: 2 # Two exponential trajectories
+router_experts: 2 # Two exponential trajectories
 num_layers: 2 # Physical layers
 depth: 8 # Total steps
 # Result: 4 iterations through 2 layers

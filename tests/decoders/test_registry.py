@@ -59,7 +59,9 @@ def test_forward_pass(params):
         # mru's state head (hidden_size / num_heads) must be a perfect square.
         hidden = params["hidden_size"]
         extra = {"num_heads": hidden // 64, "embed_size": hidden}
-    config = PraxisConfig(depth=3, num_experts=params["num_layers"], **params, **extra)
+    config = PraxisConfig(
+        depth=3, router_experts=params["num_layers"], **params, **extra
+    )
     decoder = registry.lookup("decoders", config.decoder_type)(config)
     inputs = torch.randn(4, 16, config.hidden_size)
     block_ids = torch.full((4, 16), 100, dtype=torch.long)

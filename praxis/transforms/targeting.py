@@ -1,6 +1,6 @@
 """PEFT-style target discovery for parameter-merging routers.
 
-SMEAR/VEAR can merge the parameters of ``num_experts`` copies of an ENTIRE
+SMEAR/VEAR can merge the parameters of ``router_experts`` copies of an ENTIRE
 decoder block under one scalar per expert, so one coefficient decides the
 geometry of the attention, the feedforward, both norms and both residual gates
 at once, and the copies are paid for whether or not a submodule gains from being

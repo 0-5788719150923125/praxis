@@ -33,7 +33,7 @@ class PraxisConfig(PretrainedConfig):
         k_heads: Optional[int] = None,
         kv_rank: Optional[int] = None,
         depth: Optional[int] = None,
-        num_experts: int = 1,
+        router_experts: int = 1,
         num_layers: int = 2,
         dropout: float = 0.0,
         epsilon: float = 1e-5,
@@ -48,6 +48,9 @@ class PraxisConfig(PretrainedConfig):
         # Entries in the encoder's VQ codebook. None = fall back to vocab_size,
         # same legacy path.
         codebook_size: Optional[int] = None,
+        # Experts in a retrieval feedforward's bank (peer profiles), a perfect
+        # square. None = budgeted against the dense feedforward it replaces.
+        expert_bank: Optional[int] = None,
         # Amount added to a raw byte to get its id, taken from the tokenizer.
         # 4 = BLT layout with control ids 0-3; 0 = pure 256-byte alphabet.
         byte_offset: int = 4,

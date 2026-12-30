@@ -31,7 +31,7 @@ class GraphRouter(BaseController):
     def __init__(self, config: ConfigType):
         super().__init__(config, allow_visualizer=True)
         self.causal = config.causal
-        self.num_layers = config.num_experts
+        self.num_layers = config.num_layers
         self.hidden_dim = config.hidden_size
         self.num_context_tokens = 0
         self.routing_scale = 0.01

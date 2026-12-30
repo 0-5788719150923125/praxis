@@ -45,6 +45,11 @@ MIN_KEY_DIMS: int = 16
 # with the model; clamped to num_keys, since topk cannot outrun the key set.
 TOP_K: int = 8
 
+# Seed of the fixed bank permutation the ``permuted`` probe reads through.
+PERMUTATION_SEED: int = 0x9EE2
+
+_GROUP = {"group": "expert retrieval", "group_order": 42}
+
 
 class RunningStatsBatchNorm(nn.BatchNorm1d):
     """BatchNorm over ``[b, s, d]`` that normalizes with its RUNNING statistics
@@ -58,18 +63,30 @@ class RunningStatsBatchNorm(nn.BatchNorm1d):
     folds in its own only when the next forward starts. The recurrent loop calls
     this once per pass with a rising depth, so a depth that does not rise is a
     new forward.
+    Under a decoder that clears solve state, the decoder says where forwards start
+    (``begin_solve``): a loop solved to its fixed point presents the same depth at
+    every loop, and a commit between loops would make each loop a different
+    function.
     """
 
     def __init__(self, num_features: int, **kwargs: Any) -> None:
         super().__init__(num_features, **kwargs)
         self._pending: Optional[Tuple[Tensor, Tensor, int]] = None
         self._last_depth: Optional[int] = None
+        self.told: bool = False
+
+    @torch.compiler.disable
+    @torch.no_grad()
+    def begin_solve(self) -> None:
+        """A new forward starts: commit the last one's statistics."""
+        if self.training:
+            self._commit()
 
     @torch.compiler.disable
     @torch.no_grad()
     def begin(self, current_depth: int) -> None:
         """Commit the previous forward's statistics if this call starts a new one."""
-        if not self.training:
+        if not self.training or self.told:
             return
         depth = int(current_depth)
         if self._last_depth is None or depth <= self._last_depth:
@@ -136,6 +153,57 @@ class ParameterEfficientExpertRetrieval(BaseDense):
     # everything to pay.
     MERGE_OPAQUE: bool = True
 
+    metric_descriptions = {
+        "peer_bank_used": {
+            "description": (
+                "Share of the expert bank picked at least once at the last loop of a "
+                "forward, the picks that learn, since the last report. Low = most never learn."
+            ),
+            "chart": {
+                "title": "Bank Used",
+                "y_label": "share of experts",
+                "order": 10,
+                **_GROUP,
+            },
+        },
+        "peer_changed": {
+            "description": (
+                "Share of each position's picks that differ from the previous loop's, "
+                "over every loop of every forward."
+            ),
+            "chart": {
+                "title": "Picks Changed Between Loops",
+                "y_label": "share of picks",
+                "order": 20,
+                **_GROUP,
+            },
+        },
+        "peer_changed_last": {
+            "description": (
+                "Share of picks still changing at the last loop of a forward. 0 = "
+                "every position settled on its experts."
+            ),
+            "chart": {
+                "title": "Picks Changed at the Last Loop",
+                "y_label": "share of picks",
+                "order": 30,
+                **_GROUP,
+            },
+        },
+        "peer_changed_last_weight": {
+            "description": (
+                "Share of retrieval weight on the picks still changing at the last loop "
+                "of a forward. Near 0 under continuous weighting: experts trade at 0."
+            ),
+            "chart": {
+                "title": "Weight on Changing Picks",
+                "y_label": "share of weight",
+                "order": 40,
+                **_GROUP,
+            },
+        },
+    }
+
     def __init__(
         self,
         config: ConfigType,
@@ -147,6 +215,8 @@ class ParameterEfficientExpertRetrieval(BaseDense):
         sparse: bool = False,
         activation: Optional[ActivationSpec] = None,
         glu: bool = False,
+        continuous: bool = False,
+        held: bool = False,
     ):
         """
         Initialize the PEER module.
@@ -191,6 +261,16 @@ class ParameterEfficientExpertRetrieval(BaseDense):
                 on every untouched expert. Requires a sparse-aware optimizer
                 (e.g. torch.optim.SparseAdam); Lion/Muon and the schedule-free
                 optimizers here reject sparse grads, so it is off by default.
+            continuous: if True, an expert's weight is its sigmoid score times how
+                far it stands above the first expert left out, as a share of the
+                leader's lead. An expert enters or leaves the picks at weight 0, so
+                the output is a continuous function of the input, which a loop
+                solved to its fixed point needs (praxis/halting/equilibrium.py).
+            held: if True (with ``continuous``), a forward picks its experts at its
+                first loop and after 1, 2, 4, 8, 16, ... loops, and holds them in
+                between, so between picks a loop is a smooth function of its
+                state, and the loop can settle. Needs a decoder that says where
+                forwards start; elsewhere every call picks.
         """
         super().__init__()
 
@@ -206,6 +286,8 @@ class ParameterEfficientExpertRetrieval(BaseDense):
         # budgeted row count to the nearest square and splits it across the
         # per-head sets, so offset_heads redistributes the bank rather than
         # multiplying it.
+        if num_experts is None:
+            num_experts = getattr(config, "expert_bank", None)
         if num_experts is None:
             # The 2 / rows_per_expert factor is what makes `glu` capacity-matched
             # against `peer` instead of 1.5x larger.
@@ -267,6 +349,22 @@ class ParameterEfficientExpertRetrieval(BaseDense):
 
         self.hidden_size: int = hidden_size
         self.sparse: bool = sparse
+        self.continuous: bool = continuous or held
+        self.held: bool = held
+        self._loop: int = 0
+        self._holding: Optional[Tensor] = None
+        # Probe flag (praxis/metrics/peer_probe.py): read every pick through a
+        # fixed permutation of the bank.
+        self.permuted: bool = False
+        self._permutation: Optional[Tensor] = None
+        # Training reads, kept on device and taken at the logging cadence.
+        self._picks: Optional[Tensor] = None
+        self._last_depth: Optional[int] = None
+        self._used: Optional[Tensor] = None
+        self._tally: Optional[Tensor] = None
+        self._told: bool = False
+        self._last: Optional[Tensor] = None
+        self._unfolded: bool = False
         # The held-out LINEAR half of a gated expert (default: identity, i.e.
         # unchanged behaviour). `linear` means the same thing here as it does in
         # GatedLinearMLP, and the configured feedforward is the one it reaches.
@@ -416,6 +514,8 @@ class ParameterEfficientExpertRetrieval(BaseDense):
             f"num_experts={self.num_experts}, num_keys={self.num_keys}, "
             f"key_dims={self.key_dims}, num_heads={self.num_heads}, k={self.k}, "
             f"expert={'glu' if self.glu else 'rank1'}, "
+            + ("weights=continuous, " if self.continuous else "")
+            + ("picks=held, " if self.held else "")
             + ("act=keyed_by_expert, " if self._keyed else "")
             + f"projection={'gather' if self._gathers() else 'dense'}"
         )
@@ -492,6 +592,156 @@ class ParameterEfficientExpertRetrieval(BaseDense):
             **extra,
         )
 
+    def solved_by_decoder(self) -> None:
+        """Take forward starts from :meth:`begin_solve` instead of the depth."""
+        self._told = True
+        self.queries[0].told = True
+
+    def loop_state(self) -> Tuple[Any, ...]:
+        """What the next loop compares with, for a look ahead to put back."""
+        return self._picks, self._last, self._unfolded, self._loop, self._holding
+
+    def restore_loop(self, state: Tuple[Any, ...]) -> None:
+        """Put back :meth:`loop_state`, as if the look ahead had not run."""
+        self._picks, self._last, self._unfolded, self._loop, self._holding = state
+
+    def begin_solve(self) -> None:
+        """A new forward starts: commit query statistics, report and forget the
+        last picks."""
+        self.queries[0].begin_solve()
+        self._fold()
+        self._picks = None
+        self._loop = 0
+        self._holding = None
+
+    def _picks_anew(self) -> bool:
+        """Whether this call picks its experts: always, unless held, where only
+        the first loop and those after 1, 2, 4, 8, ... loops do."""
+        loop = self._loop
+        if not (self.held and self._told) or self._holding is None:
+            return True
+        return (loop & (loop - 1)) == 0
+
+    def _weights(self, scores: Tensor) -> Tensor:
+        """Each picked expert's weight, ``[b, n, h, k]``, from the scores of the
+        ``k`` picked and, when continuous, the first one left out after them."""
+        top = scores[..., : self.k].float()
+        if not self.continuous or scores.shape[-1] <= self.k:
+            return F.sigmoid(top)
+        edge = scores[..., self.k :].float()
+        # Held picks need not stay in order, so the lead is taken from the best
+        # and a held expert that falls under the one left out weighs nothing.
+        above = (top - edge).clamp_min(0.0)
+        lead = above.amax(-1, keepdim=True).clamp_min(torch.finfo(top.dtype).tiny)
+        return F.sigmoid(top) * above / lead
+
+    def _permute(self, indices: Tensor) -> Tensor:
+        """``indices`` read through a fixed permutation of the bank."""
+        size = self.num_experts * self.num_sets
+        if self._permutation is None or self._permutation.device != indices.device:
+            draw = torch.Generator().manual_seed(PERMUTATION_SEED)
+            self._permutation = torch.randperm(size, generator=draw).to(indices.device)
+        return self._permutation[indices]
+
+    @torch.compiler.disable
+    @torch.no_grad()
+    def _observe(
+        self, indices: Tensor, weights: Tensor, current_depth: int, learns: bool
+    ) -> None:
+        """Count the picks that changed since the previous loop. The last loop of a
+        forward with gradient is the one whose picks learn (the backward runs
+        through it alone); it is folded in when the next forward starts or at the
+        report. A solve re-run without gradient to read it is not."""
+        if not self._told:
+            depth = int(current_depth)
+            if self._last_depth is None or depth <= self._last_depth:
+                self._fold()
+                self._picks = None
+            self._last_depth = depth
+        if self._tally is None or self._tally.device != indices.device:
+            self._tally = torch.zeros(6, device=indices.device)
+            self._used = torch.zeros(
+                self.num_experts * self.num_sets,
+                dtype=torch.bool,
+                device=indices.device,
+            )
+        if self._unfolded and not learns:
+            # A probe that goes on from the solve without gradient: the loop
+            # before it was the last that learns.
+            self._fold()
+        self._last = None
+        if self._picks is not None and self._picks.shape == indices.shape:
+            kept = (indices.unsqueeze(-1) == self._picks.unsqueeze(-2)).any(-1)
+            changed = (~kept).float()
+            weight = weights.float()
+            share = (changed * weight).sum() / weight.sum().clamp_min(
+                torch.finfo(weight.dtype).tiny
+            )
+            self._tally[0] += changed.mean()
+            self._tally[1] += 1
+            self._last = torch.stack([changed.mean(), share])
+        self._picks = indices.detach()
+        self._unfolded = learns
+
+    @torch.no_grad()
+    def _fold(self) -> None:
+        """Add the last loop of the forward just ended to the report."""
+        if not self._unfolded or self._picks is None or self._tally is None:
+            return
+        self._unfolded = False
+        self._used[self._picks.reshape(-1)] = True
+        self._tally[5] += 1
+        if self._last is not None:
+            self._tally[2:4] += self._last
+            self._tally[4] += 1
+
+    def training_metrics(self) -> dict:
+        """The bank used, and the picks that change from loop to loop, since the
+        last report."""
+        if self._tally is None:
+            return {}
+        self._fold()
+        tally = self._tally.tolist()
+        out = {}
+        if tally[5] > 0:
+            out["peer_bank_used"] = float(self._used.float().mean())
+        if tally[1] > 0:
+            out["peer_changed"] = tally[0] / tally[1]
+        if tally[4] > 0:
+            out["peer_changed_last"] = tally[2] / tally[4]
+            out["peer_changed_last_weight"] = tally[3] / tally[4]
+        self._tally.zero_()
+        self._used.zero_()
+        return out
+
+    def _retrieve(self, sim: Tensor) -> Tuple[Tensor, Tensor]:
+        """The best experts by product keys and their scores, in order: ``k``, or
+        ``k + 1`` when continuous, which also needs the first one left out. The
+        best ``k + 1`` of the grid lie in the product of each half's best
+        ``k + 1``."""
+        wide = min(self.k + 1, self.num_keys) if self.continuous else self.k
+        scores_parts, indices_parts = sim.topk(wide, dim=-1)
+        scores_x, scores_y = scores_parts
+        indices_x, indices_y = indices_parts
+
+        # Compute Cartesian product of top-k indices and scores
+        all_scores = scores_x.unsqueeze(-1) + scores_y.unsqueeze(-2)
+        all_indices = indices_x.unsqueeze(-1) * self.num_keys + indices_y.unsqueeze(-2)
+
+        # Flatten last two dimensions
+        all_scores = all_scores.view(
+            *all_scores.shape[:-2], math.prod(all_scores.shape[-2:])
+        )
+        all_indices = all_indices.view(
+            *all_indices.shape[:-2], math.prod(all_indices.shape[-2:])
+        )
+
+        # Get top expert keys from the Cartesian product
+        taken = min(self.k + 1, wide * wide) if self.continuous else self.k
+        scores, pk_indices = all_scores.topk(taken, dim=-1)
+        indices = all_indices.gather(-1, pk_indices)
+        return scores, indices
+
     def forward(
         self,
         inputs: Tensor,
@@ -520,32 +770,30 @@ class ParameterEfficientExpertRetrieval(BaseDense):
         # Compute similarities using Einstein summation
         sim = torch.einsum("p b n h d, h k p d -> p b n h k", queries, self.keys)
 
-        # For each partition, get top-k indices and scores
-        scores_parts, indices_parts = sim.topk(self.k, dim=-1)
-        scores_x, scores_y = scores_parts
-        indices_x, indices_y = indices_parts
-
-        # Compute Cartesian product of top-k indices and scores
-        all_scores = scores_x.unsqueeze(-1) + scores_y.unsqueeze(-2)
-        all_indices = indices_x.unsqueeze(-1) * self.num_keys + indices_y.unsqueeze(-2)
-
-        # Flatten last two dimensions
-        all_scores = all_scores.view(
-            *all_scores.shape[:-2], math.prod(all_scores.shape[-2:])
-        )
-        all_indices = all_indices.view(
-            *all_indices.shape[:-2], math.prod(all_indices.shape[-2:])
-        )
-
-        # Get top expert keys from the Cartesian product
-        scores, pk_indices = all_scores.topk(self.k, dim=-1)
-        indices = all_indices.gather(-1, pk_indices)
+        if self._picks_anew() or self._holding.shape[:-1] != sim.shape[1:-1]:
+            scores, indices = self._retrieve(sim)
+            if self.held:
+                self._holding = indices
+        else:
+            # The held experts, scored by this loop's query.
+            indices = self._holding
+            scores = sim[0].gather(-1, indices // self.num_keys) + sim[1].gather(
+                -1, indices % self.num_keys
+            )
+        self._loop += 1
+        weights = self._weights(scores)
+        scores, indices = scores[..., : self.k], indices[..., : self.k]
 
         if self.offset_heads:
             head_expert_offsets = (
                 torch.arange(self.num_heads, device=inputs.device) * self.num_experts
             )
             indices = indices + head_expert_offsets.view(1, 1, -1, 1)
+
+        if self.training:
+            self._observe(indices, weights, current_depth, torch.is_grad_enabled())
+        if self.permuted:
+            indices = self._permute(indices)
 
         # Project the input onto each retrieved expert's down vector
         outputs = self._project(inputs, self.down, indices)
@@ -568,8 +816,8 @@ class ParameterEfficientExpertRetrieval(BaseDense):
         else:
             outputs = self._activate(outputs, indices)
 
-        # Apply sigmoid retrieval scores, then drop whole experts
-        outputs = F.sigmoid(scores) * outputs
+        # Weigh each expert by its retrieval score, then drop whole experts
+        outputs = weights.to(outputs.dtype) * outputs
         outputs = self.dropout(outputs)
 
         # Aggregate via EmbeddingBag: the score-weighted sum over (heads, k) is

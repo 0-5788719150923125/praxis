@@ -546,6 +546,20 @@ TRAINING_METRIC_REGISTRY: Dict[str, Dict[str, Any]] = {
             "is_validation": True,
         },
     },
+    # Expert retrieval (praxis/metrics/peer_probe.py).
+    "val_peer_permuted": {
+        "description": (
+            "Bits lost on the validation text when every expert a PEER feedforward "
+            "retrieves is swapped for another through a fixed permutation of the bank."
+        ),
+        "chart": {
+            "title": "Expert Retrieval: Permuted Cost",
+            "y_label": "bits per token lost",
+            "y_scale": "linear",
+            "order": 54.9,
+            "is_validation": True,
+        },
+    },
     # Operators (praxis/metrics/operators_probe.py).
     "val_operators_swap": {
         "description": (
@@ -1693,7 +1707,7 @@ COMPOSITE_METRIC_REGISTRY: list = [
         "y_label": "Max weight",
         "description": (
             "Per-layer maximum routing weight. 1.0 = collapsed onto one expert; "
-            "1/num_experts = uniform merge."
+            "1/router_experts = uniform merge."
         ),
         "key_pattern": r"^layer_\d+_routing_concentration$",
         "order": 210,
@@ -1728,7 +1742,7 @@ COMPOSITE_METRIC_REGISTRY: list = [
         "title": "SMEAR/VEAR Routing Peak (mean per-sequence top weight)",
         "y_label": "Mean peak weight",
         "description": (
-            "Mean per-sequence top routing weight (1/num_experts = uniform, 1.0 = "
+            "Mean per-sequence top routing weight (1/router_experts = uniform, 1.0 = "
             "fully committed)."
         ),
         "key_pattern": r"^layer_\d+_routing_peak$",
@@ -1794,7 +1808,7 @@ COMPOSITE_METRIC_REGISTRY: list = [
         "y_label": "Fraction in use",
         "description": (
             "Fraction of deviations carrying over half their fair share of a target's "
-            "coefficient. 1.0 = all used; 1/num_experts = one picked, the rest "
+            "coefficient. 1.0 = all used; 1/router_experts = one picked, the rest "
             "abandoned."
         ),
         "key_pattern": r"^smear_expert_utilization$",

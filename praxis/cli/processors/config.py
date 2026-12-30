@@ -75,6 +75,16 @@ class ConfigBuilder:
                 "gate/value/expert slots."
             )
 
+        # `num_experts` became `router_experts`: only the routers read it, and a
+        # retrieval feedforward's bank is `expert_bank`. An experiment YAML that
+        # still carries the old key would otherwise be dropped without a word.
+        if hasattr(args, "num_experts"):
+            raise ValueError(
+                "Experiment config uses the removed `num_experts:` key. Rename it to "
+                "`router_experts:` (matching --router-experts) for a router's count; "
+                "a PEER feedforward's bank is `expert_bank:`."
+            )
+
         # Process all arguments from CLI
         for arg_name in vars(args):
             if arg_name in loader_flag_attrs:
@@ -99,7 +109,7 @@ class ConfigBuilder:
 
         # Handle the new defaulting logic:
         # num_layers defaults to 2 (set in CLI)
-        # num_experts defaults to 1 (set in CLI) - no MoE by default
+        # router_experts defaults to 1 (set in CLI) - no mixture by default
         # depth defaults to num_layers if not specified
 
         # Get num_layers (should always be present from CLI defaults)

@@ -123,7 +123,7 @@ making the blend a function of the input beats making it a parameter.
 ## The turn is not a SMEAR router
 
 Worth stating plainly, because two different fours meet here. `NUM_MIRRORS = 4`
-is the dictionary size; `num_experts: 4` in `abstractinator-a.yml` is SMEAR's
+is the dictionary size; `router_experts: 4` in `abstractinator-a.yml` is SMEAR's
 expert count. The mirror count was set to match it and is therefore an
 **arbitrary inheritance, not a calibration** - the reachable set is an
 N-dimensional affine slice, so N is the expressivity knob and nothing here has

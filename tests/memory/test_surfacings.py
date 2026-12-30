@@ -257,7 +257,7 @@ def _mag_block_config(memory_type):
     return PraxisConfig(
         depth=6,
         num_layers=1,
-        num_experts=1,
+        router_experts=1,
         hidden_size=64,
         embed_size=64,
         num_heads=1,

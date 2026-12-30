@@ -35,14 +35,14 @@ class Expert(nn.Module):
 
 class Cfg:
     hidden_size = 16
-    num_experts = 4
+    router_experts = 4
     depth = 6
     expert_dropout = 0.0
 
 
 def make(router_cls, n_experts=4, depth=6):
     cfg = Cfg()
-    cfg.num_experts = n_experts
+    cfg.router_experts = n_experts
     cfg.depth = depth
     experts = [Expert(cfg.hidden_size) for _ in range(n_experts)]
     return router_cls(cfg, experts=experts)

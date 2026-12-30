@@ -19,6 +19,7 @@ from praxis.metrics.effort_probe import effort_costs
 from praxis.metrics.fast_weights_probe import fast_weights_costs
 from praxis.metrics.history_probe import history_swap_cost
 from praxis.metrics.operators_probe import operators_costs
+from praxis.metrics.peer_probe import retrieval_costs
 from praxis.metrics.source_probe import source_swap_cost
 from praxis.metrics.trunk_probe import trunk_swap_cost
 from praxis.metrics.winding_probe import winding_costs
@@ -719,6 +720,11 @@ class BackpropagationTrainer(torch.nn.Module):
             # See praxis/metrics/operators_probe.py.
             stats.update(
                 operators_costs(self.model, input_ids, aligned=self.outputs_are_aligned)
+            )
+            # And under a PEER feedforward, does it matter which experts it picks?
+            # See praxis/metrics/peer_probe.py.
+            stats.update(
+                retrieval_costs(self.model, input_ids, aligned=self.outputs_are_aligned)
             )
             # And where does the code land between local and distributed?
             # See praxis/metrics/code_probe.py.

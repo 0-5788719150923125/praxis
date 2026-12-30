@@ -150,8 +150,9 @@ registry.declare(
             (
                 "Soft-merging of experts at the paper's granularity: targets "
                 "discovered per module, Linear targets routed per example, expert "
-                "dropout, one shared block plus ``num_experts`` low-rank deviations. "
-                "One entry, not a family: the expert count comes from ``num_experts``, "
+                "dropout, one shared block plus ``router_experts`` low-rank deviations. "
+                "One entry, not a family: the expert count comes from "
+                "``--router-experts``, "
                 "the per-recurrent-pass bias is folded in (zero-init, so it is absent "
                 "until it learns otherwise), and the reduction is an argument."
             ),

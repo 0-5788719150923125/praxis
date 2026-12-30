@@ -522,7 +522,7 @@ class CrystalVearClassifier(BaseClassifier):
         ]
         # VEAR owns the router (Linear(center_dim, N) + norm) and the N experts.
         vcfg = SimpleNamespace(
-            num_experts=self.n_experts, hidden_size=center_dim, expert_dropout=0.1
+            router_experts=self.n_experts, hidden_size=center_dim, expert_dropout=0.1
         )
         self.bank = SharpenedExpertBank(vcfg, experts=experts)
 

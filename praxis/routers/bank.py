@@ -78,7 +78,7 @@ class ExpertBank(nn.Module):
         """
         super().__init__()
 
-        self.num_experts = config.num_experts
+        self.num_experts = config.router_experts
         self.hidden_size = config.hidden_size
         self.dropout_rate = getattr(
             config, "expert_dropout", 0.1
@@ -95,7 +95,7 @@ class ExpertBank(nn.Module):
         self.parameter_names: List[str] = []
 
         # Router network with layer normalization as per paper
-        # Use actual number of experts, not config.num_experts
+        # Use actual number of experts, not config.router_experts
         self.router_norm = nn.LayerNorm(self.hidden_size)
         self.router = nn.Linear(self.hidden_size, len(self.experts))
         # Load-balancing state. Registered up front - registering a buffer

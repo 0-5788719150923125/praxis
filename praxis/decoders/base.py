@@ -63,9 +63,9 @@ class BaseDecoder(nn.Module):
         self.debug = config.debug
         self.depth = config.depth
         self.checkpoint_every = config.checkpoint_every
-        self.num_experts = config.num_experts
+        self.router_experts = config.router_experts
         # Use num_layers for the actual number of layer components in the model
-        self.num_layers = getattr(config, "num_layers", config.num_experts)
+        self.num_layers = config.num_layers
         # Mixture-of-widths: the policy that deflates each step's inner rank.
         # Registered first so it sits atop the decoder on the blueprint, where the
         # loop reaches for it (see SequentialDecoder).
@@ -127,7 +127,7 @@ class BaseDecoder(nn.Module):
             # For SMEAR/VEAR and Distance routers with multiple experts, create a single LocalLayer
             # that manages all experts and reuse it across all positions
             expert_blocks = []
-            for expert_idx in range(self.num_experts):
+            for expert_idx in range(self.router_experts):
                 if self.manager:
                     block = self.manager.register_expert(config)
                 else:
@@ -146,7 +146,7 @@ class BaseDecoder(nn.Module):
             # smear's reward EMA) which the merge does not carry anyway -
             # buffers are not merged. Sharing the module makes those the same
             # object for every expert, so the bank costs one memory instead of
-            # num_experts and the merge has nothing memory-shaped to stack.
+            # router_experts and the merge has nothing memory-shaped to stack.
             # Only the transformer block carries one; other block types (mru,
             # recurrent, ssm, ...) have no memory attribute to tie.
             shared_memory = getattr(expert_blocks[0], "memory", None)
@@ -191,7 +191,7 @@ class BaseDecoder(nn.Module):
 
             original_encoding = getattr(config, "encoding", None)
 
-            for expert_idx in range(self.num_experts):
+            for expert_idx in range(self.router_experts):
                 # Set positional encoding for this expert
                 config.encoding = encodings[expert_idx % len(encodings)]
 
@@ -267,6 +267,18 @@ class BaseDecoder(nn.Module):
             )
         for layer in self._history_activations:
             layer.track()
+        # Expert retrieval keeps its query statistics and its last picks for one
+        # forward; a decoder that clears solve state tells it where forwards start.
+        from praxis.dense.peer import ParameterEfficientExpertRetrieval
+
+        self._retrievals = [
+            m
+            for m in self.modules()
+            if isinstance(m, ParameterEfficientExpertRetrieval)
+        ]
+        if self.clears_solve_state:
+            for retrieval in self._retrievals:
+                retrieval.solved_by_decoder()
         # Fast weights are written and read inside one forward; the decoder hands
         # them the forward's input, so only a decoder that does can run them.
         self.fast_weights = registry.lookup(

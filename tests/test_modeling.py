@@ -580,7 +580,7 @@ BASE = dict(
     num_heads=4,
     num_layers=1,
     depth=3,
-    num_experts=4,
+    router_experts=4,
     tokenizer_type="byte_level",
     decoder_type="sequential",
 )

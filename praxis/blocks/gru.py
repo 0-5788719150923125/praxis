@@ -24,8 +24,8 @@ class GRUBlock(nn.Module):
             config: Model configuration
         """
         super().__init__()
-        # Use num_experts for SMEAR routing
-        num_experts_for_smear = getattr(config, "num_experts", 3)
+        # Use router_experts for SMEAR routing
+        num_experts_for_smear = getattr(config, "router_experts", 3)
 
         self.norm = nn.RMSNorm(config.hidden_size, eps=config.epsilon)
         self.dropout = nn.Dropout(config.dropout)

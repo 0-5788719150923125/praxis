@@ -34,12 +34,12 @@ def test_layout_is_shared_so_the_decoder_builds_one_block():
 def test_shared_layout_reuses_one_smear_layer_at_every_position():
     """num_layers positions, one LocalLayer object, and num_experts deviations
     per target - not num_experts blocks."""
-    decoder, config = _decoder(router_type="smear", num_experts=4, num_layers=3)
+    decoder, config = _decoder(router_type="smear", router_experts=4, num_layers=3)
     assert len(decoder.locals) == config.num_layers
     assert all(layer is decoder.locals[0] for layer in decoder.locals)
     router = decoder.locals[0].router
     assert isinstance(router, SMEAR)
-    assert router.num_experts == config.num_experts
+    assert router.num_experts == config.router_experts
     assert router.targets, "no merge targets discovered"
 
     # The recurrent block holds its own ExpertBank, which already routes itself
@@ -63,7 +63,7 @@ def test_prismatic_experts_cycle_alibi_and_rope():
         router_type="prismatic",
         block_type="transformer",
         attention_type="causal",
-        num_experts=4,
+        router_experts=4,
         num_layers=2,
         encoding="nope",
     )

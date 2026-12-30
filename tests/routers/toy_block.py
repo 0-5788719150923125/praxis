@@ -56,7 +56,7 @@ class Block(nn.Module):
 class Cfg:
     hidden_size = 32
     depth = 6
-    num_experts = 1
+    router_experts = 1
 
 
 def make(cls=SMEAR, n=4, profile="all", depth=6, dropout=0.0, **kwargs):

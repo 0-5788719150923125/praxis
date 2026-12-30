@@ -26,7 +26,7 @@ python main.py --neurallambda --controller-type neural
 The NeuralController supports the following configuration options (inherited from model config):
 - `hidden_size`: Model hidden dimension
 - `depth`: Number of layers (determines stack depth)
-- `num_experts`: Number of expert modules available for routing
+- `num_layers`: Number of layers available for routing
 
 ## Architecture
 

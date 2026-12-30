@@ -52,7 +52,7 @@ def test_targets_are_per_module_and_only_linears_are_wrapped():
 
     # One registry entry per router; the count is config, not a key suffix.
     cfg = Cfg()
-    cfg.num_experts = 7
+    cfg.router_experts = 7
     r = SMEAR(cfg, block=Block(cfg.hidden_size), verbose=False)
     assert r.num_experts == 7
     assert r.router.out_features == len(r.targets) * 7
@@ -836,7 +836,7 @@ def _decoder(**overrides):
             "hidden_size": 64,
             "num_heads": 4,
             "depth": 6,
-            "num_experts": 3,
+            "router_experts": 3,
             "num_layers": 3,
             "decoder_type": "sequential",
             "block_type": "recurrent",
