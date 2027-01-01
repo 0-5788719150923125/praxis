@@ -64,8 +64,9 @@ Every run is capped at 80% of physical RAM (plus a quarter of that in swap) - a 
 | `--encoder-type` | str | `None` | Encoder integration to use (choices: byte_latent, byte_latent_conv, byte_latent_conv_small, byte_latent_conv_coarse_to_fine, byte_latent_conv_coarse_to_fine_parallel, byte_latent_transformer, byte_latent_transformer_windowed, abstractinator_rvq, abstractinator_v0, abstractinator_v1, abstractinator_v1_calm, abstractinator_v2, abstractinator_v3, abstractinator_v2_additive, calm, calm_small, calm_byte, calm_byte_small, calm_byte_small_harmonic, calm_byte_ref, calm_byte_flow, calm_byte_harmonic, calm_byte_fixed, calm_byte_hybrid, calm_byte_harmonic_codec, calm_byte_harmonic_serpent, calm_tm_ref, calm_bpe) |
 | `--encoding-type` | str | `rope` | The positional encoding to use for sequence length extrapolation (choices: nope, alibi, rope, rope_learned_rates, hope, arc) |
 | `--evolve` | bool | `False` | Use a genomic bottleneck |
+| `--expert-bank` | int | `None` | Experts in a retrieval feedforward's bank (peer profiles), a perfect square. Defaults to a bank budgeted against the dense feedforward |
 | `--fast-weights` | str | `none` | State written during the forward pass and read later in it, at every loop of the solve; the profile names what writes and how (choices: none, hinge, hinge_tempered, hinge_witnessed, hinge_enclave, hinge_cached, hinge_exchange, hinge_effort, hinge_ghosted, hinge_sharpened, hinge_regraded, hinge_novel, hinge_absorbed, hinge_hashed, cluster_smeans, hinge_clustered, hinge_regraded_clustered, hinge_absorbed_clustered, hinge_novel_clustered) |
-| `--ffn-type` | str | `glu` | The feedforward-network implementation to use within each block (choices: mlp, glu, arc, poly, scatter, kan, peer, peer_glu, peer_glu_single_head, eml_tree, spline, capsule_harmonic) |
+| `--ffn-type` | str | `glu` | The feedforward-network implementation to use within each block (choices: mlp, glu, arc, poly, scatter, kan, peer, peer_glu, peer_glu_single_head, peer_continuous, peer_held, eml_tree, spline, capsule_harmonic) |
 | `--gated` | bool | `False` | Add a gating network to attention outputs |
 | `--halting-type` | str | `None` | Halting strategy for recurrent depth loops (choices: none, kl, kl_log, equilibrium, equilibrium_confirmed, equilibrium_sloped, kl_log_reinject) |
 | `--hash-buckets` | int | `None` | Buckets per n-gram hash table in the byte-latent input embedding: one value, or one per window size (e.g. 1024 1024 2048 for 3-, 4- and 5-byte windows). Independent of vocab_size, which under a byte tokenizer is a constant 256. Defaults to vocab_size when unset |
@@ -87,8 +88,6 @@ Every run is capped at 80% of physical RAM (plus a quarter of that in swap) - a 
 | `--mtp-depth` | int | `1` | Number of Multi-Token Prediction depths |
 | `--mtp-type` | str | `None` | MTP module type (omit to disable MTP) (choices: transformer, conv, vear, serpent_rnn, per_depth) |
 | `--norm-type` | str | `rms_norm` | The type of normalization to use (choices: none, layer_norm, rms_norm, post_rms_norm, sandwich, sandwich_tied, hero, hero_inverted) |
-| `--expert-bank` | int | `None` | Experts in a retrieval feedforward's bank (peer profiles), a perfect square. Defaults to a bank budgeted against the dense feedforward |
-| `--router-experts` | int | `1` | Experts each --router-type mixes per layer (1 = no mixture) |
 | `--num-heads` | int | `4` | Number of attention heads |
 | `--num-layers` | int | `2` | Number of distinct blocks in the decoder stack |
 | `--num-queries` | int | `2` | Number of queries per attention head (for GQA/MQA) |
@@ -96,6 +95,7 @@ Every run is capped at 80% of physical RAM (plus a quarter of that in swap) - a 
 | `--orchestration-type` | str | `none` | Remote-expert pool profile: backend sidecar of tiny experts (joinable from the web Stage tab) + a mixing strategy (choices: none, swarm, swarm_mean, swarm_wave, swarm_sidecar, frontend_only) |
 | `--regularizers` | str | `['contrastive_isotropy']` | Additive representation-shaping losses to apply (space-separated; pass with no values to disable all) (choices: contrastive_isotropy, isotropy_probe, activation, harmonic_kl, ouroboros_budget, dissonance, dissonance_probe) |
 | `--residual-type` | str | `standard` | The style of residual connection to use (choices: standard, hyper, rezero, none, smear) |
+| `--router-experts` | int | `1` | Experts each --router-type mixes per layer (1 = no mixture) |
 | `--router-type` | str | `None` | How to route tokens at every layer (choices: mixture_of_depths, mixture_of_depths_u, mixture_of_depths_decayed, mixture_of_depths_ramped, mixture_of_depths_skip_2, arc_mixture, smear, vear, smear_batch, smear_token, distance, prismatic, taxus, taxus_aggressive, taxus_balanced) |
 | `--scaled` | bool | `False` | Scale the output of each layer by the inverse square root of its depth |
 | `--sorting-type` | str | `none` | The type of feature sorting to use (choices: none, decay_bias, amplitude_field, native, sinkhorn) |

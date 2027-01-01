@@ -238,6 +238,11 @@ def _recipe_classifier_snapshots(model):
     rlct = getattr(model, "_rlct_landscape", None)
     if isinstance(rlct, dict):
         snapshots.update(rlct)
+    # Where the parameters live; counted fresh, since lazy modules fill in late.
+    if hasattr(model, "named_modules"):
+        from praxis.metrics.parameters import parameter_snapshot
+
+        snapshots.update(parameter_snapshot(model))
     # Per-module compute-time treemap, stashed by ComputeProfilerCallback.
     compute = getattr(model, "_compute_profile", None)
     if isinstance(compute, dict):

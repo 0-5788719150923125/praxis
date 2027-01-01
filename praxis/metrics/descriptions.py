@@ -215,6 +215,11 @@ def _stamp_callers(out: Dict[str, Dict[str, Any]], model: Any) -> None:
     for key in RLCT_METRIC_DESCRIPTIONS:
         claim(key, "RLCT")
 
+    from praxis.metrics.parameters import PARAMETER_METRIC_DESCRIPTIONS
+
+    for key in PARAMETER_METRIC_DESCRIPTIONS:
+        claim(key, type(getattr(model, "_orig_mod", model)).__name__)
+
 
 def get_metric_descriptions(model: Any) -> Dict[str, Dict[str, Any]]:
     """Return ``{key: {description, chart, caller}}`` for the live model."""
@@ -229,6 +234,10 @@ def get_metric_descriptions(model: Any) -> Dict[str, Dict[str, Any]]:
 
     out.update(_collect_from(OPTIMIZER_METRIC_DESCRIPTIONS))
     out.update(_collect_from(RLCT_METRIC_DESCRIPTIONS))
+    # Every model has parameters to count, so the parameter treemap is always in.
+    from praxis.metrics.parameters import PARAMETER_METRIC_DESCRIPTIONS
+
+    out.update(_collect_from(PARAMETER_METRIC_DESCRIPTIONS))
     # Governor telemetry is opt-in: only present when a governor callback has
     # stashed metrics on the live model (see GNSBatchGovernor._stash).
     _core = getattr(model, "_orig_mod", model)

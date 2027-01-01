@@ -2761,9 +2761,243 @@ function renderComputeTreemap(canvas, data, options = {}) {
     });
 }
 
+/**
+ * Parameter treemap: where the model's parameters live.
+ *
+ * The compute treemap's sibling. Outer tiles are the Praxis classes holding
+ * parameters, inner tiles the modules that register them; area is share of the
+ * model. The sparse share of each tile (lookup tables, a few rows per token) is
+ * drawn as a lighter band along its bottom, sized to that share.
+ *
+ * Payload: praxis/metrics/parameters.py :: parameter_snapshot().
+ */
+function renderParameterTreemap(canvas, data, options = {}) {
+    const groups = (data?.groups || []).filter((g) => g.count > 0);
+    if (!groups.length) return;
+
+    const wrapper = canvas.parentElement;
+    const cssW = wrapper.clientWidth;
+    const cssH = wrapper.clientHeight;
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.round(cssW * dpr);
+    canvas.height = Math.round(cssH * dpr);
+    canvas.style.width = `${cssW}px`;
+    canvas.style.height = `${cssH}px`;
+
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, cssW, cssH);
+
+    const { textColor, gridColor } = getThemeColors();
+    const isDark = state.theme === 'dark';
+    const muted = isDark ? 'rgba(224,224,224,0.62)' : 'rgba(31,31,31,0.62)';
+    const hue0 = currentAccentHue();
+    const sat = isDark ? 38 : 46;
+    const lift = isDark ? 24 : 20;
+
+    const tileLum = (g, depth) => {
+        if (g.residual) return isDark ? 27 : 82;
+        return isDark ? 36 + depth * 11 : 66 - depth * 9;
+    };
+    const fillOf = (g, idx, lum) => (g.residual
+        ? `hsl(0,0%,${lum}%)`
+        : `hsl(${(hue0 + idx * 47) % 360}, ${sat}%, ${lum}%)`);
+    const inkFor = (lum) => (lum > 52 ? '#101010' : '#f4f4f4');
+    const human = (n) => {
+        if (n >= 1e9) return `${(n / 1e9).toFixed(2)}B`;
+        if (n >= 1e6) return `${(n / 1e6).toFixed(1)}M`;
+        if (n >= 1e3) return `${(n / 1e3).toFixed(1)}K`;
+        return `${n}`;
+    };
+    const ellipsize = (s, max) => {
+        if (ctx.measureText(s).width <= max) return s;
+        let out = s;
+        while (out.length > 1 && ctx.measureText(`${out}…`).width > max) out = out.slice(0, -1);
+        return `${out}…`;
+    };
+
+    // Every painted rectangle, last on top, so a label can take its ink from
+    // whatever actually sits under it - a fully sparse tile is pale throughout.
+    const painted = [];
+    const paint = (x, y, w, h, fill, lum) => {
+        if (w <= 0 || h <= 0) return;
+        ctx.fillStyle = fill;
+        ctx.fillRect(x, y, w, h);
+        painted.push({ x, y, w, h, lum });
+    };
+    const lumAt = (px, py, fallback) => {
+        for (let i = painted.length - 1; i >= 0; i--) {
+            const r = painted[i];
+            if (px >= r.x && px < r.x + r.w && py >= r.y && py < r.y + r.h) return r.lum;
+        }
+        return fallback;
+    };
+    // Faint diagonal hatching marks a sparse band even where a whole tile is
+    // sparse and there is no dense part beside it to look lighter than.
+    const hatch = (x, y, w, h) => {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(x, y, w, h);
+        ctx.clip();
+        ctx.strokeStyle = isDark ? 'rgba(255,255,255,0.18)' : 'rgba(255,255,255,0.30)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let d = -h; d < w; d += 6) {
+            ctx.moveTo(x + d, y + h);
+            ctx.lineTo(x + d + h, y);
+        }
+        ctx.stroke();
+        ctx.restore();
+    };
+    // A tile with its sparse share as a lighter band along the bottom.
+    const paintTile = (x, y, w, h, g, idx, depth, frac) => {
+        const lum = tileLum(g, depth);
+        paint(x, y, w, h, fillOf(g, idx, lum), lum);
+        const band = h * Math.min(1, Math.max(0, frac || 0));
+        if (band >= 0.5) {
+            const pale = Math.min(94, lum + lift);
+            paint(x, y + h - band, w, band, fillOf(g, idx, pale), pale);
+            hatch(x, y + h - band, w, band);
+        }
+    };
+
+    const headerH = 20;
+    const tableRows = Math.min(8, groups.reduce((n, g) => n + (g.children?.length || 0), 0));
+    const tableH = tableRows ? 22 + tableRows * 15 : 0;
+    const mapTop = headerH;
+    const mapH = Math.max(60, cssH - headerH - tableH - 6);
+
+    // ── header ────────────────────────────────────────────────────────────
+    ctx.font = '11px system-ui, sans-serif';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = muted;
+    ctx.textAlign = 'left';
+    const total = data.total || groups.reduce((s, g) => s + g.count, 0);
+    const sparse = data.sparse || 0;
+    const sparseText = sparse ? ` · ${human(sparse)} sparse (${((sparse / total) * 100).toFixed(0)}%)` : '';
+    ctx.fillText(`${human(total)} parameters${sparseText}`, 2, mapTop / 2);
+    if (sparse) {
+        ctx.textAlign = 'right';
+        const legend = 'lighter = sparse';
+        ctx.fillText(legend, cssW - 2, mapTop / 2);
+        const lw = ctx.measureText(legend).width;
+        const sw = 10, sx = cssW - 2 - lw - sw - 5, sy = mapTop / 2 - 5;
+        const lum = tileLum({}, 0);
+        ctx.fillStyle = `hsl(${hue0}, ${sat}%, ${lum}%)`;
+        ctx.fillRect(sx, sy, sw, 5);
+        ctx.fillStyle = `hsl(${hue0}, ${sat}%, ${Math.min(94, lum + lift)}%)`;
+        ctx.fillRect(sx, sy + 5, sw, 5);
+        hatch(sx, sy + 5, sw, 5);
+    }
+
+    // ── treemap ───────────────────────────────────────────────────────────
+    const outer = squarifyLayout(
+        groups.map((g) => ({ value: g.count, group: g })),
+        0, mapTop, cssW, mapH
+    );
+
+    outer.forEach((cell, idx) => {
+        const g = cell.item.group;
+        const kids = (g.children || []).filter((c) => c.count > 0);
+
+        if (kids.length > 1 && cell.w > 34 && cell.h > 26) {
+            paint(cell.x, cell.y, cell.w, cell.h, fillOf(g, idx, tileLum(g, 0)), tileLum(g, 0));
+            const inner = squarifyLayout(
+                kids.map((c) => ({ value: c.count, child: c })),
+                cell.x + 1, cell.y + 1, Math.max(0, cell.w - 2), Math.max(0, cell.h - 2)
+            );
+            for (const tile of inner) {
+                const c = tile.item.child;
+                paintTile(tile.x, tile.y, Math.max(0, tile.w - 1), Math.max(0, tile.h - 1),
+                    g, idx, 1, c.sparse / c.count);
+            }
+        } else {
+            paintTile(cell.x, cell.y, cell.w, cell.h, g, idx, 0, g.sparse / g.count);
+        }
+
+        ctx.strokeStyle = isDark ? 'rgba(0,0,0,0.55)' : 'rgba(255,255,255,0.85)';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(cell.x, cell.y, cell.w, cell.h);
+
+        if (cell.w > 46 && cell.h > 24) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(cell.x, cell.y, cell.w, cell.h);
+            ctx.clip();
+            ctx.textAlign = 'left';
+            ctx.fillStyle = inkFor(lumAt(cell.x + 4, cell.y + 11, tileLum(g, 0)));
+            ctx.font = '600 11px system-ui, sans-serif';
+            ctx.fillText(ellipsize(g.name, cell.w - 8), cell.x + 4, cell.y + 11);
+            if (cell.h > 38) {
+                ctx.font = '10px system-ui, sans-serif';
+                ctx.globalAlpha = 0.82;
+                ctx.fillText(`${human(g.count)} · ${(g.share * 100).toFixed(1)}%`, cell.x + 4, cell.y + 24);
+                ctx.globalAlpha = 1;
+            }
+            ctx.restore();
+        }
+    });
+
+    if (!tableH) return;
+
+    // ── ranked table ──────────────────────────────────────────────────────
+    const rows = [];
+    for (const g of groups) {
+        for (const c of g.children || []) {
+            if (c.count > 0) rows.push({ ...c, cls: g.name });
+        }
+    }
+    rows.sort((a, b) => b.count - a.count);
+
+    const top = mapTop + mapH + 6;
+    ctx.strokeStyle = gridColor;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(0, top);
+    ctx.lineTo(cssW, top);
+    ctx.stroke();
+
+    const colShare = cssW - 4;
+    const colSparse = colShare - 50;
+    const colCount = colSparse - 50;
+    const nameW = Math.max(60, colCount - 60);
+
+    ctx.font = '10px system-ui, sans-serif';
+    ctx.fillStyle = muted;
+    ctx.textAlign = 'left';
+    ctx.fillText('MODULE', 2, top + 11);
+    ctx.textAlign = 'right';
+    ctx.fillText('count', colCount, top + 11);
+    ctx.fillText('sparse', colSparse, top + 11);
+    ctx.fillText('share', colShare, top + 11);
+
+    const fit = (s, max) => {
+        if (ctx.measureText(s).width <= max) return s;
+        let out = s;
+        while (out.length > 3 && ctx.measureText(`…${out}`).width > max) out = out.slice(1);
+        return `…${out}`;
+    };
+
+    rows.slice(0, tableRows).forEach((r, i) => {
+        const y = top + 26 + i * 15;
+        ctx.font = '10px system-ui, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillStyle = textColor;
+        // Module paths differ in their tail, so the head is what gets cut.
+        ctx.fillText(fit(r.name, nameW), 2, y);
+        ctx.textAlign = 'right';
+        ctx.fillStyle = muted;
+        ctx.fillText(human(r.count), colCount, y);
+        ctx.fillText(r.sparse > 0 ? `${((r.sparse / r.count) * 100).toFixed(0)}%` : '-', colSparse, y);
+        ctx.fillStyle = textColor;
+        ctx.fillText(`${(r.share * 100).toFixed(1)}%`, colShare, y);
+    });
+}
+
 const SNAPSHOT_RENDERERS = {
     heatmap_2d: renderHeatmap2D,
     compute_treemap: renderComputeTreemap,
+    parameter_treemap: renderParameterTreemap,
     regime_river: renderRegimeRiver,
     halo_ring: renderHaloRing,
     harmonic_spiral: renderHarmonicSpiral,

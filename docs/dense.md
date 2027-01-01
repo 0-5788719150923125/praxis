@@ -3,7 +3,7 @@
 
 How a block's feedforward path is realized: MLP, GLU, KAN, polynomial, scatter, PEER, ... Entries are feedforward structure only; the activation a feedforward gates through is set on ``--activation-type``, where the run's Arguments card shows it.
 
-Namespace: ``registry.namespace("dense")``, declared in ``praxis.dense`` (12 entries)
+Namespace: ``registry.namespace("dense")``, declared in ``praxis.dense`` (14 entries)
 
 Selected with ``--ffn-type`` (default: ``glu``).
 
@@ -69,7 +69,7 @@ A multi-layer perceptron mapping ``input_dim -> input_dim``.
 
 Source: [praxis/dense/mlp.py:11](../praxis/dense/mlp.py#L11)
 
-## `peer`, `peer_glu`, `peer_glu_single_head` - ParameterEfficientExpertRetrieval
+## `peer`, `peer_continuous`, `peer_glu`, `peer_glu_single_head`, `peer_held` - ParameterEfficientExpertRetrieval
 
 This class implements the Parameter-Efficient Expert Retrieval (PEER) mechanism:
 https://arxiv.org/abs/2407.04153v1
@@ -82,12 +82,14 @@ Every dimension is derived from ``config`` unless explicitly overridden, so the 
 fits whatever model it is dropped into (see the two invariants on
 ``BANK_WIDTH_MULTIPLE`` and ...
 
-Source: [praxis/dense/peer.py:117](../praxis/dense/peer.py#L117)
+Source: [praxis/dense/peer.py:134](../praxis/dense/peer.py#L134)
 
 Presets:
 - `peer` - class defaults
+- `peer_continuous` (`continuous=True`) - PEER whose experts enter and leave the picks at weight 0: each weight is the sigmoid score times the expert's lead over the first one left out, as a share of the leader's lead. The output then moves continuously with the input, which a loop solved to its fixed point needs. Size the bank with ``--expert-bank``.
 - `peer_glu` (`glu=True`) - PEER with gated experts: each retrieved expert becomes a GLU (``up_e * (act(x . gate_e) * (x . down_e))``) instead of a rank-1 projection. The third bank row per expert is paid for out of the expert count, not the parameter budget, so this trades bank breadth for per-expert expressiveness at a matched size.
 - `peer_glu_single_head` (`glu=True, num_heads=1`) - peer_glu with one retrieval head, whatever ``num_heads`` says. PEER otherwise takes its retrieval heads, key width and ``up`` init scale from the attention's head count, so this is what lets the attention split into more heads while the feedforward stays exactly as it was at ``num_heads: 1``.
+- `peer_held` (`continuous=True, held=True`) - peer_continuous that picks its experts at a forward's first loop and after 1, 2, 4, 8, 16, ... loops, and holds them in between, each scored again by every loop's query. Between picks a loop is then a smooth function of its state, which a solve to a fixed point needs: picked at every loop, a fifth of the picks were still changing at the last.
 
 ## `poly` - PolynomialExpansionMLP
 

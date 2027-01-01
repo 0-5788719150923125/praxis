@@ -31,7 +31,7 @@ Praxis is organized as 62 registry namespaces. The feature categories below link
 - [Diffusion objectives](docs/diffusion.md) (2)
 - [Expert mixing](docs/mixing.md) (6)
 - [Fast weights](docs/fast-weights.md) (19)
-- [Feedforward experts](docs/dense.md) (12)
+- [Feedforward experts](docs/dense.md) (14)
 - [Foreign model adapters](docs/model-adapters.md) (1)
 - [Foreign model tasks](docs/model-tasks.md) (1)
 - [Generators](docs/generators.md) (3)
