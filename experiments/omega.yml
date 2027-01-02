@@ -17,7 +17,7 @@
 #     read against each other at equal steps. Tracked in git so the current
 #     trial is always visible.
 #
-#     CURRENTLY (2026-12-29): beta with a small cache of support vectors that
+#     CURRENTLY (2027-01-02): beta with a small cache of support vectors that
 #     outlive their document (next/support_vector_cache.md) and that every
 #     position converses with before reading. It is filled by an enclave the
 #     training loss cannot reach (next/chirp_windows.md). Exact operators on the
@@ -30,8 +30,8 @@
 #     joins one of 2,048 groups of similar positions shared by all text
 #     (next/cluster_weights.md). The feedforward retrieves its experts from a
 #     bank of 65,536. fast_weights none -> hinge_absorbed_clustered, ffn_type
-#     mlp -> peer_continuous (expert_bank 65536), attention_type self_attention
-#     -> infini_reach, winding none -> figure_eight, operators none ->
+#     mlp -> peer_held_glu (expert_bank 65536), attention_type self_attention ->
+#     infini_reach, winding none -> figure_eight, operators none ->
 #     arithmetic_shown, halting_type equilibrium -> equilibrium_confirmed, and
 #     odtrta factored, which puts arithmetic in the data. Seed, optimizer and
 #     batch are beta's; device is cuda here and cpu there. At step 0, full
@@ -67,7 +67,14 @@
 #     100% of its solves in 8 to 15 loops. Only the last loop gets a gradient,
 #     so only the experts picked for it learn. The query norm now commits its
 #     statistics once per forward: under the solve every loop presents the same
-#     depth, and it used to commit between loops.
+#     depth, and it used to commit between loops. The first full run (01-02)
+#     collapsed onto a few hundred experts, and from step 8,500 the solve
+#     stopped converging: a cautious optimizer scaled each step by the whole
+#     bank over the rows that moved, so the few experts read took steps hundreds
+#     of times the learning rate, up to norm 3,511 against a median of 1.4. The
+#     rescale now counts only rows a step read
+#     (praxis/optimization/cautious.py), and each expert is a GLU, its gate a
+#     third bank, so the feedforward holds 50M parameters.
 #
 #     THE CACHE (praxis/fast_weights/hinge_weights/cache.py): after each trained
 #     forward, the positions that surprised the enclave most in one document are
@@ -313,21 +320,19 @@ device: cuda
 # feedforward gates through is set on ``--activation-type``, where the run's
 # Arguments card shows it.
 #
-# Options: 14 of them, described in docs/dense.md
+# Options: 15 of them, described in docs/dense.md
 # Default: glu
 #
-# peer_held: peer_continuous that picks its experts at a forward's first loop
-#     and after 1, 2, 4, 8, 16, ... loops, and holds them in between, each
-#     scored again by every loop's query. Between picks a loop is then a smooth
-#     function of its state, which a solve to a fixed point needs: picked at
-#     every loop, a fifth of the picks were still changing at the last.
+# peer_held_glu: peer_held with gated experts: each held expert is a GLU, its
+#     activated gate times a linear value, with a third bank for the gate. At a
+#     fixed ``--expert-bank`` the banks grow by half.
 #
 # Note: a retrieval feedforward in place of beta's dense one: each position
 #     picks 8 experts per head from a bank of 65,536 by product keys at a
 #     forward's first loop and after 1, 2, 4, 8 and 16 loops, and holds them in
-#     between, so the solve can settle on them.
+#     between, so the solve can settle on them. Each expert is a GLU.
 
-ffn_type: peer_held
+ffn_type: peer_held_glu
 
 
 # The base attention implementation to use.
@@ -775,7 +780,7 @@ odtrta: factored
 # one of the learned mixtures), ``values`` lists activation names and may nest
 # further specs, and ``linear`` fills the linear half of a GLU or PEER gate.
 #
-# Options: 33 of them, described in docs/activations.md
+# Options: 35 of them, described in docs/activations.md
 
 # activation_type: mish
 

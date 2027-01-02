@@ -2874,7 +2874,7 @@ function renderParameterTreemap(canvas, data, options = {}) {
     ctx.textAlign = 'left';
     const total = data.total || groups.reduce((s, g) => s + g.count, 0);
     const sparse = data.sparse || 0;
-    const sparseText = sparse ? ` · ${human(sparse)} sparse (${((sparse / total) * 100).toFixed(0)}%)` : '';
+    const sparseText = sparse ? ` · ${human(sparse)} sparse (${((sparse / total) * 100).toFixed(0)}% of the model)` : '';
     ctx.fillText(`${human(total)} parameters${sparseText}`, 2, mapTop / 2);
     if (sparse) {
         ctx.textAlign = 'right';
@@ -2931,7 +2931,8 @@ function renderParameterTreemap(canvas, data, options = {}) {
             if (cell.h > 38) {
                 ctx.font = '10px system-ui, sans-serif';
                 ctx.globalAlpha = 0.82;
-                ctx.fillText(`${human(g.count)} · ${(g.share * 100).toFixed(1)}%`, cell.x + 4, cell.y + 24);
+                const sparsePct = g.sparse > 0 ? ` · ${((g.sparse / g.count) * 100).toFixed(1)}% sparse` : '';
+                ctx.fillText(ellipsize(`${human(g.count)} · ${(g.share * 100).toFixed(1)}% of model${sparsePct}`, cell.w - 8), cell.x + 4, cell.y + 24);
                 ctx.globalAlpha = 1;
             }
             ctx.restore();

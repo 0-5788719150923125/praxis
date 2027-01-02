@@ -74,6 +74,16 @@ registry.declare(
                 "the last."
             ),
         ),
+        "peer_held_glu": Entry(
+            partial(
+                ParameterEfficientExpertRetrieval, continuous=True, held=True, glu=True
+            ),
+            (
+                "peer_held with gated experts: each held expert is a GLU, its "
+                "activated gate times a linear value, with a third bank for the gate. "
+                "At a fixed ``--expert-bank`` the banks grow by half."
+            ),
+        ),
         "eml_tree": EMLTree,
         "spline": SplineNetwork,
         "capsule_harmonic": HarmonicCapsules,

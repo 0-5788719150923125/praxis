@@ -14,6 +14,19 @@ from praxis.inference.streaming import (
 from praxis.metrics.ema import LOSS_EMA_ALPHA, compute_ema
 
 
+def _cuda_index(device) -> "int | None":
+    """The GPU index a device string names: ``cuda:N`` is N, a bare ``cuda``
+    is the current device, anything else is None."""
+    device = str(device or "")
+    if device.startswith("cuda:"):
+        return int(device.split(":")[1])
+    if device == "cuda":
+        import torch
+
+        return torch.cuda.current_device() if torch.cuda.is_available() else None
+    return None
+
+
 class TerminalInterface(Callback):
     """
     A single pane of glass containing charts and information.
@@ -423,9 +436,10 @@ class TerminalInterface(Callback):
             "ram": f"{memory_info.get('ram_used', 'N/A')}/{memory_info.get('ram_total', 'N/A')}",
         }
 
-        # Add GPU memory info if available
-        if self.device and self.device.startswith("cuda:"):
-            gpu_idx = int(self.device.split(":")[1])
+        # Add GPU memory info if available. A bare "cuda" (every GPU, one
+        # rank each) reads the GPU this rank runs on.
+        gpu_idx = _cuda_index(self.device)
+        if gpu_idx is not None:
             # Driver-level GPU usage (mem_get_info) matches what
             # nvidia-smi shows: the full per-device VRAM consumption,
             # CUDA context overhead included. The PyTorch

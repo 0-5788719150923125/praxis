@@ -4,6 +4,7 @@ import torch
 from pytorch_optimizer import create_optimizer
 
 from praxis import registry
+from praxis.optimization.cautious import install as install_cautious
 from praxis.optimization.composite import CompositeOptimizer
 from praxis.optimization.param_counter import (
     count_model_parameters,
@@ -12,7 +13,6 @@ from praxis.optimization.param_counter import (
 )
 from praxis.optimization.wrappers import SequentialWrapper, wrappers_disable_schedule
 from praxis.registry import Entry
-
 
 # Keys Praxis reads off a profile itself, beside the optimizer's own arguments.
 # ``secondary`` holds overrides for a composite's secondary profile.
@@ -75,7 +75,9 @@ def _check_overrides(profile, overrides):
                 f"optimizer_overrides: {profile['optimizer_name']} has no secondary "
                 "optimizer to override"
             )
-    accepted = set(profile) | PROFILE_KEYS | _constructor_keys(profile["optimizer_name"])
+    accepted = (
+        set(profile) | PROFILE_KEYS | _constructor_keys(profile["optimizer_name"])
+    )
     unknown = sorted(set(overrides) - accepted)
     if unknown:
         raise ValueError(
@@ -579,6 +581,7 @@ def get_optimizer(model, wrappers=(), *args, **kwargs):
             )
         optimizer = create_optimizer(model, *args, **kwargs)
     _promote_tasker_lr(optimizer, model)
+    install_cautious(optimizer)
     optimizer = SequentialWrapper(wrappers)(optimizer)
     if hasattr(optimizer, "train"):
         optimizer.train()
@@ -623,7 +626,9 @@ def build_optimizer_and_scheduler(
     )
 
     def make_optimizer(module):
-        return get_optimizer(module, wrappers=cfg.optimizer_wrappers, **optimizer_config)
+        return get_optimizer(
+            module, wrappers=cfg.optimizer_wrappers, **optimizer_config
+        )
 
     if hasattr(model, "layer_projections"):
         # Mono-Forward: every layer steps its own optimizer and schedule.
@@ -719,7 +724,7 @@ registry.declare(
                 "Muon over the interior >=2D matrices: each momentum update is "
                 "orthogonalized by Newton-Schulz, a bounded step, and "
                 "``adjusted_lr`` scales the LR by sqrt(max(1, rows/cols)) (Keller "
-                "Jordan's rule, the scale lr 0.01-0.02 is set for; \"moonlight\" picks "
+                'Jordan\'s rule, the scale lr 0.01-0.02 is set for; "moonlight" picks '
                 "0.2*sqrt(max dim), which wants an AdamW-sized lr), "
                 "which is automatic and robust to variable latent shapes. Embeddings, the "
                 "classifier, norms and biases never reach Muon, since orthogonalizing "

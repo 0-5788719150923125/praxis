@@ -254,7 +254,7 @@ seed: 42
 # feedforward gates through is set on ``--activation-type``, where the run's
 # Arguments card shows it.
 #
-# Options: 14 of them, described in docs/dense.md
+# Options: 15 of them, described in docs/dense.md
 
 # ffn_type: glu
 
@@ -509,7 +509,7 @@ seed: 42
 # one of the learned mixtures), ``values`` lists activation names and may nest
 # further specs, and ``linear`` fills the linear half of a GLU or PEER gate.
 #
-# Options: 33 of them, described in docs/activations.md
+# Options: 35 of them, described in docs/activations.md
 
 # activation_type: mish
 

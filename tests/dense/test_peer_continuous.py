@@ -205,3 +205,25 @@ def test_a_held_solve_runs_and_reports():
     model(input_ids=ids, labels=ids[:, 1:].contiguous()).loss.backward()
     assert "peer_bank_used" in peer.training_metrics()
     assert peer.keys.grad is not None and peer.keys.grad.abs().sum() > 0
+
+
+def test_held_glu_experts_hold_their_picks_and_gate_them():
+    peer = registry.lookup("dense", "peer_held_glu")(make_config()).eval()
+    assert peer.held and peer.glu and peer.gate is not None
+    assert "expert=glu" in repr(peer) and "picks=held" in repr(peer)
+    peer.solved_by_decoder()
+    peer.begin_solve()
+    torch.manual_seed(0)
+    x = torch.randn(1, 6, 64)
+    with torch.no_grad():
+        for _ in range(3):
+            peer(x)
+        same = peer(x)
+        peer.begin_solve()
+        for _ in range(3):
+            peer(x)
+        again = peer(x)
+    assert torch.allclose(same, again, atol=1e-6)
+    peer.train()
+    peer(x).sum().backward()
+    assert peer.gate.weight.grad is not None and peer.gate.weight.grad.abs().sum() > 0
